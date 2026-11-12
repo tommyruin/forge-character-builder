@@ -44,6 +44,7 @@ import { SPLIT_VIEW_STORAGE_KEY } from "../storageNames.js";
 const MagicTab = lazy(() => import("./tabs/MagicTab"));
 const EquipmentTab = lazy(() => import("./tabs/EquipmentTab"));
 const ManageTab = lazy(() => import("./tabs/ManageTab"));
+const PlayTab = lazy(() => import("./tabs/PlayTab"));
 const SheetTab = lazy(() => import("./tabs/SheetTab"));
 const SheetPreviewPanel = lazy(() => import("./SheetPreviewPanel"));
 const LevelUpFlyout = lazy(() => import("./LevelUpFlyout"));
@@ -586,9 +587,10 @@ export default function CharacterWorkspace({
   // group (App renders the ExportMenu beside Drive sync and autosave); the
   // sheet PDF has its own download on the SHEET tab.
 
-  // The SHEET tab already fills the page with the PDF, so split view applies elsewhere;
+  // The SHEET tab already fills the page with the PDF and the PLAY tab is the sheet in use,
+  // so split view applies elsewhere;
   // it only activates when the measured workspace is at least the split threshold.
-  const splitActive = active && splitView && splitFits && tab !== "sheet";
+  const splitActive = active && splitView && splitFits && tab !== "sheet" && tab !== "play";
   // Spell choices live on the Magic tab even when a race or feat grants them,
   // so an open required one is flagged on the tab strip, not only inside Magic.
   const tabBadges = {
@@ -831,6 +833,7 @@ export default function CharacterWorkspace({
                   {tab === "magic" && <MagicTab />}
                   {tab === "equipment" && <EquipmentTab />}
                   {tab === "manage" && <ManageTab />}
+                  {tab === "play" && <PlayTab />}
                   {tab === "sheet" && active && <SheetTab />}
                 </Suspense>
               </div>

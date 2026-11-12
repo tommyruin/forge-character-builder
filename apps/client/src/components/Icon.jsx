@@ -18,6 +18,20 @@ const PATHS = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  // A twenty-sided die: rolling a d20 (an attack, a check, a save).
+  roll: (
+    <>
+      <path d="M12 2.5 20.5 7.25v9.5L12 21.5l-8.5-4.75v-9.5L12 2.5Z" />
+      <path d="M12 2.5 7.5 11h9L12 2.5Zm-4.5 8.5 4.5 8 4.5-8M3.5 7.25l4 3.75m13-3.75-4 3.75m-9 0-4 5.75m13-5.75 4 5.75M12 19v2.5" />
+    </>
+  ),
+  heal: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />,
+  history: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="9" />

@@ -571,6 +571,8 @@ export function createEngineMethodHandlers(
     getSpellcasting: (id) => service.getSpellcasting(id),
     setPrepared: (id, casterId, request) => service.setPrepared(id, casterId, request),
     setSpellAlias: (id, spellId, request) => service.setSpellAlias(id, spellId, request),
+    getPlaySheet: (id) => service.getPlaySheet(id),
+    applyPlayCosts: (id, request) => service.applyPlayCosts(id, request),
     getResources: (id) => service.getResources(id),
     setTrackerUsed: (id, request) => service.setTrackerUsed(id, request),
     setTrackerTracked: (id, request) => service.setTrackerTracked(id, request),

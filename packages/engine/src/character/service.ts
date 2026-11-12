@@ -112,6 +112,7 @@ import { planItemRegistrationSweep } from "../inventory/item-registration.js";
 import {
   buildAttackOptionsDto,
   buildAttacksDto,
+  buildAttackRolls,
   newCalculatedAttackRow,
   newManualAttackRow,
   newUnarmedAttackRow,
@@ -131,7 +132,7 @@ import {
   type AttackDto,
   type AttackOptionsDto,
 } from "../attacks/attacks.js";
-import { computeStatistics } from "../statistics/calculator.js";
+import { computeStatistics, initiativeAdvantageSources } from "../statistics/calculator.js";
 import { randomUuid } from "../platform.js";
 import {
   buildSpellcastingDto,
@@ -180,6 +181,9 @@ import type {
   PromotedCustomElementDto,
   ResourcesDto,
   TrackerDef,
+  ApplyPlayCostsRequest,
+  ApplyPlayCostsResult,
+  PlaySheetDto,
 } from "@forge-cb/api";
 import { CharacterCustomContent } from "../custom/character-content.js";
 import { CharacterResources } from "../resources/character-resources.js";
@@ -187,6 +191,7 @@ import { compileCustomElement } from "../custom/compile.js";
 import { isCustomItemDraft, isCustomSpellDraft } from "../custom/schema.js";
 import { readCustomEntry } from "../custom/validate.js";
 
+import { buildPlaySheet } from "../play/play-sheet.js";
 export interface CharacterStore {
   get(id: string): CharacterState | undefined;
   set(state: CharacterState): void;
@@ -2293,6 +2298,76 @@ export class CharacterService {
     const next = edits.length === 0 ? state : this.applyWithMagicReconcile(id, state, document, edits);
     this.ensureMagicCasterIds(next);
     return buildSpellcastingDto(next, this.library, this.magicStatistics(next), next.magicCasterIds);
+  }
+
+  /** Everything the character can roll and use at the table, as data (see `play/play-sheet.ts`). */
+  getPlaySheet(id: string): PlaySheetDto {
+    const { state } = this.require(id);
+    if (this.library === undefined) {
+      throw engineError("invalid-argument", "character service requires a content library for the play sheet");
+    }
+    const library = this.library;
+    this.ensureMagicCasterIds(state);
+    const magicStatistics = this.magicStatistics(state);
+    return buildPlaySheet({
+      state,
+      library,
+      statistics: computeStatistics(state, library) as unknown as Record<string, number>,
+      rulesetMode: getRulesetMode(state, library).mode,
+      initiativeAdvantageSources: initiativeAdvantageSources(state, library).map((source) => source.name),
+      attackRolls: buildAttackRolls(state, library),
+      spellcasters: buildSpellcastingDto(state, library, magicStatistics, state.magicCasterIds),
+      spellOptions: buildMagicAttackOptions(state, library, magicStatistics, state.magicCasterIds).spells,
+      inventory: this.inventoryDto(state, library),
+      resources: this.resources.view(state),
+      progression: buildProgression(state, library),
+    });
+  }
+
+  /**
+   * Applies the document-held costs of one play action: item amounts and
+   * tracker uses. Every cost is checked before anything is written, so the
+   * action is paid for in full or not at all. Slot and hit-die costs are
+   * client-held play state and are skipped.
+   */
+  applyPlayCosts(id: string, request: ApplyPlayCostsRequest): ApplyPlayCostsResult {
+    const { state } = this.require(id);
+    if (this.library === undefined) {
+      throw engineError("invalid-argument", "character service requires a content library for play costs");
+    }
+    const costs = Array.isArray(request?.costs) ? request.costs : [];
+    const itemSpend = new Map<string, number>();
+    const trackerSpend = new Map<string, number>();
+    for (const cost of costs) {
+      if (cost.kind !== "item" && cost.kind !== "ammunition" && cost.kind !== "tracker") continue;
+      if (!Number.isInteger(cost.amount) || cost.amount < 1) {
+        throw engineError("invalid-argument", `invalid cost amount '${cost.amount}'`);
+      }
+      if (cost.kind === "tracker") trackerSpend.set(cost.trackerId, (trackerSpend.get(cost.trackerId) ?? 0) + cost.amount);
+      else itemSpend.set(cost.identifier, (itemSpend.get(cost.identifier) ?? 0) + cost.amount);
+    }
+    for (const [identifier, amount] of itemSpend) {
+      const item = state.items.find((entry) => entry.identifier === identifier);
+      if (item === undefined) throw engineError("not-found", `inventory item '${identifier}' not found`);
+      if (item.amount < amount) throw engineError("conflict", `Only ${item.amount} of ${item.name} left.`);
+    }
+    const trackers = trackerSpend.size === 0 ? [] : this.resources.view(state).trackers;
+    for (const [trackerId, amount] of trackerSpend) {
+      const tracker = trackers.find((entry) => entry.id === trackerId);
+      if (tracker === undefined) throw engineError("not-found", `tracker '${trackerId}' not found`);
+      if (tracker.remaining < amount) throw engineError("conflict", `No uses of ${tracker.label} left.`);
+    }
+    for (const [identifier, amount] of itemSpend) {
+      const item = this.require(id).state.items.find((entry) => entry.identifier === identifier)!;
+      // Only the last unit removes the record (and with it a weapon's attack row).
+      if (item.amount > amount) this.setItemAmount(id, identifier, item.amount - amount);
+      else this.removeItem(id, identifier);
+    }
+    for (const [trackerId, amount] of trackerSpend) {
+      const tracker = trackers.find((entry) => entry.id === trackerId)!;
+      this.resources.setUsed(id, { trackerId, used: tracker.used + amount });
+    }
+    return { actionId: String(request?.actionId ?? ""), applied: itemSpend.size + trackerSpend.size };
   }
 
   /** The character's trackers (what is spent of each) and the switches that gate custom modifiers. */

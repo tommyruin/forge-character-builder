@@ -27,10 +27,11 @@ export function useToasts() {
   );
 
   // `ms` keeps a longer message up long enough to read; `sticky` keeps it until it is dismissed.
+  // `action` ({ label, onAction }) adds one button, such as Undo; pressing it dismisses the message.
   const notify = useCallback(
-    (message, { ms = 2800, sticky = false } = {}) => {
+    (message, { ms = 2800, sticky = false, action = null } = {}) => {
       const id = ++nextId.current;
-      setToasts((current) => [...current.slice(-3), { id, message, ms, sticky }]);
+      setToasts((current) => [...current.slice(-3), { id, message, ms, sticky, action }]);
       if (!sticky) schedule(id, ms);
     },
     [schedule],
@@ -69,6 +70,18 @@ export function ToastStack({ toasts, dismiss, hold, release }) {
           onMouseLeave={release ? () => release(toast) : undefined}
         >
           <span className="fcb-toast-message">{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="fcb-toast-action"
+              onClick={() => {
+                toast.action.onAction();
+                dismiss?.(toast.id);
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
           {dismiss && (
             <button type="button" className="fcb-toast-dismiss" aria-label="Dismiss" title="Dismiss" onClick={() => dismiss(toast.id)}>
               <Icon name="close" />

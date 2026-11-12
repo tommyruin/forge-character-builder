@@ -28,7 +28,8 @@ describe("engine method contract", () => {
     // 101: added getElementSource (a loaded element as XML) and checkPackContent (a pack's health, before it is loaded).
     // 102: added getPackChoiceImpact (the picks a pack element's choice change would clear).
     // 103: added setTrackerTracked (a tracker the player chooses not to track).
-    expect(ENGINE_METHOD_NAMES).toHaveLength(103);
+    // 105: added getPlaySheet and applyPlayCosts (the Play tab: rolls, actions and their document-held costs).
+    expect(ENGINE_METHOD_NAMES).toHaveLength(105);
     expect(new Set(ENGINE_METHOD_NAMES).size).toBe(ENGINE_METHOD_NAMES.length);
     expect(Object.keys(METHOD_SUPPORT).sort()).toEqual([...ENGINE_METHOD_NAMES].sort());
 
@@ -247,7 +248,8 @@ describe("typed client bridge", () => {
     // 101: added getElementSource (a loaded element as XML) and checkPackContent (a pack's health, before it is loaded).
     // 102: added getPackChoiceImpact (the picks a pack element's choice change would clear).
     // 103: added setTrackerTracked (a tracker the player chooses not to track).
-    expect(events).toContainEqual({ type: "ready", metrics: { methodCount: 103 } });
+    // 105: added getPlaySheet and applyPlayCosts (the Play tab: rolls, actions and their document-held costs).
+    expect(events).toContainEqual({ type: "ready", metrics: { methodCount: 105 } });
   });
 
   it("transfers snapshot buffers: nested request bodies and ArrayBuffer results", async () => {
