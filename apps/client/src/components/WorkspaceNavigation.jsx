@@ -3,6 +3,7 @@ const WORKSPACE_TABS = [
   ['magic', 'Magic'],
   ['equipment', 'Equipment'],
   ['manage', 'Manage'],
+  ['play', 'Play'],
   ['sheet', 'Sheet'],
 ];
 
@@ -28,6 +29,14 @@ function WorkspaceIcon({ name }) {
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M12 2 4 5v6c0 5.2 3.4 9.5 8 11 4.6-1.5 8-5.8 8-11V5l-8-3Z" />
         <path d="M12 6v12m-5-7h10" />
+      </svg>
+    );
+  }
+  if (name === 'play') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z" />
+        <path d="M12 2v6m0 0 9-1m-9 1L3 7m9 1 5 9m-5-9-5 9m10 0H7m10 0 4-10M7 17 3 7m9 15-5-5m5 5 5-5" />
       </svg>
     );
   }

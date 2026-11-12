@@ -15,6 +15,7 @@ import type {
   ResourcesDto,
   TrackerDef,
 } from "./custom.js";
+import type { ApplyPlayCostsRequest, ApplyPlayCostsResult, PlaySheetDto } from "./play.js";
 import type { QueueKind } from "./protocol.js";
 
 export type WireObject = Readonly<Record<string, unknown>>;
@@ -411,6 +412,17 @@ export interface EngineMethodMap {
    * (read from sheet usage lines, custom entries and manual trackers), with
    * what is spent, and the switches that gate custom modifiers.
    */
+  /**
+   * Everything the character can roll and use at the table, as data: rolls
+   * with their modifiers, and actions with their costs and effects. A pure
+   * read; see `play.ts`.
+   */
+  getPlaySheet: MethodContract<[id: string], PlaySheetDto>;
+  /**
+   * Applies the document-held costs of one play action (item amounts, tracker
+   * uses) in a single write: all of them, or none with a `conflict`.
+   */
+  applyPlayCosts: MethodContract<[id: string, request: ApplyPlayCostsRequest], ApplyPlayCostsResult>;
   getResources: MethodContract<[id: string], ResourcesDto>;
   /** Sets how many of a tracker are spent (clamped to its maximum). `trackerId` is a `TrackerDto.id`. */
   setTrackerUsed: MethodContract<[id: string, request: { trackerId: string; used: number }], ResourcesDto>;
@@ -685,6 +697,8 @@ export const ENGINE_METHOD_NAMES = [
   "setPrepared",
   "getSpellBrowse",
   "setSpellAlias",
+  "getPlaySheet",
+  "applyPlayCosts",
   "getResources",
   "setTrackerUsed",
   "setTrackerTracked",
@@ -811,6 +825,8 @@ export const METHOD_SUPPORT: Readonly<Record<EngineMethodName, MethodSupport>> =
   setPrepared: implemented,
   getSpellBrowse: implemented,
   setSpellAlias: implemented,
+  getPlaySheet: implemented,
+  applyPlayCosts: implemented,
   getResources: implemented,
   setTrackerUsed: implemented,
   setTrackerTracked: implemented,
@@ -917,6 +933,8 @@ const QUEUE_KINDS: Readonly<Record<EngineMethodName, QueueKind>> = {
   setPrepared: "character-write",
   getSpellBrowse: "read-only",
   setSpellAlias: "character-write",
+  getPlaySheet: "read-only",
+  applyPlayCosts: "character-write",
   getResources: "read-only",
   setTrackerUsed: "character-write",
   setTrackerTracked: "character-write",

@@ -6,6 +6,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A Play tab for using the character at the table: roll attacks, damage,
+  saves, checks, skills and initiative, with advantage and disadvantage, and
+  keep a roll log.
+- Play tracks hit points, temporary hit points, spell slots, hit dice,
+  conditions, exhaustion, death saves and concentration, and takes short and
+  long rests.
+- Using something in Play is one step with Undo: a healing potion rolls its
+  dice, restores the hit points and leaves the inventory; a spell spends its
+  slot and rolls higher when cast with a higher one; a feature spends a use.
+
 ### Changed
 
 - The 2024 Hybrid character page gives more room to Species Traits,

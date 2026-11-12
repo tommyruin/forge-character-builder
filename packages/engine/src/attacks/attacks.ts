@@ -536,6 +536,78 @@ interface ResolvedRow {
   computation: AttackComputationDto | null;
   source?: AttackSourceDto;
   mastery?: AttackMasteryDto | null;
+  /** The numbers behind `bonus` and `damage`, for rolling (never serialised). */
+  roll: AttackRoll;
+}
+
+/**
+ * What an attack row rolls: the d20 modifier or the save it forces, and the
+ * damage dice. Rows the engine computes fill it from the same numbers their
+ * display strings are built from; rows that only store text (manual rows,
+ * spell rows, a weapon whose item is gone) are read back strictly, and what
+ * cannot be read is left in `text` for a manual roll.
+ */
+export interface AttackRoll {
+  toHit: { modifier: number; contributions: AttackBonusContribution[] } | null;
+  save: { ability: string; dc: number } | null;
+  damage: Array<{ dice: string; bonus: number; type: string }>;
+  /** The damage text when it could not be read as dice. */
+  text: string;
+  /** How many attack rolls the row makes (a spell's beams). */
+  count: number;
+  usesAmmunition: boolean;
+}
+
+const ABBREVIATION_NAME: Record<string, string> = Object.fromEntries(
+  ABILITY_NAMES.map((entry) => [entry.abbreviation, entry.name]),
+);
+
+const DAMAGE_TERM = /^(\d*d\d+)(?:\s*([+-])\s*(\d+))?(?:\s+(.+))?$/i;
+const FLAT_TERM = /^([+-]?\d+)(?:\s+(.+))?$/;
+
+/** Reads "2d6+3 fire + 1d6 cold" as dice terms; null when any term is not dice. */
+export function parseDamageText(text: string): AttackRoll["damage"] | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return [];
+  const terms: AttackRoll["damage"] = [];
+  for (const part of trimmed.split(/\s+\+\s+/)) {
+    const dice = DAMAGE_TERM.exec(part.trim());
+    if (dice !== null) {
+      const bonus = dice[3] === undefined ? 0 : Number.parseInt(dice[3], 10) * (dice[2] === "-" ? -1 : 1);
+      terms.push({ dice: dice[1]!.toLowerCase().replace(/^d/, "1d"), bonus, type: (dice[4] ?? "").trim() });
+      continue;
+    }
+    const flat = FLAT_TERM.exec(part.trim());
+    if (flat === null) return null;
+    terms.push({ dice: "", bonus: Number.parseInt(flat[1]!, 10), type: (flat[2] ?? "").trim() });
+  }
+  return terms;
+}
+
+/** Reads a stored row's `bonus` and `damage` strings back into a roll. */
+export function attackRollFromText(
+  bonus: string,
+  damage: string,
+  contributions: AttackBonusContribution[] | null = null,
+  count = 1,
+): AttackRoll {
+  const toHit = /^\s*([+-]\d+|\d+)\b(?!\s*d)/.exec(bonus);
+  const save = /\bDC\s*(\d+)(?:\s+([A-Za-z]+))?/.exec(bonus);
+  const modifier = toHit === null || save !== null ? null : Number.parseInt(toHit[1]!, 10);
+  const terms = parseDamageText(damage);
+  const abbreviation = save?.[2]?.toUpperCase() ?? "";
+  return {
+    toHit: modifier === null
+      ? null
+      : { modifier, contributions: contributions ?? [{ label: "Attack bonus", value: modifier }] },
+    save: save === null
+      ? null
+      : { ability: ABBREVIATION_NAME[abbreviation] ?? "", dc: Number.parseInt(save[1]!, 10) },
+    damage: terms ?? [],
+    text: terms === null ? damage.trim() : "",
+    count,
+    usesAmmunition: false,
+  };
 }
 
 const SPELL_OVERRIDE_FIELDS = ["name", "range", "bonus", "damage", "description"] as const;
@@ -600,6 +672,7 @@ function resolveWeaponRow(
       calculation: null,
       computation: null,
       mastery: null,
+      roll: attackRollFromText(row.attack, row.damage),
     };
   }
   // An attunement-requiring weapon fights as its mundane base until attuned:
@@ -622,7 +695,12 @@ function resolveWeaponRow(
   const statisticName = base.identity.name.toLowerCase();
   const categoryAttack = category === null ? 0 : (statistics[`${category}:attack`] ?? 0);
   const categoryDamage = category === null ? 0 : (statistics[`${category}:damage`] ?? 0);
-  const attackTotal = modifier + proficiency + enhancement + categoryAttack + (statistics[`${statisticName}:attack`] ?? 0);
+  const namedAttack = statistics[`${statisticName}:attack`] ?? 0;
+  const attackTotal = modifier + proficiency + enhancement + categoryAttack + namedAttack;
+  const attackContributions: AttackBonusContribution[] = [{ label: ability, value: modifier }];
+  if (proficiency !== 0) attackContributions.push({ label: "Proficiency", value: proficiency });
+  if (enhancement !== 0) attackContributions.push({ label: "Magic bonus", value: enhancement });
+  if (categoryAttack + namedAttack !== 0) attackContributions.push({ label: "Bonuses", value: categoryAttack + namedAttack });
   // A versatile weapon wielded in both hands deals its versatile die. The
   // state carries the document's display location ("Two-Handed").
   const versatileDice = item.location === "Two-Handed" ? (own.versatile ?? setterValue(base, "versatile")) : undefined;
@@ -684,6 +762,17 @@ function resolveWeaponRow(
     calculation: null,
     computation: null,
     mastery,
+    roll: {
+      toHit: { modifier: attackTotal, contributions: attackContributions },
+      save: null,
+      damage: [
+        { dice, bonus: damageTotal, type },
+        ...own.extraDamage.map((term) => ({ dice: term.dice, bonus: 0, type: term.type })),
+      ],
+      text: "",
+      count: 1,
+      usesAmmunition: effectiveSupports(base, own).some((tag) => tag.toUpperCase().endsWith("AMMUNITION")),
+    },
   };
 }
 
@@ -783,6 +872,14 @@ function resolveUnarmedRow(
       attackCount: 1,
       isPerHit: true,
     },
+    roll: {
+      toHit: { modifier: attackTotal, contributions },
+      save: null,
+      damage: [{ dice, bonus: damageTotal, type: profile.damageType }],
+      text: "",
+      count: 1,
+      usesAmmunition: false,
+    },
   };
 }
 
@@ -799,6 +896,7 @@ function resolveCalculatedRow(state: CharacterState, row: AttackState): Resolved
   if (row.name !== "") overriddenFields.push("name");
   if (row.range !== "") overriddenFields.push("range");
   if (row.description !== "") overriddenFields.push("description");
+  const computation = computationOf(state, calculation);
   return {
     name: row.name,
     range: row.range,
@@ -811,7 +909,15 @@ function resolveCalculatedRow(state: CharacterState, row: AttackState): Resolved
     defaultAbility: null,
     abilityMode: null,
     calculation: calculationDtoOf(calculation),
-    computation: computationOf(state, calculation),
+    computation,
+    roll: {
+      toHit: { modifier: attackTotal, contributions: computation.attackBonusContributions },
+      save: null,
+      damage: [{ dice: calculation.damageDice, bonus: damageBonus, type: calculation.damageType }],
+      text: "",
+      count: 1,
+      usesAmmunition: false,
+    },
   };
 }
 
@@ -836,6 +942,7 @@ function resolveManualRow(row: AttackState): ResolvedRow {
     abilityMode: null,
     calculation: null,
     computation: null,
+    roll: attackRollFromText(row.attack, row.damage),
   };
 }
 
@@ -873,11 +980,13 @@ function resolveSpellRow(
     overriddenFields.includes(field);
   const warning = option?.warning ??
     (option === undefined ? "The linked spell is no longer known by this caster." : "");
+  const bonus = overridden("bonus") ? row.attack : generated.bonus;
+  const damage = overridden("damage") ? row.damage : generated.damage;
   return {
     name: overridden("name") ? row.name : generated.name,
     range: overridden("range") ? row.range : generated.range,
-    bonus: overridden("bonus") ? row.attack : generated.bonus,
-    damage: overridden("damage") ? row.damage : generated.damage,
+    bonus,
+    damage,
     description: overridden("description") ? row.description : generated.description,
     generated,
     overriddenFields,
@@ -892,6 +1001,12 @@ function resolveSpellRow(
       warning,
       beamCount: option?.beamCount ?? 1,
     },
+    roll: attackRollFromText(
+      bonus,
+      damage,
+      overridden("bonus") ? null : (option?.computation?.attackBonusContributions ?? null),
+      option?.beamCount ?? 1,
+    ),
   };
 }
 
@@ -984,6 +1099,37 @@ export function buildAttacksDto(state: CharacterState, library: ElementLibrary):
       unarmed: row.kind === "unarmed" ? { dice: row.unarmed?.dice ?? "" } : null,
       computation: resolved.computation,
       mastery: resolved.mastery ?? null,
+    };
+  });
+}
+
+/** One attack row as the Play sheet rolls it. */
+export interface AttackRollRow {
+  id: string;
+  kind: string;
+  name: string;
+  range: string;
+  /** The item record behind a weapon row, else empty. */
+  identifier: string;
+  isDisplayed: boolean;
+  warning: string;
+  roll: AttackRoll;
+}
+
+/** The attack rows with the numbers behind their display strings, in stored order. */
+export function buildAttackRolls(state: CharacterState, library: ElementLibrary): AttackRollRow[] {
+  const { statistics, spellOptions, contributors, masteries } = rowResolutionContext(state, library);
+  return state.attacks.map((row) => {
+    const { resolved } = resolveRow(state, library, statistics, row, spellOptions, undefined, contributors, masteries);
+    return {
+      id: row.id,
+      kind: row.kind,
+      name: resolved.name,
+      range: resolved.range,
+      identifier: row.kind === "weapon" ? row.identifier : "",
+      isDisplayed: row.displayed,
+      warning: resolved.source?.warning ?? "",
+      roll: resolved.roll,
     };
   });
 }

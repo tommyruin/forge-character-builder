@@ -106,6 +106,73 @@ try {
     .first()
     .waitFor({ timeout: 60_000 });
 
+  // The Play tab: a roll lands in the log, and play state (temporary hit
+  // points here, since a fresh character has no hit points yet) survives a
+  // reload with the roll.
+  const openPlay = async () => {
+    const playTab = page.locator('[data-testid="section-play"]:visible').first();
+    if (!(await playTab.isVisible().catch(() => false))) {
+      await page.getByText(CHARACTER_NAME, { exact: false }).first().click();
+    }
+    await playTab.waitFor({ timeout: 60_000 });
+    await playTab.click();
+    await page.locator('[data-testid="play-tab"]').waitFor({ timeout: 60_000 });
+  };
+  await openPlay();
+  const checksSection = page.getByRole("button", { name: "Checks", exact: true });
+  if (await checksSection.isVisible().catch(() => false)) await checksSection.click();
+  await page.locator('[data-testid="play-roll-check:strength"]').click();
+  await page.locator('[data-testid="play-result-total"]').waitFor({ timeout: 10_000 });
+
+  await page.locator('[data-testid="play-hp-amount"]').fill("3");
+  await page.getByRole("button", { name: "Set temporary" }).click();
+  await page.locator('[data-testid="play-temp-hp"]').waitFor({ timeout: 10_000 });
+  // Nothing on the Play tab may move when play state changes: a status, a
+  // roll and the conditions popover all have their own fixed place.
+  const frame = () =>
+    page.evaluate(() => {
+      const rect = (selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box ? [Math.round(box.top), Math.round(box.height)] : null;
+      };
+      return JSON.stringify({
+        vitals: rect('[data-testid="play-vitals"]'),
+        list: rect(".fcb-play-primary"),
+        rolls: rect('[data-testid="play-rolls"]'),
+        details: rect(".fcb-play .fcb-description-panel"),
+      });
+    });
+  const settled = await frame();
+  await page.locator('[data-testid="play-vitals-more"]').click();
+  await page.getByRole("button", { name: "Poisoned", exact: true }).click();
+  await page.getByRole("button", { name: "Raise exhaustion" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-testid="play-status"]').getByText("Poisoned").waitFor({ timeout: 10_000 });
+  for (let count = 0; count < 8; count++) {
+    await page.locator('[data-testid="play-roll-check:strength"]').click();
+  }
+  const moved = await frame();
+  if (moved !== settled) {
+    throw new Error(`the Play tab moved when play state changed (before ${settled}, after ${moved})`);
+  }
+  const rolled = await page.locator('[data-testid="play-result-total"]').innerText();
+  // Play state is written shortly after a change; give the write its window.
+  await page.waitForTimeout(600);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page
+    .locator('[data-fcb-engine-ready="true"]')
+    .waitFor({ state: "attached", timeout: 120_000 });
+  await openPlay();
+  const temporary = await page.locator('[data-testid="play-temp-hp"]').innerText();
+  if (!temporary.includes("3")) {
+    throw new Error(`temporary hit points did not survive a reload (saw "${temporary}")`);
+  }
+  const kept = await page.locator('[data-testid="play-result-total"]').innerText();
+  if (kept !== rolled) {
+    throw new Error(`the roll log did not survive a reload (rolled ${rolled}, saw ${kept})`);
+  }
+
   if (pageErrors.length) {
     throw new Error(`page errors during smoke run:\n${pageErrors.join("\n")}`);
   }
@@ -121,5 +188,5 @@ if (failure) {
   process.exit(1);
 }
 console.log(
-  "[verify:browser] PASS engine interactive, character created, and persisted across reload"
+  "[verify:browser] PASS engine interactive, character created and persisted across reload, Play tab rolls and keeps its state"
 );

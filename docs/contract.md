@@ -37,7 +37,7 @@ ours to define; 1:1 conformance applies to `.dnd5e` files and XML content semant
 
 Defined once as the typed `EngineMethodMap` in `packages/api/src/methods.ts`.
 Request tuples, result types, dispatcher handlers, and client method types are
-derived from that map. The runtime list contains 99 unique methods: 98 are
+derived from that map. The runtime list contains 105 unique methods: 104 are
 implemented and dispatched, and `ensureHostFile` is intentionally test-only.
 There are currently no public roadmap-unsupported methods. Groups:
 
@@ -66,6 +66,12 @@ There are currently no public roadmap-unsupported methods. Groups:
   `previewCustomItem`, `previewCustomSpell`, `getPackChoiceImpact`
 - **Resources**: `getResources`, `setTrackerUsed`, `setTrackerTracked`, `setResourceSwitch`,
   `restCharacter`, `saveManualTracker`, `deleteManualTracker`
+- **Play**: `getPlaySheet` (every roll and usable action as data: costs,
+  dice with their modifiers, effects; a pure read) and `applyPlayCosts` (the
+  document-held costs of one action, item amounts and tracker uses, in one
+  write: all or none). Hit points, spell slots, hit dice and conditions are
+  client-held play state and are not part of the character document. Types in
+  `packages/api/src/play.ts`.
 - **Inventory**: `getInventory`, `getItemBaseOptions`, `addItem`, `removeItem`,
   `setItemAmount`, `extractItem`, `equipItem`, `attuneItem`, `setItemStorage`,
   `setItemPresentation`, `setItemCards`, `setItemDetails`, `setCoins`

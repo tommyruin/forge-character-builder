@@ -792,6 +792,9 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   // from storage.
   const UNDO_LIMIT = 50;
   const undoStacks = new Map<string, string[]>();
+  // Told the id and the remaining depth each time an undo steps a character
+  // back, so state kept beside the document (the Play tab's) can follow it.
+  const undoSubscribers = new Set<(id: string, depth: number) => void>();
   const pushUndo = (id: string, xml: string): void => {
     const stack = undoStacks.get(id) ?? [];
     stack.push(xml);
@@ -1469,6 +1472,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     },
     hasUnsavedChanges: (id?: string) => (id === undefined ? dirtyIds.size > 0 : dirtyIds.has(id)),
     canUndo: (id: string) => (undoStacks.get(id)?.length ?? 0) > 0,
+    // How many changes Undo can step back through, and a notice each time it does.
+    undoDepth: (id: string) => undoStacks.get(id)?.length ?? 0,
+    onUndo(callback: (id: string, depth: number) => void) {
+      undoSubscribers.add(callback);
+      return () => undoSubscribers.delete(callback);
+    },
     // Restores the character as it stood before its latest mutation; null
     // when there is nothing to undo. The result is the refreshed detail, and
     // under autosave the restored state is written like any other change.
@@ -1483,6 +1492,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
       schedulePersist(id, detail);
       publishUnsaved();
+      for (const subscriber of undoSubscribers) subscriber(id, undoStacks.get(id)?.length ?? 0);
       return detail;
     },
     // Fires with the unsaved ids whenever the unsaved set or an undo history
@@ -1539,7 +1549,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     setRuleset: (id: string, mode: string) => mutateDetail(id, "setRulesetMode", [id, { mode }]),
     adjustments: (id: string) => invoke(getClient(), "getCharacterAdjustments", id),
     setCharacterControl: (id: string, key: string, enabled: boolean) => mutateDetail(id, "setCharacterControl", [id, { key, enabled }]),
-    remove: async (id: string) => { const engine = await ensureBooted(); if (loadedId === id) await invoke(engine, "deleteCharacter", id).catch(() => undefined); await store.deleteCharacter(id); undoStacks.delete(id); forgetDirty(id); if (loadedId === id) { loadedId = null; portraitBase64 = null; } return null; },
+    remove: async (id: string) => { const engine = await ensureBooted(); if (loadedId === id) await invoke(engine, "deleteCharacter", id).catch(() => undefined); await store.deleteCharacter(id); await Promise.all([store.deleteMeta?.(`play:${id}`), store.deleteMeta?.(`playlog:${id}`)]).catch(() => undefined); undoStacks.delete(id); forgetDirty(id); if (loadedId === id) { loadedId = null; portraitBase64 = null; } return null; },
     // Portrait changes persist immediately: the character grid re-reads the
     // stored summary on the upload's completion callback, so a debounced
     // write would make a successful upload look like a silent no-op.
@@ -1575,6 +1585,11 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     setSpellAlias: (id: string, spellId: string, alias: { name?: string; note?: string }) =>
       mutateDetail(id, "setSpellAlias", [id, spellId, alias]),
     missingGrants: (id: string) => invoke(getClient(), "getMissingGrants", id),
+    // The Play tab: everything the character can roll and use, and the one
+    // write that pays an action's document-held costs (an undoable edit).
+    playSheet: (id: string) => invoke(getClient(), "getPlaySheet", id),
+    applyPlayCosts: (id: string, request: { actionId: string; costs: AnyRecord[] }) =>
+      mutateDetail(id, "applyPlayCosts", [id, request]),
     // Trackers and switches. A spend or a rest is an ordinary undoable edit that reaches storage.
     resources: (id: string) => invoke(getClient(), "getResources", id),
     setTrackerUsed: (id: string, trackerId: string, used: number) =>

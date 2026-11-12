@@ -667,7 +667,8 @@ describe("engine worker handlers", () => {
     // 101: added getElementSource (a loaded element as XML) and checkPackContent (a pack's health, before it is loaded).
     // 102: added getPackChoiceImpact (the picks a pack element's choice change would clear).
     // 103: added setTrackerTracked (a tracker the player chooses not to track).
-    expect(messages).toEqual([{ type: "ready", metrics: { methodCount: 103, engineVersion: ENGINE_VERSION } }]);
+    // 105: added getPlaySheet and applyPlayCosts (the Play tab: rolls, actions and their document-held costs).
+    expect(messages).toEqual([{ type: "ready", metrics: { methodCount: 105, engineVersion: ENGINE_VERSION } }]);
   });
 });
 
