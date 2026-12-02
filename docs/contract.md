@@ -69,9 +69,27 @@ There are currently no public roadmap-unsupported methods. Groups:
 - **Play**: `getPlaySheet` (every roll and usable action as data: costs,
   dice with their modifiers, effects; a pure read) and `applyPlayCosts` (the
   document-held costs of one action, item amounts and tracker uses, in one
-  write: all or none). Hit points, spell slots, hit dice and conditions are
-  client-held play state and are not part of the character document. Types in
-  `packages/api/src/play.ts`.
+  write: all or none). Hit points, spell slots, spell points, slotless casts,
+  hit dice and conditions are client-held play state and are not part of the
+  character document; `applyPlayCosts` ignores `slot`, `points`, `free-cast`
+  and `hit-die` costs. Types in `packages/api/src/play.ts`.
+  A levelled spell's action carries `options.spellLevel`, `options.slots`
+  (the slots that can cast it, lowest level first; empty when there are none,
+  as for a spell-point caster) and `options.ritual` when it can be cast as a
+  ritual. For a spell-point caster, `options.points` lists each level it can
+  be cast at with its cost, and the sheet's `spellPoints` is `{max}` (`null`
+  when no caster spends points). `options.freeCasts` is `{max, recharge:
+  "short" | "long"}`, read from a usage such as "1/Long Rest"; the client
+  counts those casts and names the count in the `free-cast` cost's `key`.
+  A spell that can be cast may also carry `options.perSlotLevel` (dice added
+  per level above its own) and `options.perSlotCount` (attacks, darts or rays
+  added per level above its own, on top of a roll's `count`). A lasting spell
+  without an attack row may carry `options.rider` (`{dice, type}`), which the
+  client adds to the character's attack damage while the spell runs.
+  `save.halfOnSuccess` marks a spell attack row's save that still takes half
+  damage on a success. Upcast dice and counts, darts, riders and halved saves
+  are read from the spell's text, so an unrecognised wording leaves the field
+  out.
 - **Inventory**: `getInventory`, `getItemBaseOptions`, `addItem`, `removeItem`,
   `setItemAmount`, `extractItem`, `equipItem`, `attuneItem`, `setItemStorage`,
   `setItemPresentation`, `setItemCards`, `setItemDetails`, `setCoins`
