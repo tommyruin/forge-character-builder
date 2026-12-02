@@ -1,6 +1,7 @@
 import {
   createEngineClient,
   type AbilityScoresDto,
+  type ApplyPlayCostsRequest,
   type ClientWorkerPort,
   type CoinageDto,
   type ContentElementsQueryDto,
@@ -1588,7 +1589,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     // The Play tab: everything the character can roll and use, and the one
     // write that pays an action's document-held costs (an undoable edit).
     playSheet: (id: string) => invoke(getClient(), "getPlaySheet", id),
-    applyPlayCosts: (id: string, request: { actionId: string; costs: AnyRecord[] }) =>
+    applyPlayCosts: (id: string, request: ApplyPlayCostsRequest) =>
       mutateDetail(id, "applyPlayCosts", [id, request]),
     // Trackers and switches. A spend or a rest is an ordinary undoable edit that reaches storage.
     resources: (id: string) => invoke(getClient(), "getResources", id),
