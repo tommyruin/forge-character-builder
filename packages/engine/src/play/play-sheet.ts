@@ -28,11 +28,19 @@ import { attackRollFromText, parseDamageText } from "../attacks/attacks.js";
 import type { CharacterState } from "../character/state.js";
 import type { ElementLibrary } from "../content/library.js";
 import type { InventoryDto } from "../inventory/inventory.js";
-import type { MagicAttackSpellOptionDto } from "../magic/reconcile.js";
+import { parseSpellSave, type MagicAttackSpellOptionDto } from "../magic/reconcile.js";
 import type { Progression } from "../progression/progression.js";
 import { PLAY_CONDITIONS, exhaustionD20Penalty } from "./conditions.js";
 import { itemUse } from "./item-effects.js";
-import { parseSpellHealing, parseSpellPlainDamage, parseSpellTempHp } from "./spell-healing.js";
+import {
+  parseFreeCasts,
+  parseSpellDartCount,
+  parseSpellHealing,
+  parseSpellPlainDamage,
+  parseSpellRider,
+  parseSpellTempHp,
+  parseSpellUpcast,
+} from "./spell-healing.js";
 
 export interface PlaySheetInput {
   state: CharacterState;
@@ -226,6 +234,15 @@ function slotsOf(input: PlaySheetInput, pact: ReadonlySet<string>): PlaySlotDto[
   return out;
 }
 
+/** The spell point pool of the casters that spend points in place of slots. */
+function spellPointsOf(input: PlaySheetInput): { max: number } | null {
+  const max = input.spellcasters.reduce(
+    (sum, caster) => sum + (caster.resource.mode === "spellPoints" ? caster.resource.maximumPoints : 0),
+    0,
+  );
+  return max > 0 ? { max } : null;
+}
+
 function attackActions(input: PlaySheetInput): PlayActionSpec[] {
   const ammunition: PlayAmmunitionOption[] = input.inventory.items
     .filter((item) => (item.category ?? "").toLowerCase() === "ammunition")
@@ -289,6 +306,8 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
       const notes: string[] = [];
       const rolls: RollSpec[] = [];
       const selfEffects: PlayEffect[] = [];
+      const element = input.library.byId.get(spell.id);
+      const upcast = parseSpellUpcast(element?.descriptionXml);
       const option = input.spellOptions.find(
         (candidate) => candidate.spellId === spell.id && candidate.casterName === caster.name,
       );
@@ -300,9 +319,16 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
           option.computation?.attackBonusContributions ?? null,
           option.beamCount,
         );
-        rolls.push(attackSpec(`${id}:roll`, label, roll.toHit === null ? "damage" : "spell-attack", roll, []));
+        const optionSpec = attackSpec(`${id}:roll`, label, roll.toHit === null ? "damage" : "spell-attack", roll, []);
+        if (optionSpec.save !== null) {
+          const save = parseSpellSave(element?.descriptionXml, input.state.level, element?.supports ?? []);
+          if (save?.halfOnSuccess === true) optionSpec.save = { ...optionSpec.save, halfOnSuccess: true };
+        }
+        rolls.push(optionSpec);
         if (roll.text !== "") mapped = false;
-        if (option.warning) notes.push(option.warning);
+        // What a higher slot adds is applied when it is read; otherwise the
+        // spell's own note about it stays on the row.
+        if (upcast.dice === "" && upcast.count === 0 && option.warning) notes.push(option.warning);
       }
       // Healing: stated by a setter on a spell made in the builder, read from the
       // description of a book spell.
@@ -368,7 +394,8 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
             advantage: null,
             advantageSources: [],
             notes: [],
-            count: 1,
+            // Darts that always hit are each rolled.
+            count: temporary !== null ? 1 : parseSpellDartCount(description),
           });
           // Only a spell cast on oneself is known to land on this character.
           if (temporary !== null && /^self\b/i.test(spell.range.trim())) selfEffects.push({ kind: "temp-hp", from: rollId });
@@ -377,15 +404,23 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
       }
       // A cantrip or free spell with nothing to roll is not an action at the table.
       if (spell.level === 0 && rolls.length === 0) continue;
+      const freeCasts = spell.level === 0 ? null : parseFreeCasts(spell.usage);
+      const rider = isSustained(spell.duration) && option === undefined ? parseSpellRider(element?.descriptionXml) : null;
+      const pointLevels = usesPoints && spell.level > 0 && caster.resource.mode === "spellPoints"
+        ? caster.resource.costs
+            .filter((cost) => cost.spellLevel >= spell.level && cost.spellLevel <= Math.max(spell.level, caster.maxSpellLevel))
+            .map((cost) => ({ level: cost.spellLevel, points: cost.points }))
+        : [];
       const usable = spell.level === 0 || usesPoints
         ? []
         : slots
             // Any slot casts any spell the character knows, Pact Magic slots included.
             .filter((slot) => slot.level >= spell.level)
             .map((slot) => ({ pool: slot.pool, level: slot.level }));
-      if (usesPoints && spell.level > 0) notes.push("This caster uses spell points; spend them on the Magic tab.");
-      if (spell.usage) notes.push(`Also castable without a slot: ${spell.usage}.`);
-      const scaling = setterOf(input.library, spell.id, "spell slot scaling") ?? healingScaling;
+      if (spell.usage && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
+      if (spell.usageNote) notes.push(spell.usageNote);
+      const scaling = setterOf(input.library, spell.id, "spell slot scaling") ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
+      const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null;
       out.push({
         id,
         label,
@@ -400,9 +435,13 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
         mapped,
         notes,
         options: {
-          ...(usable.length > 0 ? { slots: usable, spellLevel: spell.level } : {}),
-          ...(spell.isRitual && usable.length > 0 ? { ritual: true } : {}),
-          ...(scaling !== undefined && usable.length > 0 ? { perSlotLevel: scaling } : {}),
+          ...(spell.level > 0 ? { slots: usable, spellLevel: spell.level } : {}),
+          ...(pointLevels.length > 0 ? { points: pointLevels } : {}),
+          ...(freeCasts !== null ? { freeCasts } : {}),
+          ...(spell.isRitual && spell.level > 0 ? { ritual: true } : {}),
+          ...(scaling !== undefined && castable ? { perSlotLevel: scaling } : {}),
+          ...(upcast.count > 0 && castable ? { perSlotCount: upcast.count } : {}),
+          ...(rider !== null ? { rider } : {}),
         },
       });
     }
@@ -569,6 +608,7 @@ export function buildPlaySheet(input: PlaySheetInput): PlaySheetDto {
     deathSave,
     casters,
     slots,
+    spellPoints: spellPointsOf(input),
     actions: [
       ...attackActions(input),
       ...spellActions(input, slots),

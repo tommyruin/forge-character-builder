@@ -14,15 +14,19 @@ import {
   damage,
   deactivate,
   endConcentration,
+  freeCastKey,
+  freeCastsLeft,
   heal,
   hitDiceLeft,
   setDeathSaves,
   setExhaustion,
   setInspiration,
   setSlotsUsed,
+  setSpellPointsUsed,
   setTempHp,
   slotKey,
   slotsLeft,
+  spellPointsLeft,
   toggleCondition,
 } from '../../play/state';
 
@@ -44,9 +48,6 @@ const MODES = [
   ['advantage', 'Advantage', 'Adv'],
   ['disadvantage', 'Disadvantage', 'Dis'],
 ];
-
-// The slot picker's value for casting a spell as a ritual.
-const RITUAL = 'ritual';
 
 const TEMPORARY_HINT = 'Sets temporary hit points to the amount; with no amount, clears them';
 
@@ -363,23 +364,50 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
 
 // ---- Actions ----------------------------------------------------------------
 
-function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onInspect, selected }) {
+// The ways a levelled spell can be paid for right now, in the order a player reaches for them:
+// a cast that needs no slot, then slots or spell points from the lowest level, then as a ritual.
+function castWays(action, state, sheet) {
+  const ways = [];
+  const free = action.options.freeCasts;
+  if (free) {
+    const key = freeCastKey(free.recharge, action.id);
+    const left = freeCastsLeft(state, key, free.max);
+    if (left > 0) ways.push({ key: 'free', label: `No slot (${left} left)`, choice: { freeCast: key } });
+  }
+  for (const slot of action.options.slots ?? []) {
+    if (slotsLeft(state, sheet, slot.pool, slot.level) < 1) continue;
+    ways.push({
+      key: slotKey(slot.pool, slot.level),
+      label: `Level ${slot.level}${slot.pool === 'pact' ? ' (pact)' : ''}`,
+      choice: { slot },
+    });
+  }
+  for (const cost of action.options.points ?? []) {
+    if (spellPointsLeft(state, sheet) < cost.points) continue;
+    ways.push({ key: `points:${cost.level}`, label: `Level ${cost.level} · ${cost.points} points`, choice: { points: cost } });
+  }
+  if (action.options.ritual) ways.push({ key: 'ritual', label: 'Ritual', choice: {} });
+  return ways;
+}
+
+function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManual, onInspect, selected }) {
   const spec = action.rolls[0] ?? null;
   const healRoll = action.rolls.find((roll) => roll.kind === 'heal') ?? null;
-  const slots = (action.options.slots ?? []).filter((slot) => slotsLeft(state, sheet, slot.pool, slot.level) > 0);
-  const [slotChoice, setSlotChoice] = useState('');
-  const needsSlot = action.options.slots !== undefined;
-  // A ritual takes longer and no slot; it is the choice left when the slots are gone.
-  const asRitual = action.options.ritual === true && (slotChoice === RITUAL || slots.length === 0);
-  const slot = asRitual ? undefined : (slots.find((entry) => slotKey(entry.pool, entry.level) === slotChoice) ?? slots[0]);
+  const ways = castWays(action, state, sheet);
+  const [wayKey, setWayKey] = useState('');
+  const way = ways.find((entry) => entry.key === wayKey) ?? ways[0];
+  const needsSlot = action.options.slots !== undefined || action.options.points !== undefined || action.options.freeCasts !== undefined;
   const stacks = action.options.ammunition ?? [];
   const stack = stacks.find((entry) => entry.identifier === state.ammoFor[action.id]) ?? stacks[0];
   const spent = action.kind === 'feature' && action.detail.startsWith('0 of');
-  const blocked = (needsSlot && !slot && !asRitual) || spent;
+  const blocked = (needsSlot && !way) || spent;
   const choice = {
-    ...(needsSlot && slot ? { slot } : {}),
+    ...(needsSlot && way ? way.choice : {}),
     ...(stack ? { ammunition: stack.identifier } : {}),
   };
+  // Dice that spells in effect add to this character's own hits (a mark on the target).
+  const extraDice = action.kind === 'attack' ? riders : [];
+  const extraLabel = extraDice.map((dice) => ` +${dice}`).join('');
   const hasD20 = spec?.toHit != null;
   const hasDice = (spec?.dice.length ?? 0) > 0;
   const verb = action.kind === 'spell' ? 'Cast' : 'Use';
@@ -389,6 +417,9 @@ function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onIn
   // The roll a lasting spell makes freely once it is cast, or (for anything else) the roll that pays for it.
   const rollChoice = lasting ? { free: true } : choice;
   const rollLead = !lasting || running;
+  // Until a lasting spell is cast there is nothing to roll.
+  const locked = lasting && !running;
+  const lockedHint = locked ? 'Cast the spell first' : undefined;
 
   return (
     <li className={`fcb-play-row${selected ? ' is-selected' : ''}`} data-testid={`play-action-${action.id}`}>
@@ -435,17 +466,14 @@ function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onIn
           <select
             className="fcb-select"
             aria-label={`Slot for ${action.label}`}
-            value={asRitual ? RITUAL : slot ? slotKey(slot.pool, slot.level) : ''}
-            disabled={slots.length === 0 && !action.options.ritual}
-            onChange={(event) => setSlotChoice(event.target.value)}
+            value={way?.key ?? ''}
+            disabled={ways.length === 0}
+            onChange={(event) => setWayKey(event.target.value)}
           >
-            {slots.length === 0 && !action.options.ritual && <option value="">No slots left</option>}
-            {slots.map((entry) => (
-              <option key={slotKey(entry.pool, entry.level)} value={slotKey(entry.pool, entry.level)}>
-                Level {entry.level}{entry.pool === 'pact' ? ' (pact)' : ''}
-              </option>
+            {ways.length === 0 && <option value="">Nothing left</option>}
+            {ways.map((entry) => (
+              <option key={entry.key} value={entry.key}>{entry.label}</option>
             ))}
-            {action.options.ritual && <option value={RITUAL}>Ritual</option>}
           </select>
         )}
         {lasting && (
@@ -464,8 +492,8 @@ function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onIn
           <button
             type="button"
             className={`fcb-button${rollLead ? ' fcb-button-primary' : ''}`}
-            disabled={!lasting && blocked}
-            title={`To hit: ${breakdown(spec.toHit.contributions)}`}
+            disabled={lasting ? locked : blocked}
+            title={lockedHint ?? `To hit: ${breakdown(spec.toHit.contributions)}`}
             aria-label={`${needsSlot && !lasting ? 'Cast' : 'Roll to hit'} ${signed(spec.toHit.modifier)}`}
             data-testid={`play-hit-${action.id}`}
             onClick={() => onAction(action, { ...rollChoice, part: 'attack', mode })}
@@ -476,10 +504,10 @@ function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onIn
         )}
         {hasD20 && hasDice && (
           <>
-            <button type="button" className="fcb-button" title="Roll damage" aria-label={`Roll damage ${diceLabel(spec.dice)}`} data-testid={`play-damage-${action.id}`} onClick={() => onAction(action, { part: 'damage' })}>
-              {diceLabel(spec.dice)}
+            <button type="button" className="fcb-button" disabled={locked} title={lockedHint ?? 'Roll damage'} aria-label={`Roll damage ${diceLabel(spec.dice)}${extraLabel}`} data-testid={`play-damage-${action.id}`} onClick={() => onAction(action, { part: 'damage', extraDice })}>
+              {diceLabel(spec.dice)}{extraLabel}
             </button>
-            <button type="button" className="fcb-button" title="Critical hit: roll every damage die twice" aria-label="Roll critical damage" onClick={() => onAction(action, { part: 'damage', crit: true })}>
+            <button type="button" className="fcb-button" disabled={locked} title={lockedHint ?? 'Critical hit: roll every damage die twice'} aria-label="Roll critical damage" onClick={() => onAction(action, { part: 'damage', crit: true, extraDice })}>
               Crit
             </button>
           </>
@@ -488,13 +516,13 @@ function ActionRow({ action, state, sheet, store, mode, onAction, onManual, onIn
           <button
             type="button"
             className={`fcb-button${action.kind === 'attack' || !rollLead ? '' : ' fcb-button-primary'}`}
-            disabled={!lasting && blocked}
-            title={lasting ? 'Roll again; nothing is spent' : undefined}
+            disabled={lasting ? locked : blocked}
+            title={lockedHint ?? (lasting ? 'Roll again; nothing is spent' : undefined)}
             data-testid={`play-use-${action.id}`}
-            onClick={() => onAction(action, { ...rollChoice, part: 'all' })}
+            onClick={() => onAction(action, { ...rollChoice, part: 'all', extraDice })}
           >
             {healRoll && action.kind !== 'attack' ? <Icon name="heal" /> : null}
-            {action.kind === 'attack' || lasting ? diceLabel(spec?.dice ?? []) : verb}
+            {action.kind === 'attack' || lasting ? `${diceLabel(spec?.dice ?? [])}${extraLabel}` : verb}
             {lasting
               ? ''
               : healRoll && action.kind !== 'attack'
@@ -538,9 +566,19 @@ function ActionList({ actions, empty, inspectedId, ...rest }) {
 }
 
 function Slots({ sheet, state, store }) {
-  if (sheet.slots.length === 0) return null;
+  if (sheet.slots.length === 0 && !sheet.spellPoints) return null;
   return (
     <div className="fcb-play-slots" data-testid="play-slots">
+      {sheet.spellPoints && (
+        <div className="fcb-play-slot-row" data-testid="play-spell-points">
+          <span className="fcb-field-label">Spell points</span>
+          <div className="fcb-resource-counter" role="group" aria-label="Spell points">
+            <button type="button" className="fcb-icon-button" aria-label="Spend a spell point" disabled={spellPointsLeft(state, sheet) === 0} onClick={() => store.update((current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed + 1))}>−</button>
+            <strong aria-live="polite">{spellPointsLeft(state, sheet)} of {sheet.spellPoints.max}</strong>
+            <button type="button" className="fcb-icon-button" aria-label="Regain a spell point" disabled={state.spellPointsUsed === 0} onClick={() => store.update((current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed - 1))}>+</button>
+          </div>
+        </div>
+      )}
       {sheet.slots.map((slot) => {
         const used = state.slotsUsed[slotKey(slot.pool, slot.level)] ?? 0;
         return (
@@ -852,11 +890,16 @@ export default function PlayTab() {
     setInspected({ id: action.id, elementId: action.elementId, label: action.label });
     inspect(action.elementId, source);
   };
+  // Dice that spells now running add to this character's own attack damage.
+  const riders = sheet.actions
+    .filter((action) => action.options.rider && state.active.some((entry) => entry.id === action.id))
+    .map((action) => action.options.rider.dice);
   const rowProps = {
     state,
     sheet,
     store,
     mode,
+    riders,
     onAction,
     onInspect,
     inspectedId: inspected?.id ?? null,

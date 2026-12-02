@@ -13,7 +13,7 @@ import { parseElementsFile } from "../content/parser.js";
 import { buildFighter3, buildWizard4, sharedLibrary } from "../testing/character-factory.js";
 import { itemUse } from "./item-effects.js";
 import { isSustained } from "./play-sheet.js";
-import { parseSpellHealing, parseSpellPlainDamage, parseSpellTempHp } from "./spell-healing.js";
+import { parseFreeCasts, parseSpellDartCount, parseSpellHealing, parseSpellPlainDamage, parseSpellRider, parseSpellTempHp, parseSpellUpcast } from "./spell-healing.js";
 import { exhaustionD20Penalty } from "./conditions.js";
 
 const LONGSWORD = "ID_WOTC_PHB_WEAPON_LONGSWORD";
@@ -118,6 +118,35 @@ describe("dice a spell states outright", () => {
   });
 });
 
+describe("what a higher slot, a mark or an allowance adds", () => {
+  it("reads extra dice and extra darts or rays per slot level", () => {
+    expect(parseSpellUpcast("<p>The damage increases by 1d6 for each slot level above 3rd.</p>")).toEqual({ dice: "1d6", count: 0 });
+    expect(parseSpellUpcast("<p>The spell creates one more dart for each slot level above 1st.</p>")).toEqual({ dice: "", count: 1 });
+    expect(parseSpellUpcast("<p>You create one additional ray for each slot level above 2nd.</p>")).toEqual({ dice: "", count: 1 });
+    expect(parseSpellUpcast("<p>Nothing changes.</p>")).toEqual({ dice: "", count: 0 });
+  });
+
+  it("counts the darts a spell makes", () => {
+    expect(parseSpellDartCount("<p>You create three glowing darts of force. Each dart deals 1d4 + 1 force damage.</p>")).toBe(3);
+    expect(parseSpellDartCount("<p>A bolt deals 2d8 fire damage.</p>")).toBe(1);
+  });
+
+  it("reads dice a lasting spell adds to the caster's own hits", () => {
+    expect(parseSpellRider("<p>Until the spell ends, you deal an extra 1d6 necrotic damage to the target whenever you hit it with an attack.</p>")).toEqual({ dice: "1d6", type: "necrotic" });
+    expect(parseSpellRider("<p>You deal an extra 1d6 damage to the target whenever you hit it with a weapon attack.</p>")).toEqual({ dice: "1d6", type: "" });
+    expect(parseSpellRider("<p>Until the spell ends, your weapon attacks deal an extra 1d4 radiant damage on a hit.</p>")).toEqual({ dice: "1d4", type: "radiant" });
+    expect(parseSpellRider("<p>The target takes an extra 2d8 fire damage.</p>")).toBeNull();
+  });
+
+  it("reads a free-cast allowance", () => {
+    expect(parseFreeCasts("1/Long Rest")).toEqual({ max: 1, recharge: "long" });
+    expect(parseFreeCasts("2 shared/Short Rest")).toEqual({ max: 2, recharge: "short" });
+    expect(parseFreeCasts("1 use/Long Rest")).toEqual({ max: 1, recharge: "long" });
+    expect(parseFreeCasts("At will")).toBeNull();
+    expect(parseFreeCasts(null)).toBeNull();
+  });
+});
+
 describe("item use", () => {
   const element = (xml: string) => parseElementsFile(`<elements>${xml}</elements>`, "x.xml")[0]!;
 
@@ -209,6 +238,7 @@ describe("play sheet", () => {
     for (const spell of sheet.actions.filter((entry) => entry.kind === "spell")) {
       const levelled = spell.detail.startsWith("Level");
       expect(spell.options.slots !== undefined).toBe(levelled);
+      if (levelled) expect(spell.options.slots!.length).toBeGreaterThan(0);
     }
   });
 

@@ -25,8 +25,17 @@ export interface PlayState {
   inspiration: boolean;
   /** The ammunition stack each ammunition weapon draws from, by attack action id. */
   ammoFor: Record<string, string>;
-  /** Lasting spells that have been cast and are still running, by action id. */
-  active: Array<{ id: string; label: string }>;
+  /** Lasting spells that have been cast and are still running, by action id, with the level they were cast at. */
+  active: Array<{ id: string; label: string; level?: number }>;
+  /** Slotless casts used, keyed `<recharge>:<action id>` so a rest knows which return. */
+  freeCastsUsed: Record<string, number>;
+  /** Spell points spent, for a caster that uses them in place of slots. */
+  spellPointsUsed: number;
+  /**
+   * The level each spell was last cast at, by action id, so the damage rolled
+   * after its attack roll gets the dice that level adds.
+   */
+  castLevels: Record<string, number>;
 }
 
 export const PLAY_STATE_VERSION = 1;
@@ -44,9 +53,30 @@ export const defaultPlayState = (): PlayState => ({
   inspiration: false,
   ammoFor: {},
   active: [],
+  freeCastsUsed: {},
+  spellPointsUsed: 0,
+  castLevels: {},
 });
 
-type Limits = Pick<PlaySheetDto, "hp" | "slots" | "hitDice" | "rules">;
+type Limits = Pick<PlaySheetDto, "hp" | "slots" | "hitDice" | "rules"> & Partial<Pick<PlaySheetDto, "spellPoints">>;
+
+export const freeCastKey = (recharge: "short" | "long", actionId: string): string => `${recharge}:${actionId}`;
+
+export const freeCastsLeft = (state: PlayState, key: string, max: number): number =>
+  Math.max(0, max - (state.freeCastsUsed[key] ?? 0));
+
+export const spendFreeCast = (state: PlayState, key: string): PlayState => ({
+  ...state,
+  freeCastsUsed: { ...state.freeCastsUsed, [key]: (state.freeCastsUsed[key] ?? 0) + 1 },
+});
+
+export const spellPointsLeft = (state: PlayState, sheet: Limits): number =>
+  Math.max(0, (sheet.spellPoints?.max ?? 0) - state.spellPointsUsed);
+
+export const setSpellPointsUsed = (state: PlayState, sheet: Limits, used: number): PlayState => ({
+  ...state,
+  spellPointsUsed: Math.min(sheet.spellPoints?.max ?? 0, wholeNumber(used)),
+});
 
 export const slotKey = (pool: PlaySlotPool, level: number): string => `${pool}:${level}`;
 
@@ -148,8 +178,9 @@ export const setDeathSaves = (state: PlayState, successes: number, failures: num
 export const setInspiration = (state: PlayState, on: boolean): PlayState => ({ ...state, inspiration: on });
 
 /** Marks a lasting spell as cast and running. */
-export function activate(state: PlayState, id: string, label: string): PlayState {
-  return { ...state, active: [...state.active.filter((entry) => entry.id !== id), { id, label }] };
+export function activate(state: PlayState, id: string, label: string, level?: number): PlayState {
+  const entry = level === undefined ? { id, label } : { id, label, level };
+  return { ...state, active: [...state.active.filter((candidate) => candidate.id !== id), entry] };
 }
 
 /** Ends a lasting spell; ending the one being concentrated on ends the concentration too. */
@@ -191,7 +222,11 @@ export function applyRest(state: PlayState, sheet: Limits, kind: "short" | "long
   for (const slot of sheet.slots) {
     if (kind === "long" || slot.recharge === "short") delete slotsUsed[slotKey(slot.pool, slot.level)];
   }
-  if (kind === "short") return { ...state, slotsUsed };
+  // A short rest returns only the slotless casts that come back on one.
+  const freeCastsUsed = kind === "long"
+    ? {}
+    : Object.fromEntries(Object.entries(state.freeCastsUsed).filter(([key]) => !key.startsWith("short:")));
+  if (kind === "short") return { ...state, slotsUsed, freeCastsUsed };
   const hitDiceUsed: Record<string, number> = {};
   if (sheet.rules.mode !== "2024") {
     const total = sheet.hitDice.reduce((sum, entry) => sum + entry.max, 0);
@@ -216,6 +251,9 @@ export function applyRest(state: PlayState, sheet: Limits, kind: "short" | "long
     concentration: null,
     // Nothing cast before a night's rest is still running after it.
     active: [],
+    freeCastsUsed,
+    spellPointsUsed: 0,
+    castLevels: {},
   };
 }
 
@@ -238,6 +276,7 @@ export function clampToSheet(state: PlayState, sheet: Limits): PlayState {
     slotsUsed,
     hitDiceUsed,
     conditions: state.conditions.filter((name) => sheet.rules.conditions.includes(name)),
+    spellPointsUsed: Math.min(state.spellPointsUsed, sheet.spellPoints?.max ?? 0),
   };
 }
 
@@ -272,5 +311,8 @@ export function parsePlayState(value: unknown): PlayState {
     active: Array.isArray(stored.active)
       ? stored.active.filter((entry) => typeof entry?.id === "string" && typeof entry?.label === "string")
       : [],
+    freeCastsUsed: counts(stored.freeCastsUsed),
+    spellPointsUsed: wholeNumber(stored.spellPointsUsed ?? 0),
+    castLevels: counts(stored.castLevels),
   };
 }

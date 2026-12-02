@@ -70,6 +70,7 @@ const sheet = (extra: Partial<PlaySheetDto> = {}): PlaySheetDto => ({
     { pool: "spell", level: 2, max: 1, recharge: "long" },
     { pool: "pact", level: 1, max: 1, recharge: "short" },
   ],
+  spellPoints: null,
   actions: [],
   ...extra,
 });
@@ -144,7 +145,8 @@ describe("dice", () => {
     ];
     expect(diceExpression(terms)).toBe("1d8+1d6+3");
     expect(diceExpression(terms, { crit: true })).toBe("2d8+2d6+3");
-    expect(diceExpression([terms[0]!], { extra: "2d8" })).toBe("1d8+2d8+3");
+    expect(diceExpression([terms[0]!], { extra: ["2d8"] })).toBe("1d8+2d8+3");
+    expect(diceExpression([terms[0]!], { crit: true, extra: ["", "1d6"] })).toBe("2d8+2d6+3");
     expect(diceExpression([{ dice: "", bonus: 10, type: "", contributions: [] }])).toBe("10");
   });
 
@@ -315,13 +317,107 @@ describe("performing an action", () => {
     const cast = await performAction(weapon, { part: "cast", slot: { pool: "spell", level: 2 } }, ctx);
     expect(cast.records).toEqual([]);
     expect(cast.applied).toEqual(["Spent a level 2 slot", "Cast Ghost Blade"]);
-    expect(ctx.store.getSnapshot().state).toMatchObject({ slotsUsed: { "spell:2": 1 }, active: [{ id: "spell:blade", label: "Ghost Blade" }] });
+    expect(ctx.store.getSnapshot().state).toMatchObject({ slotsUsed: { "spell:2": 1 }, active: [{ id: "spell:blade", label: "Ghost Blade", level: 2 }] });
     // Every attack after that is free, turn after turn, even with no slots left.
     for (let turn = 0; turn < 3; turn++) {
       const attack = await performAction(weapon, { part: "attack", free: true }, ctx);
       expect(attack.records[0]!.play.detail).toBe("to hit");
       await performAction(weapon, { part: "damage" }, ctx);
     }
+    expect(ctx.store.getSnapshot().state.slotsUsed).toEqual({ "spell:2": 1 });
+  });
+
+  it("rolls every dart, and one more for each slot level above the spell's own", async () => {
+    const ctx = context(undefined, undefined, fixedRng(2));
+    const darts = action({
+      id: "spell:darts",
+      kind: "spell",
+      label: "Force Darts",
+      rolls: [spec({ id: "spell:darts:damage", kind: "damage", count: 3, dice: [{ dice: "1d4", bonus: 1, type: "force", contributions: [] }] })],
+      options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotCount: 1 },
+    });
+    const first = await performAction(darts, { slot: { pool: "spell", level: 1 } }, ctx);
+    expect(first.records.map((entry) => entry.total)).toEqual([3, 3, 3]);
+    expect(first.records[2]!.play.applied).toContain("3 rolls, 9 in all");
+    const higher = await performAction(darts, { slot: { pool: "spell", level: 2 } }, ctx);
+    expect(higher.records).toHaveLength(4);
+  });
+
+  it("adds a ray per higher slot level, more dice per level, and says what a save halves to", async () => {
+    const ctx = context(undefined, undefined, fixedRng(4));
+    const rays = action({
+      id: "spell:rays",
+      kind: "spell",
+      label: "Ember Rays",
+      rolls: [spec({ id: "spell:rays:roll", kind: "spell-attack", count: 2, toHit: { modifier: 5, contributions: [] }, dice: [{ dice: "2d6", bonus: 0, type: "fire", contributions: [] }] })],
+      options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotCount: 1 },
+    });
+    expect((await performAction(rays, { part: "attack", slot: { pool: "spell", level: 2 } }, ctx)).records).toHaveLength(3);
+    const blast = action({
+      id: "spell:blast",
+      kind: "spell",
+      label: "Ember Burst",
+      rolls: [spec({ id: "spell:blast:roll", kind: "damage", save: { ability: "Dexterity", dc: 13, halfOnSuccess: true }, dice: [{ dice: "3d6", bonus: 0, type: "fire", contributions: [] }] })],
+      options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotLevel: "1d6" },
+    });
+    const burst = await performAction(blast, { slot: { pool: "spell", level: 2 } }, context(undefined, undefined, fixedRng(4)));
+    expect(burst.records[0]).toMatchObject({ expr: "3d6+1d6", total: 16 });
+    expect(burst.records[0]!.play.applied).toContain("8 on a successful save");
+  });
+
+  it("uses a slotless cast or spell points in place of a slot", async () => {
+    const ctx = { ...context(), sheet: sheet({ spellPoints: { max: 10 } }) };
+    const gift = action({ id: "spell:gift", kind: "spell", label: "Gift", options: { slots: [], spellLevel: 1, freeCasts: { max: 1, recharge: "long" }, points: [{ level: 1, points: 2 }, { level: 3, points: 5 }] } });
+    await performAction(gift, { part: "all", freeCast: "long:spell:gift" }, ctx);
+    expect(ctx.store.getSnapshot().state).toMatchObject({ freeCastsUsed: { "long:spell:gift": 1 }, slotsUsed: {} });
+    await performAction(gift, { part: "all", points: { level: 3, points: 5 } }, ctx);
+    await performAction(gift, { part: "all", points: { level: 3, points: 5 } }, ctx);
+    expect(ctx.store.getSnapshot().state.spellPointsUsed).toBe(10);
+    await expect(performAction(gift, { part: "all", points: { level: 1, points: 2 } }, ctx)).rejects.toThrow(/Not enough spell points/);
+    const rested = applyRest(ctx.store.getSnapshot().state, ctx.sheet, "long");
+    expect(rested).toMatchObject({ freeCastsUsed: {}, spellPointsUsed: 0 });
+  });
+
+  it("adds a running mark's dice to weapon damage, doubled on a critical hit", async () => {
+    const ctx = context(undefined, undefined, fixedRng(3));
+    const sword = action({
+      id: "attack:sword",
+      kind: "attack",
+      label: "Sword",
+      rolls: [spec({ id: "attack:sword:roll", kind: "attack", toHit: { modifier: 5, contributions: [] }, dice: [{ dice: "1d8", bonus: 3, type: "slashing", contributions: [] }] })],
+    });
+    expect((await performAction(sword, { part: "damage", extraDice: ["1d6"] }, ctx)).records[0]).toMatchObject({ expr: "1d8+1d6+3" });
+    expect((await performAction(sword, { part: "damage", crit: true, extraDice: ["1d6"] }, ctx)).records[0]).toMatchObject({ expr: "2d8+2d6+3" });
+  });
+
+  it("rolls a bolt's damage at the level its attack was cast at", async () => {
+    const ctx = context(undefined, undefined, fixedRng(3));
+    const bolt = action({
+      id: "spell:bolt2",
+      kind: "spell",
+      label: "Sun Bolt",
+      rolls: [spec({ id: "spell:bolt2:roll", kind: "spell-attack", toHit: { modifier: 6, contributions: [] }, dice: [{ dice: "4d6", bonus: 0, type: "radiant", contributions: [] }] })],
+      options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotLevel: "1d6" },
+    });
+    await performAction(bolt, { part: "attack", slot: { pool: "spell", level: 2 } }, ctx);
+    expect((await performAction(bolt, { part: "damage" }, ctx)).records[0]).toMatchObject({ expr: "4d6+1d6" });
+    await performAction(bolt, { part: "attack", slot: { pool: "spell", level: 1 } }, ctx);
+    expect((await performAction(bolt, { part: "damage" }, ctx)).records[0]).toMatchObject({ expr: "4d6" });
+  });
+
+  it("keeps a lasting spell's higher slot for the rolls made while it runs", async () => {
+    const ctx = context(undefined, undefined, fixedRng(2));
+    const guardians = action({
+      id: "spell:wardens",
+      kind: "spell",
+      label: "Wardens",
+      sustained: true,
+      rolls: [spec({ id: "spell:wardens:roll", kind: "damage", save: { ability: "Wisdom", dc: 14 }, dice: [{ dice: "3d8", bonus: 0, type: "radiant", contributions: [] }] })],
+      options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotLevel: "1d8" },
+    });
+    await performAction(guardians, { part: "cast", slot: { pool: "spell", level: 2 } }, ctx);
+    const turn = await performAction(guardians, { part: "all", free: true }, ctx);
+    expect(turn.records[0]).toMatchObject({ expr: "3d8+1d8" });
     expect(ctx.store.getSnapshot().state.slotsUsed).toEqual({ "spell:2": 1 });
   });
 

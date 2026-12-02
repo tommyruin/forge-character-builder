@@ -48,6 +48,8 @@ export interface PlaySave {
   /** The ability the target saves with, or empty when the text does not say. */
   ability: string;
   dc: number;
+  /** A successful save still takes half the damage. */
+  halfOnSuccess?: boolean;
 }
 
 export interface RollSpec {
@@ -74,6 +76,10 @@ export type PlayCost =
   | { kind: "ammunition"; identifier: string; amount: number }
   | { kind: "tracker"; trackerId: string; amount: number }
   | { kind: "slot"; pool: PlaySlotPool; level: number }
+  /** Spell points, for a caster that uses them in place of slots. */
+  | { kind: "points"; points: number; level: number }
+  /** One of a spell's casts that need no slot ("1/Long Rest"), counted under `key`. */
+  | { kind: "free-cast"; key: string }
   | { kind: "hit-die"; die: string; amount: number };
 
 export type PlayEffect =
@@ -94,6 +100,17 @@ export interface PlayAmmunitionOption {
 export interface PlayActionOptions {
   /** The slots this spell can be cast with, lowest level first. */
   slots?: Array<{ pool: PlaySlotPool; level: number }>;
+  /** For a spell-point caster: what each level it can be cast at costs. */
+  points?: Array<{ level: number; points: number }>;
+  /** Casts that need no slot, and when they come back. */
+  freeCasts?: { max: number; recharge: "short" | "long" };
+  /** Extra attacks, darts or rays for each slot level above the spell's own. */
+  perSlotCount?: number;
+  /**
+   * Dice this spell adds to the caster's attack damage while it is running
+   * (a mark or curse on the target).
+   */
+  rider?: { dice: string; type: string };
   /** The spell can be cast as a ritual, without a slot. */
   ritual?: boolean;
   /** The spell's own level: the slot level its printed dice are for. */
@@ -185,6 +202,8 @@ export interface PlaySheetDto {
   deathSave: RollSpec;
   casters: PlayCasterDto[];
   slots: PlaySlotDto[];
+  /** The pool of a caster that spends spell points in place of slots, else null. */
+  spellPoints: { max: number } | null;
   actions: PlayActionSpec[];
 }
 
