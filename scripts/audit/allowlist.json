@@ -27,6 +27,11 @@
       "reason": "element id from the corpus"
     },
     {
+      "path": "packages/engine/src/sheet/text-joins.ts",
+      "pattern": "ID_WOTC_MOOT_RACIAL_TRAIT_ORACLE_SIBYL",
+      "reason": "element id from the corpus"
+    },
+    {
       "path": "scripts/fetch-corpus.mjs",
       "pattern": "AuroraLegacy",
       "reason": "the public corpus repository's name and download URL"
