@@ -197,14 +197,16 @@ const multiplied = (dice: string, factor: number): string => {
 
 /**
  * The expression for a spec's dice terms. A critical hit doubles every die;
- * `extra` adds dice to the first term (a spell cast with a higher slot).
+ * `extra` adds dice after the first term (a spell cast with a higher slot, a
+ * mark's dice on a weapon hit).
  */
-export function diceExpression(terms: readonly PlayDiceTerm[], options: { crit?: boolean; extra?: string } = {}): string {
+export function diceExpression(terms: readonly PlayDiceTerm[], options: { crit?: boolean; extra?: readonly string[] } = {}): string {
   const parts: string[] = [];
   let bonus = 0;
+  const extra = (options.extra ?? []).filter((dice) => dice !== "");
   terms.forEach((term, index) => {
     if (term.dice !== "") parts.push(options.crit ? multiplied(term.dice, 2) : term.dice);
-    if (index === 0 && options.extra) parts.push(options.crit ? multiplied(options.extra, 2) : options.extra);
+    if (index === 0) for (const dice of extra) parts.push(options.crit ? multiplied(dice, 2) : dice);
     bonus += term.bonus;
   });
   if (parts.length === 0) return `${bonus}`;

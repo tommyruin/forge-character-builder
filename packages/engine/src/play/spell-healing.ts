@@ -88,3 +88,58 @@ export function parseSpellTempHp(descriptionXml: string | undefined): SpellDiceP
     type: "temporary hit points",
   };
 }
+
+export interface SpellUpcastParse {
+  /** Damage dice added for each slot level above the spell's own, or empty. */
+  dice: string;
+  /** Extra darts, rays or attacks for each slot level above the spell's own. */
+  count: number;
+}
+
+const COUNT_WORDS: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+const countOf = (word: string): number => COUNT_WORDS[word.toLowerCase()] ?? (Number.parseInt(word, 10) || 0);
+
+// "the damage increases by 1d6 for each slot level above 1st"
+const UPCAST_DICE = /damage (?:\([^)]*\) )?(?:of [^.]{0,40}? )?increases by (\d+d\d+) for each (?:spell )?slot level above/i;
+// "you create one additional ray for each slot level above 2nd" / "the spell creates one more dart for each ..."
+const UPCAST_COUNT = /creates? (\w+) (?:additional|more) (?:\w+ )?(?:rays?|darts?|beams?|missiles?|bolts?) for each (?:spell )?slot level above/i;
+
+/** What a higher slot adds to a damaging spell: more dice, or more darts or rays. */
+export function parseSpellUpcast(descriptionXml: string | undefined): SpellUpcastParse {
+  const text = textOf(descriptionXml);
+  const count = UPCAST_COUNT.exec(text);
+  return {
+    dice: UPCAST_DICE.exec(text)?.[1]?.toLowerCase() ?? "",
+    count: count === null ? 0 : countOf(count[1]!),
+  };
+}
+
+// "You create three glowing darts of magical force."
+const DART_COUNT = /creates? (\w+) (?:\w+ ){0,2}(?:darts?|missiles?)\b/i;
+
+/** How many times a spell's stated damage is rolled (its darts), at its own level. */
+export function parseSpellDartCount(descriptionXml: string | undefined): number {
+  const match = DART_COUNT.exec(textOf(descriptionXml));
+  return match === null ? 1 : Math.max(1, countOf(match[1]!));
+}
+
+// "deal an extra 1d6 necrotic damage to the target whenever you hit it with an attack"
+const RIDER = /extra (\d+d\d+)(?: ([a-z]+))? damage[^.]{0,80}?\b(?:whenever|when|each time) you hit\b/i;
+
+/** Dice a spell adds to the caster's own attack damage while it lasts. */
+// "your weapon attacks deal an extra 1d4 radiant damage on a hit"
+const RIDER_ATTACKS = /attacks? deals? an extra (\d+d\d+)(?: ([a-z]+))? damage/i;
+
+export function parseSpellRider(descriptionXml: string | undefined): { dice: string; type: string } | null {
+  const text = textOf(descriptionXml);
+  const match = RIDER.exec(text) ?? RIDER_ATTACKS.exec(text);
+  return match === null ? null : { dice: match[1]!.toLowerCase(), type: (match[2] ?? "").toLowerCase() };
+}
+
+/** Reads a free-cast allowance such as "1/Long Rest" or "2 shared/Short Rest". */
+export function parseFreeCasts(usage: string | null | undefined): { max: number; recharge: "short" | "long" } | null {
+  const match = /^\s*(\d+)\b[^/]*\/\s*(long|short) rest/i.exec(usage ?? "");
+  if (match === null) return null;
+  const max = Number.parseInt(match[1]!, 10);
+  return max > 0 ? { max, recharge: match[2]!.toLowerCase() === "short" ? "short" : "long" } : null;
+}

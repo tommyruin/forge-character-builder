@@ -17,6 +17,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - Using something in Play is one step with Undo: a healing potion rolls its
   dice, restores the hit points and leaves the inventory; a spell spends its
   slot and rolls higher when cast with a higher one; a feature spends a use.
+- Play follows how spells work at the table: a spell that lasts is cast once
+  and then rolled freely, a higher slot adds its dice, darts or rays, a save
+  that halves shows the halved amount, rituals and slotless casts spend no
+  slot, spell points can be spent, and a mark such as Hex adds its dice to
+  weapon damage. Damage while concentrating asks for a Constitution save.
 
 ### Changed
 

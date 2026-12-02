@@ -19,7 +19,10 @@ import {
   heal,
   hitDiceLeft,
   setConcentration,
+  setSpellPointsUsed,
   slotsLeft,
+  spellPointsLeft,
+  spendFreeCast,
   spendHitDie,
   spendSlot,
   type PlayState,
@@ -52,6 +55,14 @@ export interface ActionChoice {
   /** Roll damage as a critical hit (every die doubled). */
   crit?: boolean;
   slot?: { pool: PlaySlotPool; level: number };
+  /** Cast with spell points, at this level. */
+  points?: { level: number; points: number };
+  /** Cast with one of the spell's slotless casts, counted under this key. */
+  freeCast?: string;
+  /** The level a lasting spell was cast at; filled in from play state. */
+  runningLevel?: number;
+  /** Dice added to an attack's damage by spells that are running (a mark on the target). */
+  extraDice?: string[];
   /** The ammunition stack an ammunition weapon draws from. */
   ammunition?: string;
   /** Dice typed by hand for an action the engine has no rule for. */
@@ -97,6 +108,8 @@ function costsOf(action: PlayActionSpec, choice: ActionChoice): PlayCost[] {
   if (choice.part === "damage" || choice.skipCosts || choice.free) return [];
   const costs = [...action.costs];
   if (choice.slot !== undefined) costs.push({ kind: "slot", pool: choice.slot.pool, level: choice.slot.level });
+  if (choice.points !== undefined) costs.push({ kind: "points", points: choice.points.points, level: choice.points.level });
+  if (choice.freeCast !== undefined) costs.push({ kind: "free-cast", key: choice.freeCast });
   if (choice.ammunition !== undefined) costs.push({ kind: "ammunition", identifier: choice.ammunition, amount: 1 });
   return costs;
 }
@@ -107,6 +120,9 @@ function shortfall(costs: readonly PlayCost[], state: PlayState, sheet: PlayShee
     if (cost.kind === "slot" && slotsLeft(state, sheet, cost.pool, cost.level) < 1) {
       return `No level ${cost.level} slots left. Pick another slot or take a rest.`;
     }
+    if (cost.kind === "points" && spellPointsLeft(state, sheet) < cost.points) {
+      return `Not enough spell points: this costs ${cost.points}. Pick a lower level or take a long rest.`;
+    }
     if (cost.kind === "hit-die" && hitDiceLeft(state, sheet, cost.die) < cost.amount) {
       return `No ${cost.die} hit dice left. A long rest brings them back.`;
     }
@@ -114,15 +130,30 @@ function shortfall(costs: readonly PlayCost[], state: PlayState, sheet: PlayShee
   return null;
 }
 
-/** The dice a spell gains from a slot above its own level. */
-function upcastDice(action: PlayActionSpec, choice: ActionChoice): string {
-  const per = action.options.perSlotLevel;
+/**
+ * How many levels above the spell's own it is being cast at. A lasting spell
+ * keeps the level it was cast at for the rolls made while it runs.
+ */
+function levelsAbove(action: PlayActionSpec, choice: ActionChoice): number {
   const base = action.options.spellLevel;
-  if (per === undefined || base === undefined || choice.slot === undefined) return "";
-  return repeatedDice(per, choice.slot.level - base);
+  const level = choice.slot?.level ?? choice.points?.level ?? choice.runningLevel;
+  return base === undefined || level === undefined ? 0 : Math.max(0, level - base);
 }
 
-export async function performAction(action: PlayActionSpec, choice: ActionChoice, context: ActionContext): Promise<ActionResult> {
+/** The dice a spell gains from being cast above its own level. */
+function upcastDice(action: PlayActionSpec, choice: ActionChoice): string {
+  const per = action.options.perSlotLevel;
+  return per === undefined ? "" : repeatedDice(per, levelsAbove(action, choice));
+}
+
+export async function performAction(action: PlayActionSpec, given: ActionChoice, context: ActionContext): Promise<ActionResult> {
+  const choice: ActionChoice = {
+    ...given,
+    // The level this spell was cast at: while it runs, or for the damage that follows its attack roll.
+    runningLevel:
+      context.store.getSnapshot().state.active.find((entry) => entry.id === action.id)?.level ??
+      context.store.getSnapshot().state.castLevels[action.id],
+  };
   const { characterId, sheet, store, engine } = context;
   const rng = context.rng ?? cryptoRng;
   const now = context.now ?? Date.now;
@@ -176,17 +207,31 @@ export async function performAction(action: PlayActionSpec, choice: ActionChoice
   for (const spec of part === "cast" ? action.rolls.filter((entry) => onCast.has(entry.id)) : action.rolls) {
     if (spec.toHit !== null && part !== "damage") {
       const mode = choice.mode ?? defaultMode(spec);
-      for (let index = 0; index < Math.max(1, spec.count); index++) {
+      // One attack roll per ray or beam, with those a higher slot adds.
+      const attacks = Math.max(1, spec.count) + (action.options.perSlotCount ?? 0) * levelsAbove(action, choice);
+      for (let index = 0; index < attacks; index++) {
         record(spec, d20Expression(spec.toHit.modifier - penalty, mode), "to hit", mode);
       }
     }
     const rollsDice = spec.dice.length > 0 && (part === "damage" || part === "all" || spec.toHit === null);
     if (rollsDice) {
-      const expr = diceExpression(spec.dice, { crit: choice.crit === true, extra: upcastDice(action, choice) });
+      const expr = diceExpression(spec.dice, { crit: choice.crit === true, extra: [upcastDice(action, choice), ...(choice.extraDice ?? [])] });
       const types = [...new Set(spec.dice.map((term) => term.type).filter((type) => type !== ""))].join(" and ");
-      const detail = spec.kind === "heal" || spec.kind === "hit-die" ? "healing" : types === "" ? "damage" : `${types} damage`;
-      const entry = record(spec, expr, detail, "normal", spec.save?.dc);
-      totals.set(spec.id, Math.max(0, entry.total));
+      const detail = spec.kind === "heal" || spec.kind === "hit-die"
+        ? (types.includes("temporary") ? "temporary hit points" : "healing")
+        : types === "" ? "damage" : `${types} damage`;
+      // Damage that needs no attack roll is rolled once per dart, with those a higher slot adds.
+      const times = spec.toHit === null
+        ? Math.max(1, spec.count) + (action.options.perSlotCount ?? 0) * levelsAbove(action, choice)
+        : 1;
+      let sum = 0;
+      for (let index = 0; index < times; index++) {
+        const entry = record(spec, expr, detail, "normal", spec.save?.dc);
+        sum += Math.max(0, entry.total);
+        if (spec.save?.halfOnSuccess) entry.play.applied.push(`${Math.floor(entry.total / 2)} on a successful save`);
+      }
+      totals.set(spec.id, sum);
+      if (times > 1) records[records.length - 1]!.play.applied.push(`${times} rolls, ${sum} in all`);
     }
   }
   let manualTotal: number | null = null;
@@ -202,6 +247,12 @@ export async function performAction(action: PlayActionSpec, choice: ActionChoice
     if (cost.kind === "slot") {
       next = spendSlot(next, sheet, cost.pool, cost.level);
       applied.push(`Spent a level ${cost.level} slot`);
+    } else if (cost.kind === "points") {
+      next = setSpellPointsUsed(next, sheet, next.spellPointsUsed + cost.points);
+      applied.push(`Spent ${cost.points} spell points`);
+    } else if (cost.kind === "free-cast") {
+      next = spendFreeCast(next, cost.key);
+      applied.push("Used a cast that needs no slot");
     } else if (cost.kind === "hit-die") {
       next = spendHitDie(next, sheet, cost.die, cost.amount);
       applied.push(`Spent a ${cost.die} hit die`);
@@ -212,10 +263,18 @@ export async function performAction(action: PlayActionSpec, choice: ActionChoice
     next = heal(next, sheet, amount);
     applied.push(`Healed ${currentHp(next, sheet) - from}`);
   };
+  // Paying for a spell records the level it was cast at (none for a ritual or a slotless cast).
+  if (action.kind === "spell" && part !== "damage" && choice.free !== true && choice.skipCosts !== true) {
+    const castLevels = { ...next.castLevels };
+    const level = choice.slot?.level ?? choice.points?.level;
+    if (level === undefined) delete castLevels[action.id];
+    else castLevels[action.id] = level;
+    next = { ...next, castLevels };
+  }
   let rest: "short" | "long" | null = null;
   const takesEffect = part !== "damage" && choice.free !== true;
   if (takesEffect && action.sustained) {
-    next = activate(next, action.id, action.label);
+    next = activate(next, action.id, action.label, choice.slot?.level ?? choice.points?.level);
     if (part === "cast") applied.push(`Cast ${action.label}`);
   }
   if (takesEffect) {
@@ -245,7 +304,10 @@ export async function performAction(action: PlayActionSpec, choice: ActionChoice
     else if (cost.kind === "ammunition") applied.push("Used 1 ammunition");
     else applied.push(`Used 1 ${action.label}`);
   }
-  if (records.length > 0) records[records.length - 1]!.play.applied = applied;
+  if (records.length > 0) {
+    const last = records[records.length - 1]!;
+    last.play.applied = [...last.play.applied, ...applied];
+  }
 
   // Show it now; the document-held costs follow.
   const needsEngine = engineCosts.length > 0 || rest !== null;
