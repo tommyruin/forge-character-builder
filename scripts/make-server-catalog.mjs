@@ -12,6 +12,7 @@
  *   follows the addresses inside an index when installing from the server, so it would add nothing.
  * - Dot-files and dot-folders, names containing `:` (Windows `:Zone.Identifier` side files),
  *   `catalog.json` itself and anything that is not `.xml`, `.index` or `.zip` are ignored.
+ * - It ends with a plain summary: each entry listed, each top-level item left out and why.
  *
  * Labels come from the names; edit `catalog.json` afterwards to change a label or add a
  * description. Node built-ins only.
@@ -93,25 +94,50 @@ function checkLimits(label, files, warn) {
   }
 }
 
+export const SKIP_REASONS = Object.freeze({
+  hidden: "hidden file or folder",
+  sideFile: 'name contains ":" (a Windows side file)',
+  loneIndex: "no folder of the same name holds its files",
+  noXml: "no .xml files inside",
+  otherFile: "not a .xml, .index or .zip file",
+});
+
+const MAX_LISTED_SKIPS = 20;
+
 /**
  * The catalogue object for `folder`, without writing it. Notes about skipped files and entries
- * beyond the builder's import limits go to `warn`.
+ * beyond the builder's import limits go to `warn`; each top-level item that produced no entry
+ * goes to `skipped(name, reason)`, in name order.
  */
-export function buildServerCatalog(folder, { warn = () => {} } = {}) {
+export function buildServerCatalog(folder, { warn = () => {}, skipped = () => {} } = {}) {
   const root = resolve(folder);
-  const top = readdirSync(root)
-    .filter((name) => !ignored(name) && name !== CATALOG_NAME)
+  const leftOut = [];
+  const names = readdirSync(root).filter((name) => name !== CATALOG_NAME);
+  for (const name of names) {
+    if (name.startsWith(".")) leftOut.push({ name, reason: SKIP_REASONS.hidden });
+    else if (name.includes(":")) leftOut.push({ name, reason: SKIP_REASONS.sideFile });
+  }
+  const top = names
+    .filter((name) => !ignored(name))
     .map((name) => ({ name, stat: statOf(join(root, name)) }))
     .filter((item) => item.stat)
     .sort((left, right) => left.name.localeCompare(right.name));
   const topFiles = top.filter((item) => item.stat.isFile());
   const topIndexes = topFiles.filter((item) => extensionOf(item.name) === ".index");
+  for (const item of topFiles) {
+    if (![".xml", ".index", ".zip"].includes(extensionOf(item.name))) {
+      leftOut.push({ name: item.name, reason: SKIP_REASONS.otherFile });
+    }
+  }
 
   const entries = [];
   const coveredIndexes = new Set();
   for (const { name } of top.filter((item) => item.stat.isDirectory())) {
     const files = contentFilesUnder(root, name).sort((left, right) => byCodePoint(left.path, right.path));
-    if (!files.some((file) => extensionOf(file.path) === ".xml")) continue;
+    if (!files.some((file) => extensionOf(file.path) === ".xml")) {
+      leftOut.push({ name, reason: SKIP_REASONS.noXml });
+      continue;
+    }
     const ownIndex = topIndexes.find((item) => item.name.slice(0, -".index".length).toLowerCase() === name.toLowerCase());
     if (ownIndex) {
       coveredIndexes.add(ownIndex.name);
@@ -123,8 +149,11 @@ export function buildServerCatalog(folder, { warn = () => {} } = {}) {
   for (const item of topIndexes) {
     if (!coveredIndexes.has(item.name)) {
       warn(`Skipped ${item.name}: no folder of the same name holds its files.`);
+      leftOut.push({ name: item.name, reason: SKIP_REASONS.loneIndex });
     }
   }
+  leftOut.sort((left, right) => left.name.localeCompare(right.name));
+  for (const item of leftOut) skipped(item.name, item.reason);
   for (const item of topFiles.filter((file) => extensionOf(file.name) === ".zip")) {
     if (item.stat.size > IMPORT_LIMITS.maxTotalBytes) {
       warn(`${item.name}: ${mebibytes(item.stat.size)}; the builder downloads at most 50 MiB per entry.`);
@@ -161,6 +190,31 @@ export function writeServerCatalog(folder, options) {
   return catalog;
 }
 
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+/** "Left out:" and one indented line per skipped item, at most 20 then "…and N more". */
+function leftOutLines(skipped) {
+  if (skipped.length === 0) return [];
+  const lines = ["Left out:", ...skipped.slice(0, MAX_LISTED_SKIPS).map(({ name, reason }) => `  ${name}: ${reason}`)];
+  if (skipped.length > MAX_LISTED_SKIPS) lines.push(`  …and ${skipped.length - MAX_LISTED_SKIPS} more`);
+  return lines;
+}
+
+/** The plain summary printed after writing: what was listed, what was left out and why, what to do next. */
+export function formatCatalogSummary({ catalogPath, catalog, skipped = [] }) {
+  const lines = [`Wrote ${catalogPath} with ${plural(catalog.sources.length, "entry", "entries")}:`];
+  for (const source of catalog.sources) {
+    const content = source.files
+      ? plural(source.files.length, "file", "files")
+      : `archive ${decodeURIComponent(source.url)}`;
+    lines.push(`  ${source.label}: ${content}`);
+  }
+  lines.push(...leftOutLines(skipped));
+  lines.push("Reload the builder to see the entries under Manage files, From this server.");
+  lines.push("Run this script again after adding or removing files.");
+  return lines.join("\n");
+}
+
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (invokedDirectly) {
@@ -169,17 +223,23 @@ if (invokedDirectly) {
     console.error("Usage: node scripts/make-server-catalog.mjs <folder>");
     process.exit(1);
   }
+  const catalogPath = join(resolve(folder), CATALOG_NAME);
+  const skipped = [];
   let catalog;
   try {
-    catalog = buildServerCatalog(folder, { warn: (note) => console.error(`Note: ${note}`) });
+    catalog = buildServerCatalog(folder, {
+      warn: (note) => console.error(`Note: ${note}`),
+      skipped: (name, reason) => skipped.push({ name, reason }),
+    });
     if (catalog.sources.length === 0) {
       console.error(`No content folders, .zip or .xml files at the top level of ${resolve(folder)}; nothing written.`);
+      for (const line of leftOutLines(skipped)) console.error(line);
       process.exit(1);
     }
-    writeFileSync(join(resolve(folder), CATALOG_NAME), `${JSON.stringify(catalog, null, 2)}\n`);
+    writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`);
   } catch (error) {
     console.error(`Could not write the catalogue: ${error.message}`);
     process.exit(1);
   }
-  console.log(`Wrote ${join(resolve(folder), CATALOG_NAME)} with ${catalog.sources.length} entries.`);
+  console.log(formatCatalogSummary({ catalogPath, catalog, skipped }));
 }

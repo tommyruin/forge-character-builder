@@ -132,9 +132,15 @@ writes `catalog.json` into the folder:
   50 MiB in total) is still listed, with a warning, because the builder will
   refuse to install it. Split such a folder or trim it.
 
+When it finishes, the script prints a plain summary: each entry it listed with
+its file count (or its archive name), then each top-level item it left out and
+why (at most 20, then a count of the rest). The summary leaves out
+`catalog.json` itself, and notes about the import limits appear above it.
+
 The script writes nothing and exits with an error when there is nothing to
-list. Edit the file afterwards to change a label or add a description, and
-run the script again after adding or removing files.
+list, and still prints what it left out. Edit the file afterwards to change a
+label or add a description, and run the script again after adding or removing
+files.
 
 ### Serving the folder
 

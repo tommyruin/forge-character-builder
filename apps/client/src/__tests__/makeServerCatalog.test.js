@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   IMPORT_LIMITS,
   buildServerCatalog,
+  formatCatalogSummary,
   labelFromFileName,
   labelFromFolderName,
 } from '../../../../scripts/make-server-catalog.mjs';
@@ -141,5 +142,118 @@ describe('make-server-catalog', () => {
     const result = spawnSync(process.execPath, [script, folder], { encoding: 'utf8' });
     expect(result.status).toBe(1);
     expect(() => readFileSync(join(folder, 'catalog.json'))).toThrow();
+    expect(result.stderr).toContain(
+      [
+        'Left out:',
+        '  indexes-only: no .xml files inside',
+        '  lonely.index: no folder of the same name holds its files',
+        '  readme.txt: not a .xml, .index or .zip file',
+      ].join('\n'),
+    );
+  });
+
+  it('reports each top-level item left out, with its reason', () => {
+    touch(
+      '.hidden.xml',
+      '.github/workflow.xml',
+      'pack.xml:Zone.Identifier',
+      'lonely.index',
+      'indexes-only/a.index',
+      'README.md',
+      'catalog.json',
+      'core.index',
+      'core/a.xml',
+      'extras.zip',
+      'pack.xml',
+    );
+    const skipped = [];
+    buildServerCatalog(folder, { skipped: (name, reason) => skipped.push({ name, reason }) });
+    expect(skipped).toHaveLength(6);
+    expect(skipped).toEqual(
+      expect.arrayContaining([
+        { name: '.hidden.xml', reason: 'hidden file or folder' },
+        { name: '.github', reason: 'hidden file or folder' },
+        { name: 'pack.xml:Zone.Identifier', reason: 'name contains ":" (a Windows side file)' },
+        { name: 'lonely.index', reason: 'no folder of the same name holds its files' },
+        { name: 'indexes-only', reason: 'no .xml files inside' },
+        { name: 'README.md', reason: 'not a .xml, .index or .zip file' },
+      ]),
+    );
+  });
+
+  it('returns the same catalogue whether or not skipped items are collected', () => {
+    touch('core.index', 'core/a.xml', 'extras.zip', 'pack.xml', 'notes.txt', 'stray.index', '.hidden/x.xml');
+    const plain = JSON.stringify(buildServerCatalog(folder));
+    const notes = [];
+    const withSkipped = buildServerCatalog(folder, { warn: (note) => notes.push(note), skipped: () => {} });
+    expect(JSON.stringify(withSkipped)).toBe(plain);
+    expect(notes).toEqual([expect.stringContaining('stray.index')]);
+  });
+
+  it('formats a plain summary of what was listed and left out', () => {
+    const catalog = {
+      version: 1,
+      sources: [
+        { id: 'players', label: 'Players guide', files: Array.from({ length: 42 }, (_, n) => `players/${n}.xml`) },
+        { id: 'extras pack.zip', label: 'Extras', url: 'extras%20pack.zip' },
+        { id: 'loose.xml', label: 'Loose', files: ['loose.xml'] },
+      ],
+    };
+    const skipped = [
+      { name: 'stray.index', reason: 'no folder of the same name holds its files' },
+      { name: 'README.md', reason: 'not a .xml, .index or .zip file' },
+    ];
+    expect(formatCatalogSummary({ catalogPath: '/srv/content/catalog.json', catalog, skipped })).toBe(
+      [
+        'Wrote /srv/content/catalog.json with 3 entries:',
+        '  Players guide: 42 files',
+        '  Extras: archive extras pack.zip',
+        '  Loose: 1 file',
+        'Left out:',
+        '  stray.index: no folder of the same name holds its files',
+        '  README.md: not a .xml, .index or .zip file',
+        'Reload the builder to see the entries under Manage files, From this server.',
+        'Run this script again after adding or removing files.',
+      ].join('\n'),
+    );
+  });
+
+  it('omits the left-out block when nothing was skipped, and uses the singular for one entry', () => {
+    const catalog = { version: 1, sources: [{ id: 'a.xml', label: 'A', files: ['a.xml'] }] };
+    expect(formatCatalogSummary({ catalogPath: 'catalog.json', catalog, skipped: [] })).toBe(
+      [
+        'Wrote catalog.json with 1 entry:',
+        '  A: 1 file',
+        'Reload the builder to see the entries under Manage files, From this server.',
+        'Run this script again after adding or removing files.',
+      ].join('\n'),
+    );
+  });
+
+  it('lists at most 20 left-out items', () => {
+    const catalog = { version: 1, sources: [{ id: 'a.xml', label: 'A', files: ['a.xml'] }] };
+    const skipped = Array.from({ length: 23 }, (_, n) => ({ name: `note${n}.txt`, reason: 'not a .xml, .index or .zip file' }));
+    const lines = formatCatalogSummary({ catalogPath: 'catalog.json', catalog, skipped }).split('\n');
+    const block = lines.slice(lines.indexOf('Left out:') + 1, -2);
+    expect(block).toHaveLength(21);
+    expect(block[19]).toBe('  note19.txt: not a .xml, .index or .zip file');
+    expect(block[20]).toBe('  …and 3 more');
+  });
+
+  it('prints the summary when run from the command line', () => {
+    touch('core/a.xml', 'core/b.xml', 'notes.txt');
+    const result = spawnSync(process.execPath, [script, folder], { encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrote ${join(folder, 'catalog.json')} with 1 entry:`,
+        '  Core: 2 files',
+        'Left out:',
+        '  notes.txt: not a .xml, .index or .zip file',
+        'Reload the builder to see the entries under Manage files, From this server.',
+        'Run this script again after adding or removing files.',
+        '',
+      ].join('\n'),
+    );
   });
 });
