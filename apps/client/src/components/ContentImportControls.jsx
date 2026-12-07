@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { findInstalledServerSource } from '../serverContent';
 import MatchingPathsDisclosure from './MatchingPathsDisclosure';
 
 function sourceKindLabel(kind) {
@@ -98,6 +99,8 @@ export default function ContentImportControls({
   importWeb,
   webUrl,
   setWebUrl,
+  serverEntries = [],
+  installServerEntry,
   uploading,
   importProgress,
   contentProgress,
@@ -112,7 +115,10 @@ export default function ContentImportControls({
   onKeepDuplicateSource,
   onKeepAllDuplicates,
 }) {
-  const [mode, setMode] = useState('device');
+  const [selectedMode, setMode] = useState('device');
+  const offersServerContent = serverEntries.length > 0;
+  const mode =
+    selectedMode === 'server' && !offersServerContent ? 'device' : selectedMode;
   const preparingFastStart =
     uploading &&
     contentProgress?.active &&
@@ -151,6 +157,16 @@ export default function ContentImportControls({
           >
             From web
           </button>
+          {offersServerContent && (
+            <button
+              type="button"
+              className={mode === 'server' ? 'is-active' : ''}
+              aria-pressed={mode === 'server'}
+              onClick={() => setMode('server')}
+            >
+              From this server
+            </button>
+          )}
         </div>
 
         {mode === 'device' && (
@@ -238,6 +254,52 @@ export default function ContentImportControls({
               Accepts XML, ZIP, GitHub, and GitLab locations.
             </p>
           </form>
+        )}
+
+        {mode === 'server' && (
+          <div className="fcb-import-server" data-testid="cm-server-content">
+            <ul className="fcb-file-list">
+              {serverEntries.map((entry) => {
+                const installed = findInstalledServerSource(entry, sources);
+                return (
+                  <li key={entry.id} className="fcb-file-row">
+                    <span className="fcb-file-row-copy" title={entry.url}>
+                      <strong>{entry.label}</strong>
+                      {entry.description && <span>{entry.description}</span>}
+                    </span>
+                    <span className="fcb-source-actions">
+                      {installed && (
+                        <span
+                          className="fcb-stat-pill"
+                          title={`Imported ${importedAtLabel(installed.importedAt)}`}
+                        >
+                          Installed
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="fcb-button"
+                        disabled={uploading || removingSourceId !== null}
+                        onClick={() =>
+                          installed
+                            ? refreshSource(installed)
+                            : installServerEntry(entry)
+                        }
+                      >
+                        {installed ? 'Update' : 'Install'}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p
+              className="fcb-import-help"
+              title="Installed content is stored on this device like any web import, and can be refreshed or removed under Imported sources."
+            >
+              Content offered by the server this builder runs on.
+            </p>
+          </div>
         )}
 
         {visibleProgress && (

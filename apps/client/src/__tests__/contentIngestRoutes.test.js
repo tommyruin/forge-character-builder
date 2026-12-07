@@ -5,6 +5,11 @@ import {
   resolveFolderSource,
   resolveWebSource,
 } from '../contentImport.js';
+import {
+  fetchServerCatalog,
+  findInstalledServerSource,
+  resolveWebOrServerSource,
+} from '../serverContent.js';
 import { createEngineApi } from '../transport/engineTransport.ts';
 
 // The folder and web importers hand the transport already-read byte candidates,
@@ -316,5 +321,58 @@ describe('content ingest routes reach the engine', () => {
     expect(repeat.status).toBe('duplicate');
     expect(repeat.duplicate.matches.map((source) => source.id)).toEqual([first.source.id]);
     expect(repeat.duplicate.relativePaths).toEqual(['feats.xml']);
+  });
+
+  it('installs server content as a url source that refreshes through the catalogue', async () => {
+    const { api, liveFiles } = ingestHarness();
+    const pageOrigin = 'http://192.168.1.20:8080';
+    const folder = `${pageOrigin}/tools/character-builder/server-content/`;
+    const catalogUrl = `${folder}catalog.json`;
+    let offered = [{ id: 'house', label: 'House rules', files: ['house.index', 'house/feats.xml'] }];
+    let feat = elementsXml('feat');
+    const offSite = 'https://raw.example-host.test/owner/repo/main/house/feats.xml';
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === catalogUrl) {
+        return response(JSON.stringify({ version: 1, sources: offered }), url, 'application/json');
+      }
+      if (url === `${folder}house.index`) {
+        return response(indexXml(`<file name="feats.xml" url="${offSite}" />`), url);
+      }
+      if (url === `${folder}house/feats.xml`) return response(feat, url);
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    const options = { fetchImpl, pageOrigin, catalogUrl };
+    const catalog = await fetchServerCatalog(options);
+    const [entry] = catalog.sources;
+
+    // As the content manager installs an entry.
+    const resolved = await resolveWebOrServerSource(entry.location, options);
+    expect((await api.content.replaceSource(resolved.files, resolved.source)).status).toBe('succeeded');
+
+    const [stored] = await api.content.listSources();
+    expect(stored).toMatchObject({ kind: 'url', label: 'House rules', location: `${catalogUrl}#house` });
+    expect(findInstalledServerSource(entry, [stored])).toEqual(stored);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).not.toContain(offSite);
+
+    // Refresh with identical bytes on the server: nothing changes.
+    fetchImpl.mockClear();
+    const same = await resolveWebOrServerSource(stored.location, { ...options, existingSource: stored });
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toContain(catalogUrl);
+    expect((await api.content.replaceSource(same.files, same.source)).status).toBe('unchanged');
+
+    // Update is the existing Refresh: same source id and label, new bytes.
+    feat = elementsXml('feat2');
+    const refreshed = await resolveWebOrServerSource(stored.location, { ...options, existingSource: stored });
+    expect(refreshed.source).toMatchObject({ id: stored.id, label: 'House rules' });
+    expect((await api.content.replaceSource(refreshed.files, refreshed.source)).status).toBe(
+      'succeeded',
+    );
+    expect(decode(liveFiles.get(`imports/${stored.id}/house/feats.xml`))).toBe(elementsXml('feat2'));
+
+    // The operator removes the entry: Update says so.
+    offered = [{ id: 'other', label: 'Other', files: ['house/feats.xml'] }];
+    await expect(
+      resolveWebOrServerSource(stored.location, { ...options, existingSource: stored }),
+    ).rejects.toMatchObject({ code: 'server-entry-missing' });
   });
 });

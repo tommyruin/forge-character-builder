@@ -22,6 +22,16 @@ project uses [Semantic Versioning](https://semver.org/).
   that halves shows the halved amount, rituals and slotless casts spend no
   slot, spell points can be spent, and a mark such as Hex adds its dice to
   weapon damage. Damage while concentrating asks for a Constitution save.
+- A self-hosted builder can offer content from its own server: a
+  `server-content/catalog.json` beside the builder adds a "From this server"
+  choice to the import controls, where each entry installs (and later
+  updates) as an ordinary web source. An entry lists its files, or one ZIP,
+  and installing reads them from the server itself, never from addresses
+  written inside index files. `scripts/make-server-catalog.mjs` writes the
+  catalogue for a folder, one entry per content folder; see `docs/content.md`. The build ships
+  an empty catalogue, so nothing changes until an operator replaces it. Web
+  imports now also accept plain HTTP from the builder's own address; every
+  other location still needs HTTPS.
 - "Storage & sync" has a "Backup on this device" section, shown with or
   without Google Drive: download every character, homebrew draft and setting
   (and, by default, imported content) as one `.zip`, and restore it on any

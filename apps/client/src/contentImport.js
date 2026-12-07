@@ -362,7 +362,20 @@ function isZip(bytes, contentType, url) {
   );
 }
 
-function ensureAllowedRemoteUrl(rawUrl) {
+// The origin the builder itself is served from, or null where there is none (tests, `file:`).
+export function currentPageOrigin() {
+  try {
+    const origin = globalThis.location?.origin;
+    return origin && origin !== 'null' ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// HTTPS everywhere, plain HTTP only for loopback hosts and for the page's own origin (a builder
+// self-hosted on a home network over HTTP can read the content files it serves beside itself).
+// `pageOrigin` defaults to the real page origin; tests pass one in, or null for none.
+function ensureAllowedRemoteUrl(rawUrl, pageOrigin = currentPageOrigin()) {
   let url;
   try {
     url = new URL(rawUrl);
@@ -370,7 +383,15 @@ function ensureAllowedRemoteUrl(rawUrl) {
     throw new ContentImportError('Enter a complete HTTPS URL.', 'invalid-url');
   }
   const local = new Set(['localhost', '127.0.0.1', '[::1]']).has(url.hostname);
-  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
+  const sameOrigin =
+    Boolean(pageOrigin) &&
+    url.protocol === 'http:' &&
+    url.origin === pageOrigin;
+  if (
+    url.protocol !== 'https:' &&
+    !(local && url.protocol === 'http:') &&
+    !sameOrigin
+  ) {
     throw new ContentImportError(
       'Remote imports must use HTTPS.',
       'insecure-url'
@@ -402,8 +423,8 @@ function describeRawGitHubLocation(rawUrl) {
   }
 }
 
-export function describeWebLocation(rawUrl) {
-  const url = ensureAllowedRemoteUrl(rawUrl.trim());
+export function describeWebLocation(rawUrl, { pageOrigin } = {}) {
+  const url = ensureAllowedRemoteUrl(rawUrl.trim(), pageOrigin);
   const github =
     url.hostname === 'github.com'
       ? url.pathname.match(/^\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/)
@@ -571,7 +592,17 @@ async function resolveGitHubRepository(
 
 async function resolveIndexReferences(
   initialFiles,
-  { fetchImpl, signal, onProgress, repository = null, flatSelection = false }
+  {
+    fetchImpl,
+    signal,
+    onProgress,
+    repository = null,
+    flatSelection = false,
+    pageOrigin,
+    // False for content read from the builder's own server: an entry that is not among the files
+    // already read is skipped instead of downloaded from the `url` the index names.
+    followRemote = true,
+  }
 ) {
   const resolved = new Map();
   const queue = [];
@@ -643,6 +674,35 @@ async function resolveIndexReferences(
         }
         continue;
       }
+      if (!followRemote) {
+        // A raw GitHub address still names a path; when that path was read, it is the entry.
+        // Nothing is ever downloaded from the address itself.
+        let rawGitHubLocation = null;
+        if (entry.url) {
+          try {
+            rawGitHubLocation = describeRawGitHubLocation(
+              new URL(entry.url, file.originUrl || undefined).href
+            );
+          } catch {
+            rawGitHubLocation = null;
+          }
+        }
+        const knownFile = rawGitHubLocation
+          ? resolved.get(rawGitHubLocation.relativePath)
+          : null;
+        if (knownFile) {
+          if (knownFile.kind === 'index') {
+            queue.push({ file: knownFile, depth: depth + 1 });
+          }
+          continue;
+        }
+        notify(
+          onProgress,
+          'resolve',
+          `Skipping ${entry.name}, which is not among the files offered…`
+        );
+        continue;
+      }
       if (!entry.url) {
         throw new ContentImportError(
           `${file.name} references missing file ${entry.name}.`,
@@ -658,7 +718,7 @@ async function resolveIndexReferences(
           'invalid-index-url'
         );
       }
-      ensureAllowedRemoteUrl(remoteUrl);
+      ensureAllowedRemoteUrl(remoteUrl, pageOrigin);
       const rawGitHubLocation = describeRawGitHubLocation(remoteUrl);
       const repositoryFile = rawGitHubLocation
         ? resolved.get(rawGitHubLocation.relativePath)
@@ -755,6 +815,7 @@ export async function resolveFilesSource(
     fetchImpl = globalThis.fetch,
     signal,
     onProgress,
+    pageOrigin,
   } = {}
 ) {
   throwIfAborted(signal);
@@ -787,6 +848,7 @@ export async function resolveFilesSource(
         signal,
         onProgress,
         flatSelection: true,
+        pageOrigin,
       })
     : [];
   const resolvedPaths = new Set(resolved.map((file) => file.relativePath));
@@ -814,6 +876,7 @@ export async function resolveFolderSource(
     fetchImpl = globalThis.fetch,
     signal,
     onProgress,
+    pageOrigin,
   } = {}
 ) {
   throwIfAborted(signal);
@@ -831,6 +894,7 @@ export async function resolveFolderSource(
     fetchImpl,
     signal,
     onProgress,
+    pageOrigin,
   });
   const rootLabel = originalPaths[0]?.split('/')[0] || 'Selected folder';
   const source = sourceDescriptor({
@@ -854,9 +918,10 @@ export async function resolveWebSource(
     fetchImpl = globalThis.fetch,
     signal,
     onProgress,
+    pageOrigin,
   } = {}
 ) {
-  const location = describeWebLocation(rawUrl);
+  const location = describeWebLocation(rawUrl, { pageOrigin });
   let candidates;
   let repository = null;
   let revision = null;
@@ -904,6 +969,7 @@ export async function resolveWebSource(
     signal,
     onProgress,
     repository,
+    pageOrigin,
   });
   const source = sourceDescriptor({
     existingSource,
@@ -911,6 +977,165 @@ export async function resolveWebSource(
     label: existingSource?.label ?? location.label,
     location: location.location,
     ...revision,
+  });
+  source.fileCount = resolved.length;
+  return {
+    source,
+    files: resolved,
+    skippedCount: candidates.filter(
+      (candidate) => !validateCandidate(candidate)
+    ).length,
+  };
+}
+
+function ensureSameOrigin(rawUrl, pageOrigin) {
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    url = null;
+  }
+  if (
+    !pageOrigin ||
+    !url ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.origin !== pageOrigin
+  ) {
+    throw new ContentImportError(
+      'Server content must come from the server this builder runs on.',
+      'off-origin'
+    );
+  }
+  return url.href;
+}
+
+async function fetchSameOrigin(url, { fetchImpl, signal, limit, pageOrigin }) {
+  const download = await fetchBytes(ensureSameOrigin(url, pageOrigin), {
+    fetchImpl,
+    signal,
+    limit,
+  });
+  // A redirect off the server would read content from somewhere else.
+  ensureSameOrigin(download.finalUrl, pageOrigin);
+  return download;
+}
+
+/**
+ * Content offered by the builder's own server: either `files`, a list of `{relativePath, url}`
+ * read exactly as listed, or `archiveUrl`, one ZIP. Everything is read from `pageOrigin` only, and
+ * `<file url>` addresses inside index files are never followed: an index entry is satisfied by a
+ * file that was read, or skipped. Stored as an ordinary `url` source at `location`.
+ */
+export async function resolveServerContentSource(
+  { files = null, archiveUrl = null, label, location },
+  {
+    existingSource = null,
+    fetchImpl = globalThis.fetch,
+    signal,
+    onProgress,
+    pageOrigin = currentPageOrigin(),
+  } = {}
+) {
+  throwIfAborted(signal);
+  let candidates;
+  if (archiveUrl) {
+    notify(onProgress, 'download', `Downloading ${label}…`);
+    const download = await fetchSameOrigin(archiveUrl, {
+      fetchImpl,
+      signal,
+      limit: CONTENT_IMPORT_LIMITS.maxTotalBytes,
+      pageOrigin,
+    });
+    if (!isZip(download.bytes, download.contentType, download.finalUrl)) {
+      throw new ContentImportError(
+        `${label} is not a ZIP archive.`,
+        'invalid-archive'
+      );
+    }
+    notify(onProgress, 'extract', 'Reading ZIP contents…');
+    candidates = await unzipBytes(download.bytes, signal);
+  } else {
+    const listed = Array.from(files ?? []);
+    if (listed.length > CONTENT_IMPORT_LIMITS.maxFiles) {
+      throw new ContentImportError(
+        `This source contains more than ${CONTENT_IMPORT_LIMITS.maxFiles} supported files.`,
+        'too-many-files'
+      );
+    }
+    const paths = listed.map((file) => normalizeImportPath(file.relativePath));
+    for (const url of listed.map((file) => file.url)) {
+      ensureSameOrigin(url, pageOrigin);
+    }
+    candidates = new Array(listed.length);
+    let nextIndex = 0;
+    let completed = 0;
+    let totalBytes = 0;
+    let failed = false;
+    const downloadWorker = async () => {
+      while (nextIndex < listed.length && !failed) {
+        throwIfAborted(signal);
+        const index = nextIndex;
+        nextIndex += 1;
+        let download;
+        try {
+          download = await fetchSameOrigin(listed[index].url, {
+            fetchImpl,
+            signal,
+            limit: CONTENT_IMPORT_LIMITS.maxFileBytes,
+            pageOrigin,
+          });
+        } catch (error) {
+          // One failure ends the import; the other workers stop taking files.
+          failed = true;
+          throw error;
+        }
+        totalBytes += download.bytes.length;
+        if (totalBytes > CONTENT_IMPORT_LIMITS.maxTotalBytes) {
+          failed = true;
+          throw new ContentImportError(
+            'Supported content is larger than 50 MiB.',
+            'content-too-large'
+          );
+        }
+        candidates[index] = {
+          name: basename(paths[index]),
+          relativePath: paths[index],
+          bytes: download.bytes,
+          // Never a base for index addresses: nothing they name is fetched.
+          originUrl: null,
+        };
+        completed += 1;
+        if (completed === listed.length || completed % 25 === 0) {
+          notify(
+            onProgress,
+            'download',
+            `Downloading ${label}: ${completed} of ${listed.length} files…`
+          );
+        }
+      }
+    };
+    notify(onProgress, 'download', `Downloading ${label}…`);
+    await Promise.all(
+      Array.from(
+        { length: Math.min(GITHUB_DOWNLOAD_CONCURRENCY, listed.length) },
+        downloadWorker
+      )
+    );
+  }
+  enforceCollectionLimits(candidates);
+  notify(onProgress, 'resolve', 'Resolving related content files…');
+  const resolved = await resolveIndexReferences(candidates, {
+    fetchImpl,
+    signal,
+    onProgress,
+    pageOrigin,
+    followRemote: false,
+  });
+  const source = sourceDescriptor({
+    existingSource,
+    kind: 'url',
+    label: existingSource?.label ?? label,
+    location,
   });
   source.fileCount = resolved.length;
   return {

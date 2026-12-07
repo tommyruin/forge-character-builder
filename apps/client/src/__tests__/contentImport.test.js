@@ -484,3 +484,72 @@ describe('source resolution', () => {
     });
   });
 });
+
+describe('same-origin plain HTTP for a self-hosted builder', () => {
+  const pageOrigin = 'http://192.168.1.20:8080';
+  const serverIndexUrl = `${pageOrigin}/tools/character-builder/server-content/book.index`;
+
+  it('allows plain HTTP on the page origin only', () => {
+    expect(describeWebLocation(serverIndexUrl, { pageOrigin })).toMatchObject({
+      kind: 'url',
+      label: 'book.index',
+      location: serverIndexUrl,
+    });
+    // Another host, another port, or no page origin at all stays HTTPS-only.
+    for (const url of [
+      'http://192.168.1.21:8080/book.index',
+      'http://192.168.1.20:9090/book.index',
+      'http://example.com/rules.xml',
+    ]) {
+      expect(() => describeWebLocation(url, { pageOrigin })).toThrow(/HTTPS/);
+    }
+    expect(() =>
+      describeWebLocation(serverIndexUrl, { pageOrigin: null })
+    ).toThrow(/HTTPS/);
+  });
+
+  it('follows same-origin index entries and stores the absolute location', async () => {
+    const childUrl = `${pageOrigin}/tools/character-builder/server-content/book/spells.xml`;
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === serverIndexUrl) {
+        return response(
+          indexXml('<file name="spells.xml" url="book/spells.xml" />'),
+          url
+        );
+      }
+      if (url === childUrl) return response(elementsXml('Spell'), url);
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    const result = await resolveWebSource(serverIndexUrl, {
+      fetchImpl,
+      pageOrigin,
+    });
+
+    expect(result.source).toMatchObject({
+      kind: 'url',
+      location: serverIndexUrl,
+      fileCount: 2,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(childUrl, expect.anything());
+  });
+
+  it('still rejects an off-origin plain HTTP file named by a same-origin index', async () => {
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === serverIndexUrl) {
+        return response(
+          indexXml(
+            '<file name="spells.xml" url="http://elsewhere.test/spells.xml" />'
+          ),
+          url
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+
+    await expect(
+      resolveWebSource(serverIndexUrl, { fetchImpl, pageOrigin })
+    ).rejects.toMatchObject({ code: 'insecure-url' });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+});
