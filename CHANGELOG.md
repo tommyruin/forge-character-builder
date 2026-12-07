@@ -22,6 +22,13 @@ project uses [Semantic Versioning](https://semver.org/).
   that halves shows the halved amount, rituals and slotless casts spend no
   slot, spell points can be spent, and a mark such as Hex adds its dice to
   weapon damage. Damage while concentrating asks for a Constitution save.
+- "Storage & sync" has a "Backup on this device" section, shown with or
+  without Google Drive: download every character, homebrew draft and setting
+  (and, by default, imported content) as one `.zip`, and restore it on any
+  device. Restoring only adds characters, homebrew and content: nothing on
+  the device is deleted, a different character with a name already in use
+  comes in under a new name, and the backup's settings replace the current
+  ones. The format is in `docs/contract.md` ("Library backup").
 
 ### Changed
 

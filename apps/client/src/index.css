@@ -2304,6 +2304,38 @@ button:disabled {
   gap: 10px;
 }
 
+/* Backup on this device: the content switch, the restore confirmation and its result. */
+.fcb-cloud-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--dmf-type-body, 13px);
+}
+
+.fcb-cloud-confirm {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--fcb-border);
+  border-radius: var(--fcb-radius-sm);
+  background: color-mix(in srgb, var(--fcb-primary) 6%, transparent);
+}
+
+.fcb-cloud-confirm p,
+.fcb-cloud-result {
+  margin: 0;
+  font-size: var(--dmf-type-body, 13px);
+  line-height: 1.5;
+}
+
+.fcb-cloud-result {
+  padding: 12px;
+  border: 1px solid var(--fcb-success-border);
+  border-radius: var(--fcb-radius-sm);
+  background: var(--fcb-success-bg);
+  color: var(--fcb-success-text);
+}
+
 .fcb-cloud-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

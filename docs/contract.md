@@ -146,6 +146,60 @@ a failed persistence step restores the prior live set. `contentElement` includes
 the public description plus equipment `rarity` and
 `attunement: {required, addition}` metadata when applicable.
 
+## Library backup
+
+"Storage & sync" → "Backup on this device" writes the whole browser library
+to one `.zip` (`character-builder-backup-YYYY-MM-DD.zip`) and restores it.
+The format is new and additive: no storage name, IndexedDB schema, `.dnd5e`
+identifier or existing export format changes. Code:
+`apps/client/src/backup/libraryBackup.js` (`createBackup`, `parseBackup`,
+`restoreBackup`).
+
+| Entry | Contents |
+| --- | --- |
+| `backup.json` | `{format: "character-builder-backup", version: 1, createdAt, appVersion, includesContent, characters: [{id, file, updatedAt, summary?}], counts: {characters, homebrew, contentSources, contentFiles, settings}}` |
+| `characters/<n>.dnd5e` | Each stored character's XML, byte for byte (the `.dnd5e` guarantee in `integration.md`); one can be taken out of the zip and imported on its own. |
+| `homebrew.json` | `{drafts: [...]}`: the homebrew store's records as stored. |
+| `content-sources.json` | Only with "Include imported content": `{sources: [descriptor], files: [{path, sourceId, relativePath}]}`. |
+| `content/<path>` | Only with "Include imported content": each stored content file's raw bytes under its stored path. |
+| `settings.json` | `{local: {...}, meta: {...}}` keyed by logical name, never by storage key. |
+
+`local` may hold `autosave`, `splitView`, `sheetAbilityEmphasis`,
+`sheetColours`, `sheetFonts`, `sheetLayoutOptions`, `sheetPages`,
+`sheetTemplate` (only when the reader chose a set), `theme` and `effects`
+(only when the host shell offers it); `meta` may hold
+`defaultRestrictedSourceIds` and `defaultRulesetMode`. Real keys come from
+`storageNames.js` and the setting stores, so a backup made under a host's key
+names restores under another build's. The active character, Drive sync state,
+migration records, the content revision and the rebuildable caches are left
+out.
+
+`parseBackup` rejects a file that is not a zip, has no valid `backup.json`,
+names another `format`, a newer `version`, a missing character file, any entry
+path that is absolute or uses `..`, a backslash or an empty segment, more than
+10,000 entries, or more than 256 MiB uncompressed (64 MiB per entry). Entries it
+does not know are ignored.
+
+Restoring merges and never deletes local data; only settings (and a homebrew
+draft older than the backup's copy) are replaced:
+
+- Content first. A tracked source this device already holds is kept; any
+  other goes through `content.replaceSource` under its own id. Files with no
+  tracked source go through `content.upload`, skipping files already held (by
+  path or bytes).
+- Homebrew: a draft is added when absent, and replaces a local one only when
+  newer (`packVersion`), as `.dnd5e-pkg` packs do; its loaded file returns
+  through `content.upload` as homebrew.
+- Characters: one whose XML (ignoring a leading BOM) is already on the device
+  is skipped; one whose id is free is stored exactly as backed up; one whose id
+  is taken goes through `characters.import`, which gives it the next free name
+  (`Name (2)`).
+- Settings are written through their setting stores and the `meta` setters.
+
+The result is `{charactersAdded, charactersSkipped, charactersRenamed,
+contentSources, contentSourcesSkipped, homebrew, homebrewSkipped,
+settingsApplied}`; `charactersAdded` includes renamed ones.
+
 ## Resource, sheet, and public-client contract
 
 - `getSpellcasting` and `setPrepared` return `SpellcasterDto[]`; every caster
