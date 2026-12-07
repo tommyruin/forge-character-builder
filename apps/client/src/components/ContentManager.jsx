@@ -14,7 +14,7 @@ import {
   resolveWebSource,
 } from '../contentImport';
 import { driveSyncService } from '../cloud/driveSyncService';
-import { loadServerCatalog } from '../serverContent';
+import { loadServerCatalog, resolveWebOrServerSource } from '../serverContent';
 import { findDuplicateContentGroups } from '../transport/contentDuplicates';
 import { localStore } from '../transport/localStore';
 import CustomSpellModal from './custom/CustomSpellModal';
@@ -1066,13 +1066,13 @@ export default function ContentManager({
     );
   };
 
-  // A catalogue entry installs through the ordinary web import, stored as a `url` source at its
-  // absolute location, under the catalogue's label. Once installed it updates like any web source.
+  // A catalogue entry installs from the server itself (never from addresses inside its index
+  // files), stored as a `url` source at `<catalogue>#<id>` under the catalogue's label. Refresh
+  // recognises that location and re-reads the catalogue, so Update works like any web source.
   const installServerEntry = (entry) => {
-    void runTrackedImport(async ({ signal, onProgress }) => {
-      const resolved = await resolveWebSource(entry.url, { signal, onProgress });
-      return { ...resolved, source: { ...resolved.source, label: entry.label } };
-    });
+    void runTrackedImport(({ signal, onProgress }) =>
+      resolveWebOrServerSource(entry.location, { signal, onProgress }),
+    );
   };
 
   const refreshSource = (source) => {
@@ -1082,7 +1082,7 @@ export default function ContentManager({
       return;
     }
     void runTrackedImport(({ signal, onProgress }) =>
-      resolveWebSource(source.location, {
+      resolveWebOrServerSource(source.location, {
         existingSource: source,
         signal,
         onProgress,

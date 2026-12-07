@@ -7,15 +7,22 @@ import ContentImportControls from '../ContentImportControls.jsx';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const folder = 'http://192.168.1.20:8080/tools/character-builder/server-content/';
+const catalogUrl = `${folder}catalog.json`;
 const entries = [
-  { id: 'core', label: 'Core rules', description: 'Synthetic test pack', url: `${folder}core.index` },
-  { id: 'extras', label: 'Extras', url: `${folder}extras.zip` },
+  {
+    id: 'core',
+    label: 'Core rules',
+    description: 'Synthetic test pack',
+    location: `${catalogUrl}#core`,
+    files: [{ relativePath: 'core/feats.xml', url: `${folder}core/feats.xml` }],
+  },
+  { id: 'extras', label: 'Extras', location: `${catalogUrl}#extras`, url: `${folder}extras.zip` },
 ];
 const installed = {
   id: 'source-1',
   kind: 'url',
   label: 'Core rules',
-  location: `${folder}core.index`,
+  location: `${catalogUrl}#core`,
   importedAt: 0,
   fileCount: 3,
 };

@@ -5,10 +5,16 @@
  *
  *   node scripts/make-server-catalog.mjs <folder>
  *
- * Lists the folder's top-level `.index` and `.zip` files; top-level `.xml` files are listed only
- * when the folder has no index files (an index already pulls in the XML it names). Sub-folders are
- * not scanned, so files an index refers to can sit in them. Labels come from the file names; edit
- * `catalog.json` afterwards to change a label or add a description.
+ * - Each top-level folder holding at least one `.xml` file becomes one entry listing every `.xml`
+ *   and `.index` file under it (recursively), plus the top-level `<folder>.index` when there is one.
+ * - Each top-level `.zip` file becomes an archive entry; each top-level `.xml` file a one-file entry.
+ * - A top-level `.index` without a matching folder is skipped with a note: the builder never
+ *   follows the addresses inside an index when installing from the server, so it would add nothing.
+ * - Dot-files and dot-folders, names containing `:` (Windows `:Zone.Identifier` side files),
+ *   `catalog.json` itself and anything that is not `.xml`, `.index` or `.zip` are ignored.
+ *
+ * Labels come from the names; edit `catalog.json` afterwards to change a label or add a
+ * description. Node built-ins only.
  */
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
@@ -17,49 +23,140 @@ import { fileURLToPath } from "node:url";
 
 const CATALOG_NAME = "catalog.json";
 
-/** "players-guide_2024.index" → "Players guide 2024". */
-export function labelFromFileName(fileName) {
-  const words = fileName
-    .slice(0, fileName.length - extname(fileName).length)
-    .replace(/[-_.]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const label = words || fileName;
+// Keep in sync with CONTENT_IMPORT_LIMITS in apps/client/src/contentImport.js: an entry beyond
+// these cannot be installed, so the script warns about it.
+export const IMPORT_LIMITS = Object.freeze({
+  maxFiles: 2000,
+  maxFileBytes: 10 * 1024 * 1024,
+  maxTotalBytes: 50 * 1024 * 1024,
+});
+
+const MAX_DEPTH = 32;
+
+const ignored = (name) => name.startsWith(".") || name.includes(":");
+const extensionOf = (name) => extname(name).toLowerCase();
+const byCodePoint = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
+const mebibytes = (bytes) => `${Math.ceil(bytes / (1024 * 1024))} MiB`;
+
+function capitalise(words, fallback) {
+  const label = words.replace(/[-_.]+/g, " ").replace(/\s+/g, " ").trim() || fallback;
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** The catalogue object for `folder`, without writing it. */
-export function buildServerCatalog(folder) {
+/** "players-guide_2024.index" → "Players guide 2024". */
+export function labelFromFileName(fileName) {
+  return capitalise(fileName.slice(0, fileName.length - extname(fileName).length), fileName);
+}
+
+/** "players-guide_2024" → "Players guide 2024" (a folder name keeps any dots as spaces). */
+export function labelFromFolderName(folderName) {
+  return capitalise(folderName, folderName);
+}
+
+function statOf(path) {
+  try {
+    return statSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/** Every `.xml` / `.index` file under `folder`, as `{path, bytes}` with forward-slash paths. */
+function contentFilesUnder(root, prefix, depth = 0) {
+  if (depth > MAX_DEPTH) return [];
+  const found = [];
+  for (const name of readdirSync(join(root, prefix))) {
+    if (ignored(name)) continue;
+    const path = `${prefix}/${name}`;
+    const stat = statOf(join(root, path));
+    if (!stat) continue;
+    if (stat.isDirectory()) {
+      found.push(...contentFilesUnder(root, path, depth + 1));
+    } else if (stat.isFile() && [".xml", ".index"].includes(extensionOf(name))) {
+      found.push({ path, bytes: stat.size });
+    }
+  }
+  return found;
+}
+
+function checkLimits(label, files, warn) {
+  const total = files.reduce((sum, file) => sum + file.bytes, 0);
+  if (files.length > IMPORT_LIMITS.maxFiles) {
+    warn(`${label}: ${files.length} files; the builder installs at most ${IMPORT_LIMITS.maxFiles} per entry.`);
+  }
+  if (total > IMPORT_LIMITS.maxTotalBytes) {
+    warn(`${label}: ${mebibytes(total)} in total; the builder installs at most 50 MiB per entry.`);
+  }
+  const oversized = files.find((file) => file.bytes > IMPORT_LIMITS.maxFileBytes);
+  if (oversized) {
+    warn(`${label}: ${oversized.path} is larger than the 10 MiB per-file limit.`);
+  }
+}
+
+/**
+ * The catalogue object for `folder`, without writing it. Notes about skipped files and entries
+ * beyond the builder's import limits go to `warn`.
+ */
+export function buildServerCatalog(folder, { warn = () => {} } = {}) {
   const root = resolve(folder);
-  const files = readdirSync(root)
-    .filter((name) => !name.startsWith(".") && name !== CATALOG_NAME)
-    .filter((name) => statSync(join(root, name)).isFile())
-    .sort((left, right) => left.localeCompare(right));
-  const byExtension = (extension) => files.filter((name) => extname(name).toLowerCase() === extension);
-  const indexes = byExtension(".index");
-  const listed = [...indexes, ...byExtension(".zip"), ...(indexes.length ? [] : byExtension(".xml"))];
+  const top = readdirSync(root)
+    .filter((name) => !ignored(name) && name !== CATALOG_NAME)
+    .map((name) => ({ name, stat: statOf(join(root, name)) }))
+    .filter((item) => item.stat)
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const topFiles = top.filter((item) => item.stat.isFile());
+  const topIndexes = topFiles.filter((item) => extensionOf(item.name) === ".index");
+
+  const entries = [];
+  const coveredIndexes = new Set();
+  for (const { name } of top.filter((item) => item.stat.isDirectory())) {
+    const files = contentFilesUnder(root, name).sort((left, right) => byCodePoint(left.path, right.path));
+    if (!files.some((file) => extensionOf(file.path) === ".xml")) continue;
+    const ownIndex = topIndexes.find((item) => item.name.slice(0, -".index".length).toLowerCase() === name.toLowerCase());
+    if (ownIndex) {
+      coveredIndexes.add(ownIndex.name);
+      files.unshift({ path: ownIndex.name, bytes: ownIndex.stat.size });
+    }
+    checkLimits(name, files, warn);
+    entries.push({ id: name, label: labelFromFolderName(name), kind: "folder", files: files.map((file) => file.path) });
+  }
+  for (const item of topIndexes) {
+    if (!coveredIndexes.has(item.name)) {
+      warn(`Skipped ${item.name}: no folder of the same name holds its files.`);
+    }
+  }
+  for (const item of topFiles.filter((file) => extensionOf(file.name) === ".zip")) {
+    if (item.stat.size > IMPORT_LIMITS.maxTotalBytes) {
+      warn(`${item.name}: ${mebibytes(item.stat.size)}; the builder downloads at most 50 MiB per entry.`);
+    }
+    entries.push({ id: item.name, label: labelFromFileName(item.name), kind: "zip", url: encodeURIComponent(item.name) });
+  }
+  for (const item of topFiles.filter((file) => extensionOf(file.name) === ".xml")) {
+    checkLimits(item.name, [{ path: item.name, bytes: item.stat.size }], warn);
+    entries.push({ id: item.name, label: labelFromFileName(item.name), kind: "xml", files: [item.name] });
+  }
 
   const labelCounts = new Map();
-  for (const name of listed) {
-    const label = labelFromFileName(name);
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-  }
+  for (const entry of entries) labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
+  const ids = new Set();
   return {
     version: 1,
-    sources: listed.map((name) => {
-      const label = labelFromFileName(name);
+    sources: entries.map(({ id, label, kind, ...content }) => {
+      let uniqueId = id;
+      for (let n = 2; ids.has(uniqueId); n += 1) uniqueId = `${id} (${n})`;
+      ids.add(uniqueId);
       return {
-        id: name,
-        label: labelCounts.get(label) > 1 ? `${label} (${extname(name).slice(1).toLowerCase()})` : label,
-        url: encodeURIComponent(name),
+        id: uniqueId,
+        label: labelCounts.get(label) > 1 ? `${label} (${kind})` : label,
+        ...content,
       };
     }),
   };
 }
 
 /** Writes `<folder>/catalog.json` and returns the catalogue written. */
-export function writeServerCatalog(folder) {
-  const catalog = buildServerCatalog(folder);
+export function writeServerCatalog(folder, options) {
+  const catalog = buildServerCatalog(folder, options);
   writeFileSync(join(resolve(folder), CATALOG_NAME), `${JSON.stringify(catalog, null, 2)}\n`);
   return catalog;
 }
@@ -74,11 +171,12 @@ if (invokedDirectly) {
   }
   let catalog;
   try {
-    if (buildServerCatalog(folder).sources.length === 0) {
-      console.error(`No .index, .zip or .xml files at the top level of ${resolve(folder)}; nothing written.`);
+    catalog = buildServerCatalog(folder, { warn: (note) => console.error(`Note: ${note}`) });
+    if (catalog.sources.length === 0) {
+      console.error(`No content folders, .zip or .xml files at the top level of ${resolve(folder)}; nothing written.`);
       process.exit(1);
     }
-    catalog = writeServerCatalog(folder);
+    writeFileSync(join(resolve(folder), CATALOG_NAME), `${JSON.stringify(catalog, null, 2)}\n`);
   } catch (error) {
     console.error(`Could not write the catalogue: ${error.message}`);
     process.exit(1);
