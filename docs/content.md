@@ -37,3 +37,103 @@ The generated subsets are sliced from the public elements corpus recorded in
 byte-verified (`npm run corpus:fetch`), never committed, and nothing outside
 the reviewed maps ever reaches the bundle. Users may upload further content
 themselves; the engine treats it exactly like the bundled files.
+
+## Content offered by the server
+
+A self-hosted builder can offer content files to every browser that opens it,
+so each device installs them from the server instead of importing them by
+hand. The client looks for a catalogue beside itself, at
+`<base path>server-content/catalog.json` (in DM Forge,
+`<site>/tools/character-builder/server-content/catalog.json`), the first time
+the content import controls open in a page load. When the catalogue is there,
+the import controls gain a **From this server** choice listing its entries;
+when it is missing, is not JSON (a static host's HTML fallback, for example)
+is invalid or lists no sources, nothing changes and the choice never appears.
+The build ships an empty catalogue (`apps/client/public/server-content/catalog.json`,
+no sources) so a deployment that offers nothing answers the request cleanly
+instead of logging a 404; an operator replaces it by putting their own folder
+at that path.
+
+```json
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "house-rules.index",
+      "label": "House rules",
+      "description": "Our table's feats and subclasses",
+      "url": "house-rules.index"
+    },
+    { "id": "extras.zip", "label": "Extras", "url": "extras.zip" }
+  ]
+}
+```
+
+- `version` must be `1`. `id` and `label` are required strings; `description`
+  is optional. Labels and descriptions are shortened when long, and at most
+  100 entries are read.
+- `url` is resolved relative to the catalogue and must name an `.index`,
+  `.xml` or `.zip` file on the same origin as the builder. Entries pointing at
+  another host, port or scheme are ignored.
+- **Install** runs the ordinary web import on that location: an index pulls in
+  the files it names and a ZIP is unpacked, with the same size limits. The
+  result is a normal web source under **Imported sources**, stored with the
+  absolute location, so **Update** (or **Refresh**) downloads it again and
+  **Remove** removes it. An entry counts as installed when a source with the
+  same location exists on the device.
+- Plain HTTP is accepted only on the builder's own origin, which covers a
+  builder served over HTTP on a home network. Every other location, including
+  `<file url>` entries in an index that point elsewhere, still needs HTTPS.
+  Opening the builder under another address (an IP address instead of a host
+  name, say) is another origin: content installed under the first address
+  then needs HTTPS to refresh.
+- Installed content behaves like any other imported content: it is included
+  in Google Drive sync and in package exports.
+
+### Writing the catalogue
+
+```sh
+node scripts/make-server-catalog.mjs /srv/dm-forge/server-content
+```
+
+writes `catalog.json` into the folder, listing its top-level `.index` and
+`.zip` files (top-level `.xml` files only when there are no index files, since
+an index already names its XML). Sub-folders are not scanned, so the files an
+index refers to can live in them. Labels come from the file names; edit the
+file afterwards to change a label or add a description, and run the script
+again after adding or removing files.
+
+### Serving the folder
+
+Any static file server works, as long as the folder appears at
+`server-content/` under the builder. With the built DM Forge site in
+`/srv/dm-forge/site` and the content in `/srv/dm-forge/server-content`, a
+stock nginx container can mount the folder over the site:
+
+```sh
+docker run -d --name dm-forge -p 8080:80 \
+  -v /srv/dm-forge/site:/usr/share/nginx/html:ro \
+  -v /srv/dm-forge/server-content:/usr/share/nginx/html/tools/character-builder/server-content:ro \
+  nginx:stable-alpine
+```
+
+or, in a compose file:
+
+```yaml
+services:
+  dm-forge:
+    image: nginx:stable-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - /srv/dm-forge/site:/usr/share/nginx/html:ro
+      - /srv/dm-forge/server-content:/usr/share/nginx/html/tools/character-builder/server-content:ro
+```
+
+Browsers then find the catalogue at
+`http://<server>:8080/tools/character-builder/server-content/catalog.json`. A
+standalone builder built with the default base path looks for
+`<site>/server-content/catalog.json` instead. Files are fetched by the
+browser, so the server needs no configuration beyond serving them; the
+catalogue is revalidated once per page load, so changes appear after a reload.
+The repository ships no container files; these are examples only.

@@ -14,6 +14,7 @@ import {
   resolveWebSource,
 } from '../contentImport';
 import { driveSyncService } from '../cloud/driveSyncService';
+import { loadServerCatalog } from '../serverContent';
 import { findDuplicateContentGroups } from '../transport/contentDuplicates';
 import { localStore } from '../transport/localStore';
 import CustomSpellModal from './custom/CustomSpellModal';
@@ -218,6 +219,8 @@ function ContentFilesDrawer({
   importWeb,
   webUrl,
   setWebUrl,
+  serverEntries,
+  installServerEntry,
   uploading,
   importProgress,
   contentProgress,
@@ -387,6 +390,8 @@ function ContentFilesDrawer({
             importWeb={importWeb}
             webUrl={webUrl}
             setWebUrl={setWebUrl}
+            serverEntries={serverEntries}
+            installServerEntry={installServerEntry}
             uploading={uploading}
             importProgress={importProgress}
             contentProgress={contentProgress}
@@ -594,6 +599,8 @@ export default function ContentManager({
   const [importSources, setImportSources] = useState([]);
   const [updatableSourceIds, setUpdatableSourceIds] = useState([]);
   const [webUrl, setWebUrl] = useState('');
+  // Content this deployment offers from `server-content/catalog.json`; null when it offers none.
+  const [serverCatalog, setServerCatalog] = useState(null);
   const [importProgress, setImportProgress] = useState(null);
   const [removingSourceId, setRemovingSourceId] = useState(null);
   const [pendingFolderSource, setPendingFolderSource] = useState(null);
@@ -629,6 +636,21 @@ export default function ContentManager({
     [deferredFileFilter, uploadedFiles],
   );
   const effectiveFileManagerOpen = fileManagerOpen || duplicateReviewRequested || importNeed !== null;
+  const importUiOpen = active && effectiveFileManagerOpen;
+
+  // The server's catalogue is asked for the first time the import controls open (once per page
+  // load; loadServerCatalog keeps the answer). Installing needs tracked sources, so a transport
+  // without them never asks.
+  useEffect(() => {
+    if (!importUiOpen || !canManageSources) return undefined;
+    let alive = true;
+    loadServerCatalog().then((catalog) => {
+      if (alive) setServerCatalog(catalog);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [canManageSources, importUiOpen]);
   const closeFileManager = useCallback(() => {
     setFileManagerOpen(false);
     onDuplicateReviewHandled?.();
@@ -1044,6 +1066,15 @@ export default function ContentManager({
     );
   };
 
+  // A catalogue entry installs through the ordinary web import, stored as a `url` source at its
+  // absolute location, under the catalogue's label. Once installed it updates like any web source.
+  const installServerEntry = (entry) => {
+    void runTrackedImport(async ({ signal, onProgress }) => {
+      const resolved = await resolveWebSource(entry.url, { signal, onProgress });
+      return { ...resolved, source: { ...resolved.source, label: entry.label } };
+    });
+  };
+
   const refreshSource = (source) => {
     if (source.kind === 'folder') {
       setPendingFolderSource(source);
@@ -1452,7 +1483,7 @@ export default function ContentManager({
       </div>
 
       <ContentFilesDrawer
-        open={active && effectiveFileManagerOpen}
+        open={importUiOpen}
         onClose={closeFileManager}
         returnFocusRef={manageFilesButton}
         fileInput={fileInput}
@@ -1463,6 +1494,8 @@ export default function ContentManager({
         importWeb={importWeb}
         webUrl={webUrl}
         setWebUrl={setWebUrl}
+        serverEntries={serverCatalog?.sources ?? []}
+        installServerEntry={installServerEntry}
         uploading={uploading}
         importProgress={importProgress}
         contentProgress={contentProgress}

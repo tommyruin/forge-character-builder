@@ -5,6 +5,7 @@ import {
   resolveFolderSource,
   resolveWebSource,
 } from '../contentImport.js';
+import { findInstalledServerSource, parseServerCatalog } from '../serverContent.js';
 import { createEngineApi } from '../transport/engineTransport.ts';
 
 // The folder and web importers hand the transport already-read byte candidates,
@@ -316,5 +317,46 @@ describe('content ingest routes reach the engine', () => {
     expect(repeat.status).toBe('duplicate');
     expect(repeat.duplicate.matches.map((source) => source.id)).toEqual([first.source.id]);
     expect(repeat.duplicate.relativePaths).toEqual(['feats.xml']);
+  });
+
+  it('installs server content as an ordinary url source that refreshes in place', async () => {
+    const { api, liveFiles } = ingestHarness();
+    const pageOrigin = 'http://192.168.1.20:8080';
+    const folder = `${pageOrigin}/tools/character-builder/server-content/`;
+    const catalog = parseServerCatalog(
+      JSON.stringify({
+        version: 1,
+        sources: [{ id: 'house', label: 'House rules', url: 'house.zip' }],
+      }),
+      { catalogUrl: `${folder}catalog.json`, pageOrigin },
+    );
+    const [entry] = catalog.sources;
+    let feat = elementsXml('feat');
+    const fetchImpl = vi.fn(async (url) => {
+      if (url !== entry.url) throw new Error(`unexpected fetch: ${url}`);
+      return response(zipSync({ 'house/feats.xml': strToU8(feat) }), url, 'application/zip');
+    });
+
+    // As the content manager installs an entry: the web import, under the catalogue's label.
+    const resolved = await resolveWebSource(entry.url, { fetchImpl, pageOrigin });
+    const source = { ...resolved.source, label: entry.label };
+    expect((await api.content.replaceSource(resolved.files, source)).status).toBe('succeeded');
+
+    const [stored] = await api.content.listSources();
+    expect(stored).toMatchObject({ kind: 'url', label: 'House rules', location: `${folder}house.zip` });
+    expect(findInstalledServerSource(entry, [stored])).toEqual(stored);
+
+    // Update is the existing Refresh: same source id and label, new bytes.
+    feat = elementsXml('feat2');
+    const refreshed = await resolveWebSource(stored.location, {
+      existingSource: stored,
+      fetchImpl,
+      pageOrigin,
+    });
+    expect(refreshed.source).toMatchObject({ id: stored.id, label: 'House rules' });
+    expect((await api.content.replaceSource(refreshed.files, refreshed.source)).status).toBe(
+      'succeeded',
+    );
+    expect(decode(liveFiles.get(`imports/${stored.id}/feats.xml`))).toBe(elementsXml('feat2'));
   });
 });

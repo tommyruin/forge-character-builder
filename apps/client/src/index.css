@@ -3846,7 +3846,8 @@ button:disabled {
 
 .fcb-import-mode {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   padding: 3px;
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
@@ -3876,7 +3877,8 @@ button:disabled {
 }
 
 .fcb-import-device-form,
-.fcb-import-web-form {
+.fcb-import-web-form,
+.fcb-import-server {
   display: grid;
   gap: 11px;
 }
