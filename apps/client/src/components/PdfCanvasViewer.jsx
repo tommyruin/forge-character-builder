@@ -33,6 +33,9 @@ function cleanupPdfLoadingTask(loadingTask) {
 // resetting scroll and flashing blank — this re-renders in place: pages are drawn to fresh
 // canvases and swapped atomically, so the previous sheet stays visible until the new pixels
 // are ready and the scroll position is preserved across regenerations.
+/**
+ * @param {{ bytes: Uint8Array | null, className?: string, zoom?: number, scrollRef?: (node: HTMLDivElement | null) => void }} props
+ */
 export default function PdfCanvasViewer({
   bytes,
   className,

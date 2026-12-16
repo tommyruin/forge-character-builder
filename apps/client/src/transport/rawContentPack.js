@@ -131,13 +131,13 @@ export async function createRawContentPack(files, { now = Date.now() } = {}) {
   const archiveEntries = Object.fromEntries(
     normalized.map(({ path, bytes }) => [
       path,
-      [
+      /** @type {[Uint8Array, import('fflate').ZipAttributes]} */ ([
         bytes,
         {
           mtime: zipTime,
           os: 0,
         },
-      ],
+      ]),
     ]),
   );
   const bodyBytes = zipSync(archiveEntries, {

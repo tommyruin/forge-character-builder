@@ -393,6 +393,20 @@ function castWays(action, state, sheet) {
   return ways;
 }
 
+/**
+ * @typedef {{
+ *   state: any,
+ *   sheet: any,
+ *   store: any,
+ *   mode: any,
+ *   riders: any,
+ *   onAction: (...args: any[]) => unknown,
+ *   onManual: (action: any, choice: any) => void,
+ *   onInspect: (...args: any[]) => void,
+ * }} ActionRowContext
+ */
+
+/** @param {ActionRowContext & { action: any, selected: boolean }} props */
 function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManual, onInspect, selected }) {
   const spec = action.rolls[0] ?? null;
   const healRoll = action.rolls.find((roll) => roll.kind === 'heal') ?? null;
@@ -557,6 +571,7 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
   );
 }
 
+/** @param {ActionRowContext & { actions: any[], empty: import('react').ReactNode, inspectedId: string | null }} props */
 function ActionList({ actions, empty, inspectedId, ...rest }) {
   if (actions.length === 0) return <Empty>{empty}</Empty>;
   return (

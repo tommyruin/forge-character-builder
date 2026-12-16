@@ -191,6 +191,18 @@ function WeaponShape({ weapon, onChange }) {
   );
 }
 
+/**
+ * @param {{
+ *   services: any,
+ *   characterName?: string,
+ *   entry?: any,
+ *   initialTemplate?: string,
+ *   pack?: any,
+ *   onClose: () => void,
+ *   embedded?: boolean,
+ *   onSaved?: (entry: any) => void,
+ * }} props
+ */
 export default function CustomItemModal({
   services,
   characterName,

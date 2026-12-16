@@ -46,6 +46,13 @@ function PickList({ label, type, picks = [], onChange, lookup, noun }) {
   );
 }
 
+/**
+ * @typedef {{ base: string, modifier: string }} AppearanceDimension
+ * @param {{
+ *   value?: { names?: Record<string, string>, namesFormat?: string, height?: AppearanceDimension, weight?: AppearanceDimension },
+ *   onChange: (next: object) => void,
+ * }} props
+ */
 function Appearance({ value = {}, onChange }) {
   const names = value.names ?? {};
   const setNames = (kind, text) => {

@@ -2,13 +2,17 @@
 // renders against. Persisted per browser; renaming the key silently resets the
 // preference for everyone who set it.
 export const SHEET_TEMPLATE_STORAGE_KEY = 'fcb-sheet-template';
+/** @typedef {'2014' | '2024' | '2024-hybrid'} SheetTemplateSet */
+/** @type {readonly SheetTemplateSet[]} */
 export const SHEET_TEMPLATE_SETS = ['2014', '2024', '2024-hybrid'];
+/** @type {SheetTemplateSet} */
 export const DEFAULT_SHEET_TEMPLATE_SET = '2014';
 
+/** @returns {SheetTemplateSet} */
 export function readStoredSheetTemplateSet(storage = globalThis.localStorage) {
   try {
     const value = storage?.getItem(SHEET_TEMPLATE_STORAGE_KEY);
-    return SHEET_TEMPLATE_SETS.includes(value) ? value : DEFAULT_SHEET_TEMPLATE_SET;
+    return SHEET_TEMPLATE_SETS.find((set) => set === value) ?? DEFAULT_SHEET_TEMPLATE_SET;
   } catch {
     return DEFAULT_SHEET_TEMPLATE_SET;
   }
@@ -19,7 +23,8 @@ export function readStoredSheetTemplateSet(storage = globalThis.localStorage) {
 // "no choice" must stay distinguishable from "chose the default".
 export function hasStoredSheetTemplateSet(storage = globalThis.localStorage) {
   try {
-    return SHEET_TEMPLATE_SETS.includes(storage?.getItem(SHEET_TEMPLATE_STORAGE_KEY));
+    const value = storage?.getItem(SHEET_TEMPLATE_STORAGE_KEY);
+    return SHEET_TEMPLATE_SETS.some((set) => set === value);
   } catch {
     return false;
   }

@@ -93,6 +93,8 @@ type ProgressState = {
   message: string;
   error: string | null;
   phase?: string;
+  /** Character progress only: the character being loaded or imported. */
+  id?: string;
 };
 
 /** The engine worker's start-up, as the boot progress subscribers see it. */
@@ -419,7 +421,7 @@ function workerPort(): ClientWorkerPort {
 
 /** Per-render choices passed through to the sheet worker. */
 export interface SheetRenderOptions {
-  templateSet?: "2014" | "2024";
+  templateSet?: "2014" | "2024" | "2024-hybrid";
   /** The character page's layout switches; the set's own page when omitted. */
   layout?: { top?: boolean | null; split?: boolean | null; readable?: boolean | null };
   emphasizeAbilityModifiers?: boolean;
@@ -1036,7 +1038,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         const pending = pendingSheetRenders.get(response.id);
         if (!pending) return;
         pendingSheetRenders.delete(response.id);
-        if (response.ok) pending.resolve(response.bytes);
+        if (response.ok === true) pending.resolve(response.bytes);
         else pending.reject(new Error(response.error));
       });
       worker.addEventListener("error", (event) => {
@@ -1087,7 +1089,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     const operation = (async () => {
       const record = await store.getCharacter(id);
       if (!record?.xml) throw new Error(`Character '${id}' was not found on this device.`);
-      updateCharacter({ active: true, percentage: null, message: "Loading character…", error: null });
+      updateCharacter({ id, active: true, percentage: null, message: "Loading character…", error: null });
       try {
         await invoke(engine, "createCharacter", id);
         await invoke(engine, "importCharacterXml", id, utf8ToBase64(record.xml));
@@ -1392,7 +1394,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     onLoadProgress(callback: (state: ProgressState) => void) {
       contentSubscribers.add(callback);
       callback(contentState);
-      return () => contentSubscribers.delete(callback);
+      return () => { contentSubscribers.delete(callback); };
     },
     getLoadState: () => contentState,
     status: contentStatus,
@@ -1551,11 +1553,11 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       return { status: "succeeded", removed, elementCountAfterReload: reloaded.elementCountAfterReload, diagnostics: [] };
     },
     acknowledgeDuplicates: (request: AnyRecord) => store.acknowledgeContentDuplicates(request.sourceIds, request.fingerprint),
-    resolveDuplicates: async (request: AnyRecord) => {
+    resolveDuplicates: async (request: { action?: string; keepSourceId?: string; removeSourceIds?: string[]; sourceIds?: string[] }) => {
       let removed = [];
       if (request.action === "remove" || request.removeSourceIds) removed = await store.removeContentSources(request.removeSourceIds ?? request.sourceIds ?? []);
       const reloaded = removed.length ? await reloadContent(contentRecordPaths(removed)) : null;
-      return { status: "succeeded", removedSourceIds: request.removeSourceIds ?? request.sourceIds ?? [], elementCountAfterReload: reloaded?.elementCountAfterReload };
+      return { status: "succeeded", removedSourceIds: request.removeSourceIds ?? request.sourceIds ?? [], elementCountAfterReload: reloaded?.elementCountAfterReload, diagnostics: [] };
     },
   };
 
@@ -1609,7 +1611,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     undoDepth: (id: string) => undoStacks.get(id)?.length ?? 0,
     onUndo(callback: (id: string, depth: number) => void) {
       undoSubscribers.add(callback);
-      return () => undoSubscribers.delete(callback);
+      return () => { undoSubscribers.delete(callback); };
     },
     // Restores the character as it stood before its latest mutation; null
     // when there is nothing to undo. The result is the refreshed detail, and
@@ -1634,7 +1636,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     onUnsavedChange(callback: (ids: string[]) => void) {
       unsavedSubscribers.add(callback);
       callback([...dirtyIds]);
-      return () => unsavedSubscribers.delete(callback);
+      return () => { unsavedSubscribers.delete(callback); };
     },
     // Drops the in-memory edits: the next open re-imports the stored copy.
     discardUnsavedChanges: (id: string) => {
@@ -1654,7 +1656,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       undoStacks.clear();
       publishUnsaved();
     },
-    onLoadProgress(callback: (state: ProgressState) => void) { characterSubscribers.add(callback); callback(characterState); return () => characterSubscribers.delete(callback); },
+    onLoadProgress(callback: (state: ProgressState) => void) { characterSubscribers.add(callback); callback(characterState); return () => { characterSubscribers.delete(callback); }; },
     getLoadState: () => characterState,
     list: async () => (await store.listCharacters()).map((record: AnyRecord) => record.summary ?? { id: record.id, name: record.id, race: "", class: "", background: "", level: "", portraitBase64: null }),
     create: async (name: string) => {
@@ -1885,7 +1887,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
 
       const engine = await ensureContentReady();
       const previousPortrait = portraitBase64;
-      updateCharacter({ active: true, percentage: null, message: "Importing character…", error: null });
+      updateCharacter({ id, active: true, percentage: null, message: "Importing character…", error: null });
       let committed = false;
       try {
         await invoke(engine, "createCharacter", id);
@@ -1934,7 +1936,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       subscribe: (callback: (state: AnyRecord) => void) => {
         fastStartSubscribers.add(callback);
         callback(fastStartState);
-        return () => fastStartSubscribers.delete(callback);
+        return () => { fastStartSubscribers.delete(callback); };
       },
       rebuild: async () => {
         const engine = await ensureContentReady();
@@ -1951,12 +1953,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         updateFastStart({ readiness: "not-built", lastBuildAt: null, snapshotSizeBytes: 0, usedSnapshot: false, error: null });
       },
     },
-    onBootProgress(callback: (state: BootState) => void) { bootSubscribers.add(callback); callback(bootState); return () => bootSubscribers.delete(callback); },
+    onBootProgress(callback: (state: BootState) => void) { bootSubscribers.add(callback); callback(bootState); return () => { bootSubscribers.delete(callback); }; },
     getBootState: () => bootState,
     startBoot: () => { void ensureBooted(); },
     retryBoot: () => { bootPromise = null; contentBootPromise = null; contentBootError = null; void ensureBooted(); },
     getLoadState: () => bootState,
-    onLoadProgress: (callback: (state: BootState) => void) => { bootSubscribers.add(callback); callback(bootState); return () => bootSubscribers.delete(callback); },
+    onLoadProgress: (callback: (state: BootState) => void) => { bootSubscribers.add(callback); callback(bootState); return () => { bootSubscribers.delete(callback); }; },
   };
   return api;
 }

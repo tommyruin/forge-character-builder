@@ -30,6 +30,7 @@ async function hashBytes(bytes) {
   return `sha256:${toHex(digest)}`;
 }
 
+/** @param {Uint8Array<ArrayBuffer> | ArrayBuffer | ArrayBufferView<ArrayBuffer> | Blob} body */
 async function toBytes(body) {
   if (body instanceof Uint8Array) return body;
   if (body instanceof ArrayBuffer) return new Uint8Array(body);

@@ -8,6 +8,7 @@ import ThemeMenu from "./ThemeMenu";
 import UtilityBadge from "./UtilityBadge";
 
 export function HeaderIcon({ name }) {
+  /** @type {import('react').SVGProps<SVGSVGElement>} */
   const commonProps = {
     "aria-hidden": true,
     fill: "none",

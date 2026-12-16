@@ -1,5 +1,13 @@
 import Icon from './Icon';
 
+/**
+ * @param {{
+ *   elementId?: string | null,
+ *   onInspect?: (elementId: string) => void,
+ *   onActivate?: () => void,
+ *   activationDisabled?: boolean,
+ * } & import('react').ButtonHTMLAttributes<HTMLButtonElement>} props
+ */
 export function InspectableItemButton({
   elementId,
   onInspect,

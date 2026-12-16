@@ -101,6 +101,8 @@ async function assertRemoteLibrary(document) {
  * is applied before character records by libraryStore, then the validated
  * merged document is written to Drive. The baseline is committed only after a
  * successful Drive write, so a failed upload remains retryable.
+ *
+ * @param {{ drive?: any, library?: any, metadataStore?: any, clock?: () => number, onApplied?: (result: any) => unknown, maxRemoteRetries?: number }} [options]
  */
 export async function synchronizeDriveLibrary({
   drive,

@@ -583,7 +583,7 @@ export default function ContentManager({
   );
   const [uploadResult, setUploadResult] = useState(null);
   const [importJob, setImportJob] = useState(null);
-  const [sources, setSources] = useState([]);
+  const [sources, setSources] = useState(/** @type {import('@forge-cb/api').WireList} */ ([]));
   const [browseType, setBrowseType] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -837,7 +837,9 @@ export default function ContentManager({
 
     const handle = window.setTimeout(async () => {
       try {
-        const next = await api.content.importStatus(importJob.jobId);
+        // The worker settles every import in the upload call; a job reports only its status.
+        /** @type {{ status: string, files?: unknown[], elementCountAfterReload?: number, diagnostics?: unknown[] }} */
+        const next = await api.content.importStatus();
         setImportJob(next);
         if (!ACTIVE_IMPORT_STATUSES.has(next.status)) {
           api.content.clearCache();

@@ -23,7 +23,7 @@ export default function DriveSyncDrawer({
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
-    const returnFocusTarget = document.activeElement;
+    const returnFocusTarget = /** @type {HTMLElement | null} */ (document.activeElement);
     document.body.style.overflow = 'hidden';
     closeButtonRef.current?.focus();
 

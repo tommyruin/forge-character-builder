@@ -118,6 +118,7 @@ function Condition({ node, onChange, lookup }) {
   }
 }
 
+/** @param {{ node: any, onChange: (next: any) => void, onRemove?: () => void, lookup: any, depth: number }} props */
 function Group({ node, onChange, onRemove, lookup, depth }) {
   const setItem = (index, item) => onChange({ ...node, items: node.items.map((entry, at) => (at === index ? item : entry)) });
   const removeItem = (index) => onChange({ ...node, items: node.items.filter((_, at) => at !== index) });

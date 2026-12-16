@@ -6,6 +6,14 @@
  *
  * Items: { key, label, detail?, badge? } — `badge` renders inside the title
  * (status dots), `detail` is the smaller second line.
+ *
+ * @param {{
+ *   ariaLabel: string,
+ *   items: { key: string, label: import('react').ReactNode, ariaLabel?: string, detail?: import('react').ReactNode, badge?: import('react').ReactNode }[],
+ *   activeKey: string,
+ *   onSelect: (key: string) => void,
+ *   className?: string,
+ * }} props
  */
 export default function SectionNav({ ariaLabel, items, activeKey, onSelect, className }) {
   return (

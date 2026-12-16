@@ -133,7 +133,7 @@ export function elementMeta(element) {
   if (draft == null) return element.type;
   if (isCustomBuildDraft(draft)) {
     const kind = draft.template === 'subspecies' && draft.kind === 'Race Variant' ? 'Variant' : BUILD_KIND_LABELS[draft.template];
-    return draft.parent?.name ? `${kind} · ${draft.parent.name}` : kind;
+    return 'parent' in draft && draft.parent?.name ? `${kind} · ${draft.parent.name}` : kind;
   }
   if (isCustomSpellDraft(draft)) return `Spell · ${SPELL_LEVEL_WORDS[draft.level] ?? draft.level}`;
   if (isCustomItemDraft(draft)) {
@@ -257,10 +257,10 @@ export function createTemplateDraft(templateId, { ruleset = 'inherit' } = {}) {
   const route = template?.route;
   if (!route) return null;
   if (route.kind === 'feature') {
-    const draft = createCustomDraft(route.template, '');
+    const draft = createCustomDraft(/** @type {import('@forge-cb/api').CustomTemplate} */ (route.template), '');
     return withRuleset({ ...draft, showsUnder: route.showsUnder }, ruleset);
   }
-  if (route.kind === 'catalog') return withRuleset(createCustomCatalogDraft(route.template, ''), ruleset);
+  if (route.kind === 'catalog') return withRuleset(createCustomCatalogDraft(/** @type {import('@forge-cb/api').CustomCatalogTemplate} */ (route.template), ''), ruleset);
   if (route.kind === 'spell') return withRuleset(createCustomSpellDraft(''), ruleset);
   if (route.kind === 'item') return withRuleset(makeItemDraft(route.template), ruleset);
   if (route.kind === 'build') return withRuleset(createBuildDraft(route.template, null), ruleset);

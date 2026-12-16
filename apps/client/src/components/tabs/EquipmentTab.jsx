@@ -34,6 +34,8 @@ import { makeCustomServices } from "../custom/customServices";
 import { localStore } from "../../transport/localStore";
 import { sourceLabel } from "../sourceLabel";
 
+/** @typedef {import("../../transport/engineTransport.ts").ContentElementsParams} ContentElementsParams */
+
 // Custom items are the same capability as custom features: the engine stores them in the character.
 const canCustom = typeof api.characters.saveCustomDraft === "function";
 const canRename = typeof api.characters.setItemDetails === "function";
@@ -594,9 +596,9 @@ function Catalog({
   const [skip, setSkip] = useState(0);
   const [equipmentKind, setEquipmentKind] = useState("");
   const [rarity, setRarity] = useState("");
-  const [proficiency, setProficiency] = useState("");
+  const [proficiency, setProficiency] = useState(/** @type {"" | "proficient" | "not-proficient"} */ (""));
   const [priceCeiling, setPriceCeiling] = useState("");
-  const [sort, setSort] = useState("name");
+  const [sort, setSort] = useState(/** @type {ItemSort} */ ("name"));
   const shoppingFilters = useMemo(() => ({
     sort,
     equipmentKind: equipmentKind || undefined,
@@ -900,6 +902,7 @@ function Catalog({
     if (!active || !activeCategory) return undefined;
     const controller = new AbortController();
     const generation = ++categoryPageRequestGeneration.current;
+    /** @type {ContentElementsParams} */
     const params = {
       take: 100,
       skip,
@@ -916,10 +919,11 @@ function Catalog({
       .elements(params, { signal: controller.signal })
       .then((result) => {
         if (generation !== categoryPageRequestGeneration.current) return;
-        if (skip > 0 && skip >= result.total) {
+        const total = /** @type {number} */ (result.total);
+        if (skip > 0 && skip >= total) {
           const lastPage = Math.max(
             0,
-            Math.floor(Math.max(0, result.total - 1) / params.take) *
+            Math.floor(Math.max(0, total - 1) / params.take) *
               params.take,
           );
           setSkip(lastPage);
@@ -1137,7 +1141,7 @@ function Catalog({
                   </select>
                 </label>
                 <label className="fcb-field-label">Proficiency
-                  <select className="fcb-input block w-full" value={proficiency} onChange={event => setProficiency(event.target.value)}>
+                  <select className="fcb-input block w-full" value={proficiency} onChange={event => setProficiency(/** @type {"" | "proficient" | "not-proficient"} */ (event.target.value))}>
                     <option value="">All</option>
                     <option value="proficient">Proficient</option>
                     <option value="not-proficient">Not proficient</option>
@@ -1278,16 +1282,20 @@ function Catalog({
   );
 }
 
+/** @typedef {"name" | "source"} ItemSort */
+
+/** @type {{ value: ItemSort, label: string }[]} */
 export const ITEM_SORT_OPTIONS = [
   { value: "name", label: "Name" },
   { value: "source", label: "Source" },
 ];
 
 /** The order of the add-item list. The engine sorts before it pages, so a pick applies to every page. */
+/** @param {{ value: ItemSort, onChange: (value: ItemSort) => void }} props */
 export function ItemSortSelect({ value, onChange }) {
   return (
     <label className="fcb-field-label">Sort by
-      <select data-testid="item-sort" className="fcb-input block w-full" value={value} onChange={event => onChange(event.target.value)}>
+      <select data-testid="item-sort" className="fcb-input block w-full" value={value} onChange={event => onChange(/** @type {ItemSort} */ (event.target.value))}>
         {ITEM_SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </label>
@@ -2342,6 +2350,7 @@ export function StowQuantityModal({ move, busy, onClose, onConfirm }) {
   );
 }
 
+/** @param {{ label: string, ariaLabel?: string, icon: string, title?: string } & import('react').ButtonHTMLAttributes<HTMLButtonElement>} props */
 function ActionButton({ label, ariaLabel, icon, title, ...props }) {
   return (
     <button

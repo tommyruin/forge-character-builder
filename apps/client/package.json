@@ -11,7 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
-    "type-check": "tsc -b ../../packages/engine && tsc --noEmit -p .",
+    "type-check": "tsc -b ../../packages/engine && tsc --noEmit -p . && npm run type-check:js",
+    "type-check:js": "tsc --noEmit -p tsconfig.js.json",
     "test": "vitest run --config vitest.config.ts --maxWorkers=1 --no-file-parallelism",
     "test:watch": "vitest --config vitest.config.ts"
   },

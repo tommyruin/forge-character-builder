@@ -192,8 +192,21 @@ function createSourceId() {
   return `source-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/**
+ * @typedef {{
+ *   existingSource?: { id?: string, label?: string } | null,
+ *   fetchImpl?: typeof fetch,
+ *   signal?: AbortSignal,
+ *   onProgress?: (progress: { stage: string, message: string }) => void,
+ *   pageOrigin?: string,
+ * }} ResolveSourceOptions
+ */
+
 // `revision` is optional: the root tree sha of the GitHub branch that was imported, and `branch` its
 // name. Sources imported before it existed, and every non-GitHub source, simply lack both.
+/**
+ * @param {{ existingSource?: { id?: string } | null, kind: string, label: string, location: string | null, branch?: string, revision?: string }} options
+ */
 function sourceDescriptor({ existingSource, kind, label, location, branch, revision }) {
   return {
     id: existingSource?.id ?? createSourceId(),
@@ -423,6 +436,10 @@ function describeRawGitHubLocation(rawUrl) {
   }
 }
 
+/**
+ * @param {string} rawUrl
+ * @param {{ pageOrigin?: string }} [options]
+ */
 export function describeWebLocation(rawUrl, { pageOrigin } = {}) {
   const url = ensureAllowedRemoteUrl(rawUrl.trim(), pageOrigin);
   const github =
@@ -808,6 +825,10 @@ async function readCandidates(files, relativePaths, signal) {
  * (a ZIP bundle, or XML the engine should report on itself) pass through
  * untouched so this route stays as permissive as it was.
  */
+/**
+ * @param {Iterable<File> | ArrayLike<File>} files
+ * @param {ResolveSourceOptions} [options]
+ */
 export async function resolveFilesSource(
   files,
   {
@@ -869,6 +890,10 @@ export async function resolveFilesSource(
   return { source, files: imported, skippedCount: 0 };
 }
 
+/**
+ * @param {File[]} files
+ * @param {ResolveSourceOptions} [options]
+ */
 export async function resolveFolderSource(
   files,
   {
@@ -911,6 +936,10 @@ export async function resolveFolderSource(
   };
 }
 
+/**
+ * @param {string} rawUrl
+ * @param {ResolveSourceOptions} [options]
+ */
 export async function resolveWebSource(
   rawUrl,
   {
@@ -1025,6 +1054,10 @@ async function fetchSameOrigin(url, { fetchImpl, signal, limit, pageOrigin }) {
  * read exactly as listed, or `archiveUrl`, one ZIP. Everything is read from `pageOrigin` only, and
  * `<file url>` addresses inside index files are never followed: an index entry is satisfied by a
  * file that was read, or skipped. Stored as an ordinary `url` source at `location`.
+ */
+/**
+ * @param {{ files?: { relativePath: string, url: string }[] | null, archiveUrl?: string | null, label: string, location: string }} entry
+ * @param {ResolveSourceOptions} [options]
  */
 export async function resolveServerContentSource(
   { files = null, archiveUrl = null, label, location },

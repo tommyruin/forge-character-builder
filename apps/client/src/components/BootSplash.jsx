@@ -28,13 +28,15 @@ const PHASE_RANK = {
   error: 1,
 };
 
+/** @typedef {Partial<ReturnType<import("../transport/engineTransport.ts").EngineApi["getBootState"]>>} BootSplashState */
+
 export default function BootSplash() {
   const enabled =
     ENGINE_TRANSPORT === "worker" && typeof api.onBootProgress === "function";
-  const [state, setState] = useState(() =>
+  const [state, setState] = useState(/** @type {() => BootSplashState} */ (() =>
     enabled
       ? api.getBootState()
-      : { phase: "complete", interactive: true, supplementsLoaded: true },
+      : { phase: "complete", interactive: true, supplementsLoaded: true }),
   );
 
   useEffect(() => {
@@ -60,14 +62,8 @@ export default function BootSplash() {
   const percentage = Number.isFinite(state.percentage)
     ? Math.min(100, Math.max(0, Math.round(state.percentage)))
     : null;
-  const progressMessage =
-    state.message ||
-    (state.cachedFileCount
-      ? `Preparing ${state.cachedFileCount.toLocaleString()} custom content files…`
-      : "Preparing rules content…");
-  const cachedContentMessage = state.cachedFileCount
-    ? `Preparing ${state.cachedFileCount.toLocaleString()} custom content files…`
-    : null;
+  // The boot state carries no message of its own; the phase steps say where it is.
+  const progressMessage = "Preparing rules content…";
 
   return (
     <>
@@ -153,12 +149,6 @@ export default function BootSplash() {
                   <span>{progressMessage}</span>
                   {percentage != null && <strong>{percentage}%</strong>}
                 </div>
-                {cachedContentMessage &&
-                  progressMessage !== cachedContentMessage && (
-                    <p className="fcb-boot-detail">
-                      {cachedContentMessage}
-                    </p>
-                  )}
                 <p className="fcb-boot-detail">
                   First load takes a few seconds. Large custom libraries can take
                   longer.

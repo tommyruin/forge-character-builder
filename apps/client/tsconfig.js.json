@@ -1,0 +1,20 @@
+{
+  // Type-checks the client's JavaScript (checkJs) under looser settings than
+  // the TypeScript sources: implicit any and nullable values are allowed so
+  // the JSDoc annotations can stay light. Tests are checked by vitest, not here.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "useUnknownInCatchVariables": false,
+    "noEmit": true,
+    // Vite resolves the `.ts` extension that api.js imports with.
+    "allowImportingTsExtensions": true,
+    // `@shell` is a build alias for the host shell (see src/shell/contract.d.ts);
+    // callers are checked against the contract, not one shell's implementation.
+    "paths": { "@shell": ["./src/shell/contract"] }
+  },
+  "include": ["src/**/*.js", "src/**/*.jsx", "src/**/*.d.ts"],
+  "exclude": ["src/**/__tests__/**", "src/**/*.test.*"]
+}

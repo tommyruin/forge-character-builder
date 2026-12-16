@@ -5,11 +5,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyPackImport, planPackImport } from './packTransfer.js';
 
+/**
+ * @typedef {{
+ *   api: any,
+ *   store: any,
+ *   beforeLibraryMutation?: () => Promise<void>,
+ *   onLibraryChanged?: (change?: object) => unknown,
+ *   onLibraryMutationFinished?: () => void,
+ *   onImported?: (pack: any) => void,
+ * }} PackImportHooks
+ */
+
+/** @param {PackImportHooks} hooks */
 export default function usePackImport({ api, store, beforeLibraryMutation, onLibraryChanged, onLibraryMutationFinished, onImported }) {
   const [plan, setPlan] = useState(null);
   const [outcome, setOutcome] = useState(null);
   const [busy, setBusy] = useState(false);
-  const hooks = useRef({ api, store });
+  const hooks = useRef(/** @type {PackImportHooks} */ ({ api, store }));
   // The latest handlers, read when an import runs, so a long import is not tied to stale ones.
   useEffect(() => {
     hooks.current = { api, store, beforeLibraryMutation, onLibraryChanged, onLibraryMutationFinished, onImported };

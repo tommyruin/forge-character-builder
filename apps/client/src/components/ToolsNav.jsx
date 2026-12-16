@@ -42,6 +42,7 @@ function ExternalMark() {
 // link, so focus skips it.
 const linksIn = (root) => [...(root?.querySelectorAll('a.fcb-tools-nav-entry') ?? [])];
 
+/** @param {{ tool: import('../shell/contract').ShellToolLink, external?: boolean }} props */
 function ToolEntry({ tool, external }) {
   const ToolIcon = tool.Icon;
   const name = tool.title ?? tool.label;

@@ -64,6 +64,18 @@ function MaxEditor({ max, onChange, scales, literalOnly, label }) {
   );
 }
 
+/**
+ * @param {{
+ *   tracker: any,
+ *   onChange: (tracker: any) => void,
+ *   onRemove?: () => void,
+ *   scales?: any[],
+ *   switches?: any[],
+ *   literalOnly?: boolean,
+ *   issues?: any[],
+ *   ariaLabel?: string,
+ * }} props
+ */
 export default function TrackerBlock({
   tracker,
   onChange,

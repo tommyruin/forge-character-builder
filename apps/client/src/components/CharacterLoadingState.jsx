@@ -3,6 +3,9 @@ function normalizedPercentage(value) {
   return Math.min(100, Math.max(0, Math.round(value)));
 }
 
+/**
+ * @param {{ characterName?: string, message?: string, percentage?: number | null, error?: string | null, onRetry?: () => void }} props
+ */
 export default function CharacterLoadingState({
   characterName,
   message = 'Preparing character data…',

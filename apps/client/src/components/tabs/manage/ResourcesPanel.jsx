@@ -82,6 +82,7 @@ function TrackSwitch({ tracker, label, disabled, onTrack }) {
   );
 }
 
+/** @param {{ tracker: any, label: string, disabled?: boolean, onEdit?: (tracker: any) => void, onRemove?: (tracker: any) => void }} props */
 function ManualActions({ tracker, label, disabled, onEdit, onRemove }) {
   return (
     <>

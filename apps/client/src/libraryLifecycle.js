@@ -12,6 +12,11 @@ export function applyLibraryRevision({
   return true;
 }
 
+/**
+ * @param {{ invalidateLoadedCharacter?: () => void, get: (id: string) => Promise<unknown> }} characters
+ * @param {string | null | undefined} openCharacterId
+ * @param {{ characterReloadRequired?: boolean }} [options]
+ */
 export async function prepareOpenCharacterForLibraryChange(
   characters,
   openCharacterId,

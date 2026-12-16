@@ -34,6 +34,9 @@ const SPELL_LEVELS = [{ id: '0', label: 'Cantrip' }, ...Array.from({ length: 9 }
 
 export const CHOICE_TYPE_OPTIONS = [...CUSTOM_GRANT_TYPES, 'List'].map((type) => ({ id: type, label: typeLabel(type) }));
 
+/** @typedef {{ id: string, label: string, make: () => object, spellOnly?: boolean, weaponOnly?: boolean }} FilterLeaf */
+
+/** @type {FilterLeaf[]} */
 const LEAVES = [
   { id: 'tag', label: 'Has the tag', make: () => ({ kind: 'tag', value: '' }) },
   { id: 'id', label: 'Is one of these', make: () => ({ kind: 'id', value: '' }) },
@@ -43,6 +46,7 @@ const LEAVES = [
 
 // Weapon proficiencies carry their category and properties as tags, so a choice among them can be
 // narrowed in the words a weapon is described in ("melee", "one-handed", "finesse").
+/** @type {FilterLeaf[]} */
 const WEAPON_LEAVES = [
   ...WEAPON_FILTER_PRESETS.map((preset) => ({
     id: `preset:${preset.id}`,
@@ -124,6 +128,7 @@ function Leaf({ node, onChange, type, lookup }) {
   }
 }
 
+/** @param {{ node: any, onChange: (next: any) => void, onRemove?: () => void, type: string, lookup: any, depth: number }} props */
 function FilterGroup({ node, onChange, onRemove, type, lookup, depth }) {
   const setItem = (index, item) => onChange({ ...node, items: node.items.map((entry, at) => (at === index ? item : entry)) });
   const removeItem = (index) => onChange({ ...node, items: node.items.filter((_, at) => at !== index) });
@@ -250,6 +255,19 @@ function ItemsEditor({ items, onChange }) {
   );
 }
 
+/**
+ * @param {{
+ *   block: any,
+ *   onChange: (next: any) => void,
+ *   onRemove?: () => void,
+ *   lookup: any,
+ *   casters?: any[],
+ *   issues?: any[],
+ *   ariaLabel?: string,
+ *   typeOptions?: readonly { id: string, label: string }[],
+ *   defaultCastAbility?: string,
+ * }} props
+ */
 export default function ChoiceBlock({
   block,
   onChange,

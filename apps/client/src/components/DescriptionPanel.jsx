@@ -8,6 +8,21 @@ import ContentRenderer from './ContentRenderer';
 const hasOwnText = (element) =>
   [element?.generatedDescription, element?.description].some((value) => String(value ?? '').replace(/<[^>]*>/g, '').trim() !== '');
 
+/**
+ * @param {{
+ *   elementId?: string | null,
+ *   placeholder?: import('react').ReactNode,
+ *   hideEmptyOnMobile?: boolean,
+ *   scrollRef?: import('react').Ref<HTMLElement> | ((node: HTMLElement | null) => void),
+ *   onReturn?: () => void,
+ *   onContentReady?: (panel: HTMLElement) => void,
+ *   returnLabel?: string,
+ *   detailsLabel?: string,
+ *   title?: string,
+ *   renamedFrom?: string,
+ *   fallbackContent?: string,
+ * }} props
+ */
 export default function DescriptionPanel({
   elementId,
   placeholder,

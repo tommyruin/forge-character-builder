@@ -25,6 +25,7 @@ export function storeAutosave(enabled, storage = globalThis.localStorage) {
 // One store for the header toggle and the workspace Save button, so both see
 // the same value, and the transport learns of every change (including one
 // made in another tab) before the next mutation runs.
+/** @param {{ storage?: Storage, characters?: { setAutosaveEnabled?: (enabled: boolean) => unknown } }} [options] */
 export function createAutosaveSettingStore({
   storage = globalThis.localStorage,
   characters,

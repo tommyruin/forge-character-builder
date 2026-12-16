@@ -45,6 +45,9 @@ export function planPackImport(text, existingPacks) {
  * Stores the pack and loads its file into the library, the way Update builder does. A pack that
  * does not pass validation is stored and left unloaded, so it can still be opened and fixed. The
  * pack keeps the id and version of the file, so a later copy of it updates this one in place.
+ *
+ * @param {any} plan
+ * @param {import('./usePackImport.js').PackImportHooks} hooks
  */
 export async function applyPackImport(plan, { api, store, beforeLibraryMutation, onLibraryChanged, onLibraryMutationFinished }) {
   if (plan.kind !== 'new' && plan.kind !== 'update') throw new Error('Nothing to import.');

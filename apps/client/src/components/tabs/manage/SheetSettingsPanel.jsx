@@ -44,8 +44,15 @@ const ROLE_TIPS = {
   numbers: 'Ability scores, armor class, hit points and similar figures.',
 };
 
+/** @param {readonly [number, number, number]} rgb */
 function cssColor([red, green, blue]) {
   return `rgb(${Math.round(red * 255)}, ${Math.round(green * 255)}, ${Math.round(blue * 255)})`;
+}
+
+// A swatch takes its colour through a custom property, which React's style type does not list.
+/** @param {readonly [number, number, number]} rgb */
+function swatchStyle(rgb) {
+  return /** @type {import('react').CSSProperties} */ ({ '--fcb-swatch': cssColor(rgb) });
 }
 
 /** A heading with an explanatory tip on hover and for assistive technology. */
@@ -334,9 +341,9 @@ export default function SheetSettingsPanel() {
                   aria-pressed={name === theme}
                 >
                   <span className="fcb-sheet-theme-discs" aria-hidden="true">
-                    <span className="fcb-sheet-accent-swatch-disc" style={{ '--fcb-swatch': cssColor(palette[themes[name].accent].rgb) }} />
-                    <span className="fcb-sheet-accent-swatch-disc" style={{ '--fcb-swatch': cssColor(palette[themes[name].lines].rgb) }} />
-                    <span className="fcb-sheet-accent-swatch-disc" style={{ '--fcb-swatch': cssColor(palette[themes[name].text].rgb) }} />
+                    <span className="fcb-sheet-accent-swatch-disc" style={swatchStyle(palette[themes[name].accent].rgb)} />
+                    <span className="fcb-sheet-accent-swatch-disc" style={swatchStyle(palette[themes[name].lines].rgb)} />
+                    <span className="fcb-sheet-accent-swatch-disc" style={swatchStyle(palette[themes[name].text].rgb)} />
                   </span>
                   <span>{themes[name].label}</span>
                 </button>
@@ -352,7 +359,7 @@ export default function SheetSettingsPanel() {
                     key={name}
                     type="button"
                     className={`fcb-sheet-accent-swatch${name === colours[part] ? ' is-active' : ''}`}
-                    style={{ '--fcb-swatch': cssColor(palette[name].rgb) }}
+                    style={swatchStyle(palette[name].rgb)}
                     onClick={() => setColours({ [part]: name })}
                     aria-pressed={name === colours[part]}
                     aria-label={`${palette[name].label} ${PART_LABELS[part].toLowerCase()}`}
@@ -380,7 +387,7 @@ export default function SheetSettingsPanel() {
                 value={fonts[role]}
                 onChange={(name) => setFonts({ [role]: name })}
                 options={faceNames
-                  .filter((name) => faces[name].roles.includes(role))
+                  .filter((name) => /** @type {readonly string[]} */ (faces[name].roles).includes(role))
                   .map((name) => ({ value: name, label: faces[name].label, style: { fontFamily: sheetFaceFontFamily(name) } }))}
               />
             </div>

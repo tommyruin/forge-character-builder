@@ -13,7 +13,7 @@ function fontsBase() {
 
 export function ensureSheetFontFaces(target = globalThis.document) {
   if (injected || !target?.head) return;
-  const rules = Object.entries(SHEET_FONT_FACES)
+  const rules = /** @type {[string, { files?: { regular: string } }][]} */ (Object.entries(SHEET_FONT_FACES))
     .filter(([, face]) => face.files)
     .map(([name, face]) =>
       `@font-face{font-family:"${FAMILY_PREFIX}${name}";src:url("${fontsBase()}${face.files.regular}") format("truetype");font-display:swap;}`,

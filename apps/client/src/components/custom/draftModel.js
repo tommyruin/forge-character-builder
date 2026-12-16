@@ -34,6 +34,7 @@ export const ABILITY_LABELS = {
   charisma: 'Charisma',
 };
 
+/** @type {{ id: import('@forge-cb/api').ModifierMode, label: string }[]} */
 export const MODE_OPTIONS = [
   { id: 'add', label: 'Add' },
   { id: 'setBase', label: 'Set base' },
@@ -287,7 +288,7 @@ export function damageResponseOf(block) {
   const found = /^ID_INTERNAL_CONDITION_DAMAGE_(RESISTANCE|IMMUNITY|VULNERABILITY)_([A-Z]+)$/.exec(block.target.id);
   if (!found) return null;
   const type = found[2].toLowerCase();
-  return DAMAGE_TYPES.includes(type) ? { response: found[1].toLowerCase(), type } : null;
+  return /** @type {readonly string[]} */ (DAMAGE_TYPES).includes(type) ? { response: found[1].toLowerCase(), type } : null;
 }
 
 export function describeGrant(block) {

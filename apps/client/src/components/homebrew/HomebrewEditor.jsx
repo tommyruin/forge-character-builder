@@ -50,7 +50,22 @@ let strayCopiesChecked = false;
 // In-app homebrew pack editor. Packs are structured drafts stored in IndexedDB (localStore.homebrew,
 // the name the earlier collections used); Update builder generates compatible XML and uploads it
 // under one stable stored path per pack, so re-saving edits in place.
-const HomebrewEditor = forwardRef(function HomebrewEditor(
+const HomebrewEditor = forwardRef(
+  /**
+   * @param {{
+   *   beforeLibraryMutation?: () => Promise<void>,
+   *   libraryPhase?: string,
+   *   libraryProgress?: { active?: boolean, percentage?: number | null, message?: string, error?: string | null } | null,
+   *   libraryRevision?: number,
+   *   onLibraryChanged?: (change?: object) => unknown,
+   *   onLibraryMutationFinished?: () => void,
+   *   characterId?: string | null,
+   *   onOpenContent?: (request?: { missing?: unknown }) => void,
+   *   onCharacterChanged?: () => void,
+   * }} props
+   * @param {import('react').ForwardedRef<unknown>} ref
+   */
+  function HomebrewEditor(
   {
     beforeLibraryMutation,
     libraryPhase = "content",

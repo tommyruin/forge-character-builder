@@ -246,6 +246,7 @@ export default function App() {
   }, []);
 
   const libraryChanged = useCallback(
+    /** @param {{ source?: string, message?: import('react').ReactNode, result?: { characterReloadRequired?: boolean } | null, characterReloadRequired?: boolean }} [change] */
     async ({
       source = 'content',
       message = null,
@@ -481,7 +482,6 @@ export default function App() {
               <Suspense fallback={viewFallback}>
                 <HomebrewEditor
                   ref={homebrewRef}
-                  active={activeSection === 'homebrew'}
                   characterId={openCharacterId}
                   onOpenContent={(request) => {
                     setContentNeed(request?.missing ?? null);

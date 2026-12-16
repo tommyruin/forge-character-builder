@@ -44,6 +44,19 @@ function SelectedElementInfoButton({ elementId, label, onInspect }) {
   );
 }
 
+/**
+ * @param {{
+ *   characterId: string,
+ *   rule: any,
+ *   disabled?: boolean,
+ *   onSelect: (elementId: string, slot?: number) => unknown,
+ *   onClear?: (slot?: number) => unknown,
+ *   onInspect?: (elementId: string, source?: unknown) => void,
+ *   sectionKey?: string,
+ *   sectionLabel?: string,
+ *   showRuleType?: boolean,
+ * }} props
+ */
 export default function SelectionRuleCard({
   characterId,
   rule,

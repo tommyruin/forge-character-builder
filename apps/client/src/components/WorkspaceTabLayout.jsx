@@ -27,6 +27,19 @@ const CONTENT_CLASS = {
   stack: 'fcb-manage-content',
 };
 
+/**
+ * @param {{
+ *   as?: import('react').ElementType,
+ *   className?: string,
+ *   panel?: boolean,
+ *   bands?: import('react').ReactNode,
+ *   lead?: import('react').ReactNode,
+ *   rail?: import('react').ReactNode,
+ *   shape?: string,
+ *   contentClassName?: string,
+ *   children?: import('react').ReactNode,
+ * } & Omit<import('react').HTMLAttributes<HTMLElement>, 'children'>} props
+ */
 export default function WorkspaceTabLayout({
   as: Tag = 'div',
   className = '',
@@ -106,6 +119,17 @@ export function WorkspaceBand({ className = '', children, ...rest }) {
  * A panel: the framed surface content sits on. Emits the class names the
  * stylesheet already uses, so adopting it changes nothing visually.
  */
+/**
+ * @param {{
+ *   as?: import('react').ElementType,
+ *   className?: string,
+ *   title?: import('react').ReactNode,
+ *   actions?: import('react').ReactNode,
+ *   bodyClassName?: string,
+ *   bodyRef?: import('react').Ref<HTMLDivElement>,
+ *   children?: import('react').ReactNode,
+ * } & Omit<import('react').HTMLAttributes<HTMLElement>, 'title' | 'children'>} props
+ */
 export function WorkspacePanel({
   as: Tag = 'section',
   className = '',
@@ -140,7 +164,12 @@ export function WorkspacePanel({
  * carries the panel's rounded corners — paints a scrollbar track straight down
  * the radius. It never carries a border radius itself for that reason.
  */
-export const WorkspaceScroll = forwardRef(function WorkspaceScroll(
+export const WorkspaceScroll = forwardRef(
+  /**
+   * @param {{ as?: import('react').ElementType, className?: string, children?: import('react').ReactNode } & import('react').HTMLAttributes<HTMLElement>} props
+   * @param {import('react').ForwardedRef<HTMLElement>} ref
+   */
+  function WorkspaceScroll(
   { as: Tag = 'div', className = '', children, ...rest },
   ref,
 ) {

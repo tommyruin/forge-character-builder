@@ -15,6 +15,9 @@ export function Field({ label, children, className = '' }) {
 }
 
 // A whole number the author types; an empty box reads as "not set" (undefined).
+/**
+ * @param {{ value: number | undefined, onChange: (value: number | undefined) => void, min?: number, max?: number, label?: string, className?: string } & Omit<import('react').InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>} props
+ */
 export function NumberInput({ value, onChange, min, max, label, className = '', ...rest }) {
   return (
     <input
@@ -39,6 +42,9 @@ export function withCurrent(options, value, label = value) {
   return value === undefined || value === '' || options.some((option) => option.id === value) ? options : [...options, { id: value, label }];
 }
 
+/**
+ * @param {{ value: string | undefined, onChange: (value: string) => void, options?: readonly { id: string, label: string }[], label?: string, className?: string, placeholder?: string, children?: import('react').ReactNode } & Omit<import('react').SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange'>} props
+ */
 export function SelectInput({ value, onChange, options, label, className = '', placeholder, children, ...rest }) {
   return (
     <select

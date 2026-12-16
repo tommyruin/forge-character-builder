@@ -219,6 +219,16 @@ function HitPointInput({
 
 // One level row's roll. Renders nothing for a level the engine has no roll for
 // (an unresolved class choice, or a class with no hit die).
+/**
+ * @param {{
+ *   entry: { classId: string, classLevel: number },
+ *   hitPoints?: Map<string, any> | null,
+ *   usesAverageHitPoints?: boolean,
+ *   busy?: boolean,
+ *   onSave: (...args: any[]) => unknown,
+ *   onValidationError?: (message: string | null) => void,
+ * }} props
+ */
 export function HitPointRoll({
   entry,
   hitPoints,

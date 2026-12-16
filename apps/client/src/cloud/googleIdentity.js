@@ -7,6 +7,10 @@ const GOOGLE_IDENTITY_SCRIPT_ID = 'dm-forge-google-identity-services';
 const scriptLoads = new WeakMap();
 
 export class GoogleIdentityError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ code?: string, cause?: unknown }} [options]
+   */
   constructor(message, { code = 'identity_error', cause } = {}) {
     super(message);
     this.name = 'GoogleIdentityError';
@@ -73,6 +77,7 @@ export function loadGoogleIdentityServices({
       watchedScript?.remove?.();
       reject(scriptLoadError(error));
     };
+    /** @type {HTMLScriptElement | null} */
     const existingScript = documentRef.querySelector?.(
       `#${GOOGLE_IDENTITY_SCRIPT_ID}`
     );
@@ -148,6 +153,8 @@ function popupError(error) {
  *
  * Tokens and expiry metadata live only in this closure. Nothing is written to
  * localStorage, IndexedDB, cookies, or a backend.
+ *
+ * @param {{ clientId?: string, documentRef?: Document, getGoogle?: () => any, now?: () => number, scriptSrc?: string }} [options]
  */
 export function createGoogleIdentity({
   clientId,

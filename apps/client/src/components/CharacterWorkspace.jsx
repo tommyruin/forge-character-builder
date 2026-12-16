@@ -50,6 +50,8 @@ const SheetPreviewPanel = lazy(() => import("./SheetPreviewPanel"));
 const LevelUpFlyout = lazy(() => import("./LevelUpFlyout"));
 const MigrationDrawer = lazy(() => import("./MigrationDrawer"));
 
+/** @typedef {(id: string) => Promise<unknown>} SpellRefresh An engine-side spellbook refresh some artifacts offer. */
+
 const panelFallback = <p className="fcb-empty-copy">Loading section…</p>;
 const DEFAULT_CHARACTER_LOAD_STATE = {
   id: null,
@@ -354,10 +356,12 @@ export default function CharacterWorkspace({
       ) {
         return Promise.resolve({ stale: false, value: null, skipped: true });
       }
+      /** @type {typeof api.characters & { refreshSpellLibrary?: SpellRefresh, refreshSpellcasting?: SpellRefresh, refreshSpellbook?: SpellRefresh }} */
+      const optionalCharacters = api.characters;
       const refreshSpellLibrary =
-        api.characters.refreshSpellLibrary ??
-        api.characters.refreshSpellcasting ??
-        api.characters.refreshSpellbook;
+        optionalCharacters.refreshSpellLibrary ??
+        optionalCharacters.refreshSpellcasting ??
+        optionalCharacters.refreshSpellbook;
       const request = libraryEngineRefresh.controller.request(
         revision,
         isActive,

@@ -9,6 +9,7 @@ const toLines = (text) =>
     .map((line) => line.trim())
     .filter((line) => line !== '');
 
+/** @param {{ value: string[], onChange: (lines: string[]) => void, label: string, placeholder?: string, rows?: number }} props */
 export default function LinesInput({ value, onChange, label, placeholder, rows = 4 }) {
   const [text, setText] = useState(value.join('\n'));
   useEffect(() => {

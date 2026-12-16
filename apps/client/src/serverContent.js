@@ -146,6 +146,10 @@ function resolveEntryFiles(paths, catalogUrl, pageOrigin) {
  * `pageOrigin`. `catalogUrl` is where the body was read from (relative paths resolve against it);
  * `locationBase` is the catalogue address that stored locations use (default `catalogUrl`).
  * Returns null when the body is not a usable version 1 catalogue; bad entries are dropped one by one.
+ *
+ * @param {unknown} text
+ * @param {{ catalogUrl: string, pageOrigin: string, locationBase?: string }} options
+ * @returns {ServerCatalog | null}
  */
 export function parseServerCatalog(text, { catalogUrl, pageOrigin, locationBase = catalogUrl }) {
   if (typeof text !== 'string' || !pageOrigin || !catalogUrl) return null;
@@ -212,6 +216,9 @@ export function parseServerCatalog(text, { catalogUrl, pageOrigin, locationBase 
  * Fetches and validates the catalogue. A missing file, an error status, an HTML page (a static
  * host's fallback answers unknown paths with index.html and a 200), an oversized or invalid body,
  * a redirect to another origin, and being offline all resolve to null.
+ *
+ * @param {{ fetchImpl?: typeof fetch, catalogUrl?: string, pageOrigin?: string, signal?: AbortSignal }} [options]
+ * @returns {Promise<ServerCatalog | null>}
  */
 export async function fetchServerCatalog({
   fetchImpl = globalThis.fetch,
@@ -246,9 +253,27 @@ export async function fetchServerCatalog({
   }
 }
 
+/**
+ * @typedef {{
+ *   id: string,
+ *   label: string,
+ *   description?: string,
+ *   location: string,
+ *   files?: { relativePath: string, url: string }[],
+ *   url?: string,
+ * }} ServerCatalogEntry
+ * @typedef {{ sources: ServerCatalogEntry[] }} ServerCatalog
+ * @typedef {import('./contentImport.js').ResolveSourceOptions & { catalogUrl?: string }} ServerSourceOptions
+ */
+
+/** @type {Map<string, Promise<ServerCatalog | null>>} */
 const sessionCatalogs = new Map();
 
-/** The catalogue, fetched at most once per page load (the answer, including "none", is kept). */
+/**
+ * The catalogue, fetched at most once per page load (the answer, including "none", is kept).
+ *
+ * @param {{ fetchImpl?: typeof fetch, catalogUrl?: string, pageOrigin?: string, cache?: Map<string, Promise<ServerCatalog | null>> }} [options]
+ */
 export function loadServerCatalog({
   fetchImpl = globalThis.fetch,
   catalogUrl = serverCatalogUrl(),
@@ -271,6 +296,9 @@ export function findInstalledServerSource(entry, sources) {
 /**
  * Installs or refreshes the catalogue entry a stored location names. The catalogue is read again
  * every time (never the per-page copy), so an Update sees the server's current list.
+ *
+ * @param {string} location
+ * @param {ServerSourceOptions} [options]
  */
 export async function resolveServerSource(
   location,
@@ -316,6 +344,9 @@ export async function resolveServerSource(
 /**
  * The resolution Install and Refresh use for a stored web location: a catalogue entry of this
  * deployment re-reads the catalogue, anything else is an ordinary web import.
+ *
+ * @param {string} location
+ * @param {ServerSourceOptions} [options]
  */
 export function resolveWebOrServerSource(location, options = {}) {
   const { catalogUrl = serverCatalogUrl(), ...rest } = options;

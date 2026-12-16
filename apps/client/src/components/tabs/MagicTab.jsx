@@ -433,7 +433,7 @@ export default function MagicTab() {
 
   const removeGrantedSpell = async (caster, spell) => {
     const updated = await run(
-      () => api.characters.removeSpell(id, spell.id, caster.name),
+      () => api.characters.removeSpell(id, spell.id),
       { invalidateSelectionOptions: false },
     );
     if (Array.isArray(updated)) {

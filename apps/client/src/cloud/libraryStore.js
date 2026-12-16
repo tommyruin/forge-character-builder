@@ -281,6 +281,7 @@ export function createLibraryStore(localStore, { clock = Date.now } = {}) {
   }
 
   return {
+    /** @param {{ baseline?: any, tombstones?: any, conflicts?: any }} [options] */
     async readSnapshot({ baseline = null, tombstones, conflicts } = {}) {
       const state = await readLocalState(localStore);
       const baselineState = baselineParts(baseline);

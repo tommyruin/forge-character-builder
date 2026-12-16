@@ -104,6 +104,19 @@ function CantripTiers({ tiers, onChange }) {
   );
 }
 
+/**
+ * @param {{
+ *   services: any,
+ *   characterName?: string,
+ *   entry?: any,
+ *   initialDraft?: { name?: string, id?: string } | null,
+ *   defaultCaster?: string | null,
+ *   pack?: any,
+ *   onClose: () => void,
+ *   embedded?: boolean,
+ *   onSaved?: (entry: any) => void,
+ * }} props
+ */
 export default function CustomSpellModal({
   services,
   characterName,

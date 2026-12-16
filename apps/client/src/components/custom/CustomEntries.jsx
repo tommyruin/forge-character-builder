@@ -41,6 +41,17 @@ function metaLine(entry) {
   return [kind, 'Custom', draft.cameFrom?.trim() || showsUnderLabel(draft.showsUnder)].join(' · ');
 }
 
+/**
+ * @typedef {{
+ *   entries: any[],
+ *   onInspect?: (elementId: string, source?: unknown) => void,
+ *   onEdit?: (entry: any) => void,
+ *   onRemove?: (entry: any) => void,
+ *   disabled?: boolean,
+ * }} CustomEntryRowsProps
+ */
+
+/** @param {CustomEntryRowsProps} props */
 export function CustomEntryRows({ entries, onInspect, onEdit, onRemove, disabled }) {
   return entries.map((entry) => (
     <li key={entry.elementId} className="fcb-custom-entry flex flex-wrap items-center gap-2 text-sm">
@@ -84,6 +95,7 @@ export function CustomEntryRows({ entries, onInspect, onEdit, onRemove, disabled
   ));
 }
 
+/** @param {CustomEntryRowsProps & { title?: string }} props */
 export function CustomEntryList({ title = 'Custom', ...rows }) {
   if (rows.entries.length === 0) return null;
   return (

@@ -166,6 +166,8 @@ export function resourceTrackerSheetOptions(options) {
  * The extra add-item options the smart-cards choice asks for: significant-only
  * cards when it is on, nothing at all when it is off, so an add then sends
  * exactly the request it always has.
+ *
+ * @returns {{ cardPolicy: 'significant' } | null}
  */
 export function newItemCardOptions(options) {
   return options?.smartCards === true ? { cardPolicy: 'significant' } : null;

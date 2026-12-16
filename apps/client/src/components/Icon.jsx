@@ -203,6 +203,7 @@ const PATHS = {
 
 export const ICON_NAMES = Object.keys(PATHS);
 
+/** @param {{ name: string, className?: string }} props */
 export default function Icon({ name, className }) {
   return (
     <svg

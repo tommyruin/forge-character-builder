@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef } from 'react';
 import ContentRenderer from '../../ContentRenderer';
 
+/**
+ * @param {{
+ *   spell: any,
+ *   panelProps?: {
+ *     scrollRef?: (node: HTMLElement | null) => void,
+ *     onReturn?: () => void,
+ *     onContentReady?: (panel: HTMLElement) => void,
+ *     returnLabel?: string,
+ *     detailsLabel?: string,
+ *   },
+ * }} props
+ */
 export default function SpellDetails({ spell, panelProps = {} }) {
   const {
     scrollRef,

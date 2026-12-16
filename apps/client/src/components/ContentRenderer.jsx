@@ -305,6 +305,22 @@ function SourceReference({ source, page, url }) {
   return <span className="fcb-source-link">{content}</span>;
 }
 
+/**
+ * @param {{
+ *   element?: any,
+ *   content?: string,
+ *   title?: string,
+ *   subtitle?: string,
+ *   source?: string,
+ *   sourcePage?: string | number,
+ *   sourceUrl?: string,
+ *   sheetDescription?: any,
+ *   requirements?: string,
+ *   prerequisite?: string,
+ *   empty?: string,
+ *   compact?: boolean,
+ * }} props
+ */
 export default function ContentRenderer({
   element,
   content,

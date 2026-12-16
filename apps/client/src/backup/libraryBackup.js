@@ -250,6 +250,8 @@ export function backupFileName(date = new Date()) {
 /**
  * The whole library as backup `.zip` bytes. `store` is the localStore API;
  * `settingStores` defaults to stores over `storage`.
+ *
+ * @param {{ store?: any, storage?: Storage, includeContent?: boolean, settingStores?: ReturnType<typeof settingStoresFor>, appVersion?: string, now?: Date }} [options]
  */
 export async function createBackup({
   store,
@@ -611,6 +613,9 @@ async function restoreSettings(parsed, { store, settingStores }, summary) {
  * characters resolve against it), then homebrew, characters and settings.
  * Nothing already here is deleted or replaced, except a homebrew draft by a
  * newer copy of itself.
+ *
+ * @param {any} parsed
+ * @param {{ api?: any, store?: any, storage?: Storage, settingStores?: ReturnType<typeof settingStoresFor> }} [options]
  */
 export async function restoreBackup(parsed, { api, store, storage = globalThis.localStorage, settingStores = settingStoresFor(storage) } = {}) {
   const summary = {

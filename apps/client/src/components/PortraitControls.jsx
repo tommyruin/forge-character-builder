@@ -33,6 +33,18 @@ function RemoveIcon() {
   );
 }
 
+/**
+ * @param {{
+ *   characterId?: string,
+ *   characterName?: string,
+ *   portraitBase64?: string | null,
+ *   onChanged?: (next: unknown) => void,
+ *   onError?: (message: string) => void,
+ *   onUpload?: (base64: string) => Promise<unknown>,
+ *   onRemove?: () => Promise<unknown>,
+ *   size?: 'lg',
+ * }} props
+ */
 export default function PortraitControls({
   characterId,
   characterName,

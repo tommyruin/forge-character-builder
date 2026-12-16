@@ -87,9 +87,9 @@ export async function collectExportModel(id, { api = defaultApi } = {}) {
 
   const abilities = abilityMap(detail.abilities);
   const proficiencyBonus = detail.proficiency ?? 0;
-  const elements = detail.registeredElements || [];
+  const elements = /** @type {{ id: string, name: string, type: string, source?: string }[]} */ (detail.registeredElements || []);
   // StatisticsDto is { values: { "<key>": <sum> } }; the rules math works on the flat map.
-  const statValues = stats?.values ?? {};
+  const statValues = /** @type {Record<string, number>} */ (stats?.values ?? {});
 
   // Resolve feature descriptions (best-effort; the api element cache dedupes these). Failures
   // degrade to name-only so a single missing element never fails the whole export.
@@ -99,7 +99,7 @@ export async function collectExportModel(id, { api = defaultApi } = {}) {
       let description = "";
       try {
         const full = await api.content.element(e.id);
-        description = full?.description ?? "";
+        description = /** @type {string} */ (full?.description ?? "");
       } catch {
         /* name-only fallback */
       }
@@ -138,7 +138,7 @@ export async function collectExportModel(id, { api = defaultApi } = {}) {
     saveDc: sc.saveDc,
     requiresPreparation: sc.requiresPreparation,
     slots: sc.slotsPerLevel || [],
-    spells: (sc.knownSpells || []).map((s) => ({
+    spells: /** @type {any[]} */ (sc.knownSpells || []).map((s) => ({
       id: s.id,
       name: s.name,
       level: s.level ?? 0,
@@ -151,7 +151,7 @@ export async function collectExportModel(id, { api = defaultApi } = {}) {
     })),
   }));
 
-  const items = (inventory?.items || []).map((it) => ({
+  const items = /** @type {any[]} */ (inventory?.items || []).map((it) => ({
     id: it.identifier,
     name: it.name,
     type: it.type,
@@ -164,7 +164,7 @@ export async function collectExportModel(id, { api = defaultApi } = {}) {
     source: it.source || "",
   }));
 
-  const coins = inventory?.coins || {};
+  const coins = /** @type {{ copper?: number, silver?: number, electrum?: number, gold?: number, platinum?: number }} */ (inventory?.coins || {});
 
   return {
     meta: {

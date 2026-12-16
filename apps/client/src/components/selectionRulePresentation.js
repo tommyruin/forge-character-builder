@@ -4,6 +4,10 @@ function normalizeLabel(value) {
   return (value ?? "").trim().toLowerCase();
 }
 
+/**
+ * @param {{ isOptional?: boolean, hasAvailableOptions?: boolean }} rule
+ * @param {{ sectionKey?: string }} [options]
+ */
 export function suppressesIncompleteSelectionReminder(
   rule,
   { sectionKey } = {},
@@ -15,6 +19,10 @@ export function suppressesIncompleteSelectionReminder(
   );
 }
 
+/**
+ * @param {{ isOptional?: boolean, hasAvailableOptions?: boolean, hasSelection?: boolean }[]} rules
+ * @param {{ sectionKey?: string }} [options]
+ */
 export function hasIncompleteRequiredSelection(rules, options = {}) {
   return rules.some(
     (rule) =>
@@ -27,6 +35,10 @@ export function shouldShowSelectionOptionsLoading({ isMulti, options, error }) {
   return !isMulti && options == null && !error;
 }
 
+/**
+ * @param {any} rule
+ * @param {{ sectionLabel?: string, showRuleType?: boolean }} [options]
+ */
 export function getSelectionRulePresentation(
   rule,
   { sectionLabel, showRuleType = true } = {},

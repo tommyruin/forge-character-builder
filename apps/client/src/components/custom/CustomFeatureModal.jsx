@@ -34,6 +34,16 @@ function identityMessage(change) {
   return `"${change.name}" ${what}. These picks would be cleared: ${picks}.`;
 }
 
+/**
+ * @param {{
+ *   services: any,
+ *   characterName?: string,
+ *   entry?: any,
+ *   initialShowsUnder?: string,
+ *   onClose: () => void,
+ *   onSaved?: (entry: any) => void,
+ * }} props
+ */
 export default function CustomFeatureModal({
   services,
   characterName,

@@ -33,7 +33,17 @@ const DEFAULT_FILE_FIELDS = [
 const DEFAULT_ABOUT_FIELDS =
   'user(displayName,emailAddress,photoLink,permissionId)';
 
+/**
+ * @typedef {{ code?: string, status?: number | null, details?: unknown, cause?: unknown }} GoogleDriveErrorOptions
+ * @typedef {{ fields?: string | string[], signal?: AbortSignal }} DriveRequestOptions
+ * @typedef {DriveRequestOptions & { name?: string, parents?: string[], appProperties?: Record<string, string> }} DriveJsonFileOptions
+ */
+
 export class GoogleDriveError extends Error {
+  /**
+   * @param {string} message
+   * @param {GoogleDriveErrorOptions} [options]
+   */
   constructor(
     message,
     {
@@ -53,6 +63,10 @@ export class GoogleDriveError extends Error {
 }
 
 export class GoogleDriveAuthError extends GoogleDriveError {
+  /**
+   * @param {string} message
+   * @param {GoogleDriveErrorOptions} [options]
+   */
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'GoogleDriveAuthError';
@@ -155,6 +169,16 @@ function apiErrorMessage(details, status) {
   );
 }
 
+/**
+ * @param {{
+ *   getAccessToken?: () => Promise<string | null | undefined> | string | null | undefined,
+ *   fetchImpl?: typeof fetch,
+ *   onUnauthorized?: (error: GoogleDriveAuthError) => unknown,
+ *   apiBaseUrl?: string,
+ *   uploadBaseUrl?: string,
+ *   multipartMaxBytes?: number,
+ * }} [options]
+ */
 export function createGoogleDriveClient({
   getAccessToken,
   fetchImpl = globalThis.fetch?.bind(globalThis),
@@ -255,6 +279,7 @@ export function createGoogleDriveClient({
     }
   }
 
+  /** @param {DriveRequestOptions & { q?: string, spaces?: string, pageSize?: number, pageToken?: string, orderBy?: string }} [options] */
   async function listFiles({
     q,
     spaces = 'drive',
@@ -297,6 +322,10 @@ export function createGoogleDriveClient({
     return files;
   }
 
+  /**
+   * @param {string | { id?: string }} fileOrId
+   * @param {DriveRequestOptions} [options]
+   */
   async function getFileMetadata(
     fileOrId,
     { fields = DEFAULT_FILE_FIELDS, signal } = {}
@@ -311,6 +340,10 @@ export function createGoogleDriveClient({
     );
   }
 
+  /**
+   * @param {object} metadata
+   * @param {DriveRequestOptions} [options]
+   */
   async function createFileMetadata(
     metadata,
     { fields = DEFAULT_FILE_FIELDS, signal } = {}
@@ -326,6 +359,11 @@ export function createGoogleDriveClient({
     });
   }
 
+  /**
+   * @param {string | { id?: string }} fileOrId
+   * @param {object} metadata
+   * @param {DriveRequestOptions} [options]
+   */
   async function updateFileMetadata(
     fileOrId,
     metadata,
@@ -346,6 +384,7 @@ export function createGoogleDriveClient({
     );
   }
 
+  /** @param {DriveRequestOptions & { document: unknown, metadata: object, fileId?: string }} options */
   async function uploadJson({
     document,
     metadata,
@@ -417,6 +456,10 @@ export function createGoogleDriveClient({
     });
   }
 
+  /**
+   * @param {unknown} document
+   * @param {DriveJsonFileOptions} [options]
+   */
   function createJsonFile(
     document,
     {
@@ -437,6 +480,11 @@ export function createGoogleDriveClient({
     return uploadJson({ document, metadata, fields, signal });
   }
 
+  /**
+   * @param {string | { id?: string, name?: string, appProperties?: Record<string, string> }} fileOrId
+   * @param {unknown} document
+   * @param {DriveJsonFileOptions} [options]
+   */
   function updateJsonFile(
     fileOrId,
     document,
@@ -531,6 +579,11 @@ export function createGoogleDriveClient({
     return files[0] || null;
   }
 
+  /**
+   * @param {unknown} document
+   * @param {{ id?: string, name?: string, appProperties?: Record<string, string> } | null} [existingFile]
+   * @param {DriveJsonFileOptions & { folderId?: string }} [options]
+   */
   async function saveLibrary(
     document,
     existingFile = null,
@@ -582,6 +635,10 @@ export function createGoogleDriveClient({
     });
   }
 
+  /**
+   * @param {string | { id?: string }} fileOrId
+   * @param {{ signal?: AbortSignal }} [options]
+   */
   async function downloadJson(fileOrId, { signal } = {}) {
     const fileId = fileIdOf(fileOrId);
     const params = new URLSearchParams({ alt: 'media' });
@@ -604,6 +661,7 @@ export function createGoogleDriveClient({
     }
   }
 
+  /** @param {DriveRequestOptions} [options] */
   function getAbout({ fields = DEFAULT_ABOUT_FIELDS, signal } = {}) {
     const params = new URLSearchParams({
       fields: normalizeFields(fields),

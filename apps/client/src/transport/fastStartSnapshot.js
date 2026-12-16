@@ -15,7 +15,7 @@ export const FAST_START_PARSER_REVISION = `finalized-library-v${SNAPSHOT_PARSER_
  * fingerprint cannot track live edits, so snapshots are disabled in dev
  * unless explicitly enabled; the override doubles as a kill switch.
  * Returns the identity string, or null when snapshots must not be used.
- * @param {{ dev?: boolean, fingerprint?: string | null, override?: string | null }} [options]
+ * @param {{ dev?: boolean, fingerprint?: string | null, override?: string | null }} options
  * @param {string | null | undefined} engineVersion
  * @returns {string | null}
  */
@@ -65,6 +65,7 @@ async function hashBytes(bytes) {
   return `sha256:${toHex(digest)}`;
 }
 
+/** @param {Uint8Array<ArrayBuffer> | ArrayBuffer | ArrayBufferView<ArrayBuffer> | Blob} body */
 async function toBytes(body) {
   if (body instanceof Uint8Array) return body;
   if (body instanceof ArrayBuffer) return new Uint8Array(body);

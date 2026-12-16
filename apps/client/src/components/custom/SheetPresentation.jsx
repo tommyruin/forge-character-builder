@@ -23,6 +23,14 @@ export function tidySheet(sheet) {
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
+/**
+ * @param {{
+ *   value?: { show?: boolean, title?: string, action?: string, usage?: string, text?: string, tiers?: any[] },
+ *   onChange: (next: object | undefined) => void,
+ *   placeholderTitle?: string,
+ *   placeholderText?: string,
+ * }} props
+ */
 export default function SheetPresentation({ value = {}, onChange, placeholderTitle = '', placeholderText = '' }) {
   const emit = (patch) => onChange(tidySheet({ ...value, ...patch }));
   const tiers = value.tiers ?? [];
