@@ -109,7 +109,20 @@ project uses [Semantic Versioning](https://semver.org/).
 - A spell a 2024 feat or species already covers shows "Prepared through
   Magic Initiate" in place of its Prepare switch.
 - Edits are saved when the page is hidden or closed, so reloading straight
-  after a change no longer loses it.
+  after a change no longer loses it. The character list shows a change at
+  once, including one made through a custom entry.
+- Undo always steps back over the last edit; while the builder was busy (for
+  example drawing the sheet preview) it could restore the edited character.
+- "Keep this source" in the duplicate review removes the other copies; it
+  removed nothing but reported them removed.
+- The Magic tab offers Remove only on the caster row that holds a DM-granted
+  spell, not on every caster that knows the same spell, and removing a grant
+  never removes a feature's entry for that spell. A granted spell's attack
+  uses the bonus of the caster that holds it.
+- The 2024 Potion of Healing and Spell Scrolls count as magic items on the
+  sheet, as their own text says.
+- The system's reduced-motion setting and "Reduce effects" stop every
+  animation in the builder, not only a listed few.
 - The feat and spell pickers no longer show results from an earlier search
   that answered late.
 - Removing some of a weapon stack keeps its attack row, and stowing an
