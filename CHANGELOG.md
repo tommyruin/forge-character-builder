@@ -123,6 +123,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - "Keep this source" in the duplicate review removes the other copies; it
   removed nothing but reported them removed. When another tab or a Drive
   sync has already removed them, it says so.
+- The content library's result panel shows the latest action's result. Keep,
+  Keep all and Use existing copy no longer leave an earlier import's result,
+  and its warnings, in front of their own note.
+- The Characters list re-reads characters each time it is shown, so a new
+  character, or an edited one's level, class and portrait, appears without a
+  reload.
 - Undo keeps one copy of a portrait that its steps share, so a character
   with a large portrait no longer holds up to 50 copies in memory.
 - The Magic tab offers Remove only on the caster row that holds a DM-granted
