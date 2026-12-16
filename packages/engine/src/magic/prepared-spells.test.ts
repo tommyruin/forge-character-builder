@@ -9,7 +9,8 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ElementLibrary } from "../content/library.js";
-import { buildPaladin3, sharedLibrary } from "../testing/character-factory.js";
+import { pendingSelectionRules, selectionOptions } from "../selection/selection.js";
+import { buildCharacter, buildPaladin3, buildWizard4, sharedLibrary } from "../testing/character-factory.js";
 
 const BLESS = "ID_PHB_SPELL_BLESS";
 
@@ -77,5 +78,75 @@ describe("preparing spells on a full-list caster", () => {
     expect(() =>
       service.setPrepared(id, caster.identifier, { spellId: "ID_PHB_SPELL_FIREBALL", prepared: true }),
     ).toThrowError(expect.objectContaining({ code: "not-found" }));
+  });
+});
+
+describe("prepared spells survive an unrelated selection change", () => {
+  const CLERIC = "ID_WOTC_PHB_CLASS_CLERIC";
+  const SPIRITUAL_WEAPON = "ID_PHB_SPELL_SPIRITUAL_WEAPON";
+
+  /** Resolves the first pending rule that is not a spell pick to its first option. */
+  const resolveUnrelated = (service: ReturnType<typeof buildCharacter>["service"], id: string): void => {
+    const state = service.getCharacter(id);
+    const rule = pendingSelectionRules(state).find((candidate) => candidate.type === "Proficiency");
+    if (rule === undefined) throw new Error("no unrelated pending rule");
+    const option = selectionOptions(state, library, rule)[0];
+    if (option === undefined) throw new Error(`no option for ${rule.name}`);
+    service.setSelection(id, rule.identifier, option.id);
+  };
+
+  it("keeps a cleric's prepared spell and leaves the document bytes alone", () => {
+    const { service, id } = buildCharacter(library, { id: "ClericKeep", classId: CLERIC, levels: 1 });
+    const caster = service.getSpellcasting(id)[0]!;
+    service.setPrepared(id, caster.identifier, { spellId: BLESS, prepared: true });
+    const before = service.exportCharacterXml(id);
+    const magicOf = (xml: string): string => xml.slice(xml.indexOf("<magic"), xml.indexOf("</magic>"));
+
+    resolveUnrelated(service, id);
+
+    const after = service.getSpellcasting(id)[0]!;
+    expect(after.knownSpells.find((spell) => spell.id === BLESS)?.isPrepared).toBe(true);
+    expect(after.currentPreparedCount).toBe(1);
+    expect(magicOf(service.exportCharacterXml(id))).toBe(magicOf(before));
+  });
+
+  it("keeps a wizard's prepared spellbook spell", () => {
+    const { service, id } = buildWizard4(library, "WizardKeep");
+    // Fill the spellbook: each pending levelled spell pick takes its first unchosen option.
+    for (;;) {
+      const state = service.getCharacter(id);
+      const rule = pendingSelectionRules(state).find(
+        (candidate) => candidate.type === "Spell" && !(candidate.name ?? "").startsWith("Cantrip"),
+      );
+      if (rule === undefined) break;
+      const chosen = new Set(service.getSpellcasting(id)[0]!.knownSpells.map((known) => known.id));
+      const option = selectionOptions(state, library, rule).find((candidate) => !chosen.has(candidate.id));
+      if (option === undefined) break;
+      service.setSelection(id, rule.identifier, option.id);
+    }
+    const caster = service.getSpellcasting(id)[0]!;
+    const spell = caster.knownSpells.find((known) => known.level > 0 && !known.isPrepared && !known.isAlwaysPrepared);
+    if (spell === undefined) throw new Error("the wizard has no spellbook spell to prepare");
+    service.setPrepared(id, caster.identifier, { spellId: spell.id, prepared: true });
+
+    resolveUnrelated(service, id);
+
+    const after = service.getSpellcasting(id)[0]!;
+    expect(after.knownSpells.find((known) => known.id === spell.id)?.isPrepared).toBe(true);
+  });
+
+  it("drops a prepared spell above the new cap when the cleric loses a level", () => {
+    const { service, id } = buildCharacter(library, { id: "ClericDelevel", classId: CLERIC, levels: 3 });
+    const caster = service.getSpellcasting(id)[0]!;
+    service.setPrepared(id, caster.identifier, { spellId: BLESS, prepared: true });
+    service.setPrepared(id, caster.identifier, { spellId: SPIRITUAL_WEAPON, prepared: true });
+
+    service.levelDown(id);
+    service.levelDown(id);
+
+    const after = service.getSpellcasting(id)[0]!;
+    expect(after.knownSpells.find((spell) => spell.id === BLESS)?.isPrepared).toBe(true);
+    expect(after.knownSpells.some((spell) => spell.id === SPIRITUAL_WEAPON)).toBe(false);
+    expect(service.exportCharacterXml(id)).not.toContain(SPIRITUAL_WEAPON);
   });
 });

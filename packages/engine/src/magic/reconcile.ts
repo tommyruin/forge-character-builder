@@ -2,10 +2,10 @@ import { isContentAllowedForCharacter } from "../content/access.js";
 import type { ElementLibrary } from "../content/library.js";
 import type { CharacterState } from "../character/state.js";
 import type { Dnd5eDocument } from "../dnd5e/document.js";
-import { escapeXml, type RawEdit } from "../selection/selection.js";
+import { casterOwnSpellLevel, escapeXml, type RawEdit } from "../selection/selection.js";
 import { isSpellcastingExtension } from "../content/parser.js";
 import { companionBaseProficiency, multiclassSlotProgression } from "../statistics/calculator.js";
-import { spellInfo, canonicalSourceRank, alwaysPreparedSets, casterSpellLevelCap } from "./spelllist.js";
+import { spellInfo, canonicalSourceRank, alwaysPreparedSets, casterSpellLevelCap, fullCasterList } from "./spelllist.js";
 import { applySpellRiders, damageWithBonus, signed, ATTACK_ROLL_RIDER_IDS } from "./spell-riders.js";
 import { ordinal, structuredSpellMechanics } from "./structured-spell.js";
 import { spellDisplayName } from "./spell-aliases.js";
@@ -1034,7 +1034,7 @@ function buildCasterBlocks(
         known: previous?.known ?? known,
       };
     };
-    blocks.push({
+    const block: MagicCasterBlock = {
       name: casterName,
       ability,
       attack: String(attack),
@@ -1043,7 +1043,28 @@ function buildCasterBlocks(
       slots,
       cantrips: picked.cantrips.map((id) => entry(id, false)),
       spells: picked.spells.map((id) => entry(id, true)),
-    });
+    };
+    // A full-list caster (Cleric, Druid) prepares straight from its class
+    // list, so its <spells> holds entries no spell pick made: the prepared
+    // spells setPrepared wrote. Rebuilding from the picks alone would wipe
+    // them on any unrelated change, so the prior entries still on the class
+    // list (within the new level cap) carry over in their prior order; a
+    // pick-made entry (known="true") that is no longer picked drops, and new
+    // picks follow.
+    if (prior !== undefined && library.byId.get(feature.id)?.spellcasting?.listKnown === true) {
+      const highest = casterSpellLevelCap(undefined, library, block);
+      const own = useCombined ? casterOwnSpellLevel(state, library, casterName) : 0;
+      const cap = own > 0 ? Math.min(highest, own) : highest;
+      const onList = new Set(fullCasterList(library, casterName, cap, state).map((info) => info.id));
+      const pickedSpells = new Set(picked.spells);
+      const ids = prior.spells
+        .filter((spell) => pickedSpells.has(spell.id) || (!spell.known && onList.has(spell.id)))
+        .map((spell) => spell.id);
+      const carried = new Set(ids);
+      for (const id of picked.spells) if (!carried.has(id)) ids.push(id);
+      block.spells = ids.map((id) => entry(id, pickedSpells.has(id)));
+    }
+    blocks.push(block);
   }
   return blocks;
 }
