@@ -637,12 +637,6 @@ button:disabled {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fcb-utility-badge.is-busy svg {
-    animation: none;
-  }
-}
-
 /* Autosave off is a warning (edits wait for Save), so it takes the theme's
    warning hue rather than the primary, which marks selected states. */
 .fcb-autosave-utility.is-off {
@@ -2595,16 +2589,6 @@ button:disabled {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fcb-cloud-drawer,
-  .fcb-cloud-drawer-backdrop,
-  .fcb-cloud-status.is-busy .fcb-cloud-status-dot,
-  .fcb-cloud-utility:is(.is-connecting, .is-syncing)
-    .fcb-cloud-utility-dot {
-    animation: none;
-  }
-}
-
 @media (max-width: 700px) {
   .fcb-cloud-drawer {
     width: 100vw;
@@ -4140,12 +4124,6 @@ button:disabled {
   to {
     transform: translateX(0);
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fcb-file-drawer {
-    animation: none;
   }
 }
 
@@ -7307,14 +7285,6 @@ button:disabled {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fcb-boot-logo,
-  .fcb-boot-step.is-active .fcb-boot-step-dot,
-  .fcb-boot-pill-spinner {
-    animation: none;
-  }
-}
-
 /* --- Character loading: real engine progress while a saved character is rebuilt --- */
 .fcb-workspace-main.is-loading {
   display: flex;
@@ -7439,11 +7409,9 @@ button:disabled {
   }
 }
 
+/* Under reduced motion the indeterminate bar would stop at its resting 34%
+   width at the left edge, so it becomes a full, dimmed bar instead. */
 @media (prefers-reduced-motion: reduce) {
-  .fcb-character-loading-value {
-    transition: none;
-  }
-
   .fcb-character-loading-track.is-indeterminate
     .fcb-character-loading-value {
     width: 100%;
@@ -7451,6 +7419,15 @@ button:disabled {
     animation: none;
     transform: none;
   }
+}
+
+:root[data-effects="reduced"]
+  .fcb-character-loading-track.is-indeterminate
+  .fcb-character-loading-value {
+  width: 100%;
+  opacity: 0.62;
+  animation: none;
+  transform: none;
 }
 
 /* --- Action feedback: toast stack + transient row flash --------------------------- */
@@ -7696,14 +7673,6 @@ button:disabled {
 /* No stacked fallback: below 1081px viewport CharacterWorkspace deactivates split view
    entirely (SPLIT_MIN_VIEWPORT) — a sheet stacked under the editor is no quicker than
    the SHEET tab — so the side-by-side grid is the only rendered form. */
-
-@media (prefers-reduced-motion: reduce) {
-  .fcb-toast,
-  .fcb-fast-start-notice.is-building .fcb-fast-start-notice-dot,
-  .fcb-table tr.is-flash td {
-    animation: none;
-  }
-}
 
 /* ---------- MAGIC tab: spell-level tabs, grey-out states, companion stat block ---------- */
 
@@ -8148,6 +8117,8 @@ button:disabled {
   }
 }
 
+/* As with the character loading bar: a still, full fill rather than a 35%
+   sliver stopped at its resting place. */
 @media (prefers-reduced-motion: reduce) {
   .fcb-import-progress-track::after {
     animation: none;
@@ -8155,6 +8126,13 @@ button:disabled {
     width: 100%;
     opacity: 0.6;
   }
+}
+
+:root[data-effects="reduced"] .fcb-import-progress-track::after {
+  animation: none;
+  left: 0;
+  width: 100%;
+  opacity: 0.6;
 }
 
 /* Desktop workspace overrides live last so the older document-layout rules above cannot
@@ -10249,43 +10227,35 @@ html.fcb-busy-cursor * {
   background: var(--fcb-surface);
 }
 
-/* "Reduce effects" (data-effects on <html>, set by a host shell that offers it)
-   calms the same decorative loops as prefers-reduced-motion. Progress
-   indicators stay visible, just still. */
-:root[data-effects="reduced"] :is(
-    .fcb-utility-badge.is-busy svg,
-    .fcb-cloud-drawer,
-    .fcb-cloud-drawer-backdrop,
-    .fcb-cloud-status.is-busy .fcb-cloud-status-dot,
-    .fcb-cloud-utility:is(.is-connecting, .is-syncing) .fcb-cloud-utility-dot,
-    .fcb-file-drawer,
-    .fcb-boot-logo,
-    .fcb-boot-step.is-active .fcb-boot-step-dot,
-    .fcb-boot-pill-spinner,
-    .fcb-toast,
-    .fcb-fast-start-notice.is-building .fcb-fast-start-notice-dot,
-    .fcb-table tr.is-flash td
-  ) {
-  animation: none;
+/* Reduced motion, from the system setting or the "Reduce effects" switch
+   (data-effects on <html>, set by a host shell that offers it). The same rule
+   as the shared DM Forge stylesheet, which only loads with the DM Forge host
+   shell, so the standalone builder carries its own copy. Every animation and
+   transition finishes at once and runs a single time, so its end events still
+   fire; nothing needs listing here. Only components that need more than less
+   motion (the still progress bars above) add their own rule. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-:root[data-effects="reduced"] .fcb-character-loading-track.is-indeterminate .fcb-character-loading-value {
-  width: 100%;
-  opacity: 0.62;
-  animation: none;
-  transform: none;
-}
-
-:root[data-effects="reduced"] .fcb-import-progress-track::after {
-  animation: none;
-  left: 0;
-  width: 100%;
-  opacity: 0.6;
-}
-
-/* The blur behind drawers and dialogs repaints on every frame under them. */
-:root[data-effects="reduced"] :is(.fcb-cloud-drawer-backdrop, .fcb-file-drawer-backdrop) {
-  backdrop-filter: none;
+:root[data-effects="reduced"],
+:root[data-effects="reduced"] *,
+:root[data-effects="reduced"] ::before,
+:root[data-effects="reduced"] ::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  /* Blur behind dialogs, drawers and cards repaints on every frame. */
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* The theme menu's "Reduce effects" switch: decorative (the whole item is the
