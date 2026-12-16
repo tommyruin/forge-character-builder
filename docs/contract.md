@@ -408,11 +408,11 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - `AttackDto.mastery: {name, active} | null` — the 2024 weapon-mastery property the weapon carries (Cleave, Graze, Nick, Push, Sap, Slow, Topple, Vex, resolved from the weapon's `Weapon Property` support and the content's Weapon Mastery features); `active` only when the character has chosen that weapon's mastery. Non-weapon rows and 2014 weapons are `null`. When active, the generated weapon description ends with `, Mastery: <Name>`. A stored description exactly matching either the bare property list or that weapon's mastery-suffixed list counts as generated, including after mastery is cleared or replaced; other custom prose remains an override.
 - `getAttackOptions` → `{abilities: {name, abbreviation}[] (STR/DEX/CON/INT/WIS/CHA), casters: [], spells: [], weapons: {identifier, itemId, name, isEquipped}[]}` — `weapons` lists owned weapons that have no attack row.
 - `createAttack({mode: "manual", name, range, bonus, damage, description} | {mode: "calculated", name, range, description?, calculationSource, abilityName, useProficiency, attackMiscBonus, damageDice, addAbilityToDamage, damageMiscBonus, damageType} | {mode: "spell", casterIdentifier, spellId, name?, range?, bonus?, damage?, description?} | {mode: "unarmed"} | {mode: "weapon", identifier})` → `AttackDto[]`. Spell rows resolve generated fields and computation from the current known-spell option; non-null display fields are explicit overrides. Weapon mode appends the automatic row for an owned weapon that has none (`not-found` for a missing inventory record, `invalid-argument` for a non-weapon, `conflict` when a row already exists); it is the same row an equip would have created, so it may later be deleted while unequipped and is never duplicated by an equip.
-- `updateAttack(attackId, partial)` — display fields (name/range/bonus/damage/description), weapon and unarmed rows accept `abilityMode` + `abilityName` (explicit ability override), unarmed rows additionally accept `damageDice` (a manual damage-die override; `""` restores the derived die), calculated rows accept the calculation fields → `AttackDto[]`. For generated weapon display fields, explicit `null` or `undefined` clears the stored override and restores the generated value; the strings `"null"` and `"undefined"` are never serialized.
+- `updateAttack(attackId, partial)` — display fields (name/range/bonus/damage/description), weapon and unarmed rows accept `abilityMode` + `abilityName` (explicit ability override), unarmed rows additionally accept `damageDice` (a manual damage-die override; `""` restores the derived die), calculated rows accept the calculation fields → `AttackDto[]`. For generated weapon display fields, explicit `null` or `undefined` clears the stored override and restores the generated value; the strings `"null"` and `"undefined"` are never serialized. A weapon row's `bonus` and `damage` strings are kept only as explicit overrides: a string value stores it and lists the field in `overriddenFields`, `null` or `resetFields: ["bonus"|"damage"]` restores the generated value, and an ability change never marks either. Unarmed rows ignore `bonus` and `damage`.
 - Unarmed rows carry no inventory item. Their damage die, default ability, and bonuses resolve from the character's content statistics on every read: `martial arts:dice` (both rulesets), `unarmed fighting:size`, and `unarmed strike:dice` replace the die (largest wins, base `1`); `unarmed strike:attack|damage` and `unarmed:attack|damage` sum into the totals; the presence of `martial arts:attack|damage` or `martial arts:ability modifier` allows the higher of STR/DEX. Proficiency always applies, and the `melee:*` category keys never do. Only the die override is persisted, as `unarmed-dice` on the attack node.
 - A mutation that gives the character `martial arts:dice` (absent or 0 before, present after — choosing, levelling into or multiclassing into Monk) appends one unarmed row (`kind="unarmed"`, no die override) at the end of the list in the same operation, unless a `kind="unarmed"` row or any row named "Unarmed Strike" (case-insensitive) already exists. Only that transition inserts: imports and snapshot loads never add the row, and a deleted row is not re-added by later edits.
 - `content/system/system-unarmed-riders.xml` appends those keys to published items and feats that the upstream corpus ships as prose only (both Eldritch Claw Tattoo printings, Wraps of Unarmed Prowess, Tavern Brawler, the 2024 Unarmed Fighting feat). Appends are gathered across every ingested file and applied once all elements are known, so they patch bundled and user-imported content alike; an append whose target is absent records an `append-target` diagnostic and is otherwise inert. All `unarmed strike:dice` rules share one bonus bucket so the largest die wins instead of the values summing.
-- Spell rows persist the stable caster name, spell id, and override-field names in the `.dnd5e` attack node. Session-only caster UUIDs are regenerated on load and are never used as durable identity.
+- Spell rows persist the stable caster name, spell id, and override-field names in the `.dnd5e` attack node. Weapon rows with an explicit bonus or damage override write the same `overridden-fields` attribute (`"bonus"`, `"damage"` or `"bonus,damage"`); rows without one omit it, so their nodes are unchanged. Session-only caster UUIDs are regenerated on load and are never used as durable identity.
 - `setAttackVisibility(attackId, {isDisplayed})` / `moveAttack(attackId, {direction: "up"|"down"})` / `deleteAttack(attackId)` — all return `AttackDto[]`; deleting an equipped weapon's automatic row is rejected (conflict)
 
 ## Magic, grants, and companion DTOs
@@ -427,7 +427,11 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   - A `"feature"` caster projects the spells a feat or trait grants or lets the
     character choose outside any spellcasting feature (Magic Initiate,
     Fey-Touched, Ritual Caster, a tiefling legacy, spell-granting invocations),
-    grouped under the granting feature and named by it. It has zero slots,
+    grouped under the granting feature and named by it: a nominated ability
+    sub-feature's `<sheet alt>`, else the granting element's own `<sheet alt>`
+    (the 2024 species' ability choices, "Fiendish Legacy (Infernal)"), else its
+    name, an option named for an ability taking the name of the element it was
+    chosen under. It has zero slots,
     `requiresPreparation: false`, `prepareCount: 0`, `allowReplace: false`, a
     slot resource that cannot use spell points, and attack/DC from proficiency
     plus the ability the feature nominates (the sibling Intelligence/Wisdom/
@@ -453,7 +457,8 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   isRitual, isConcentration, isAlwaysPrepared, castingTime, components, range,
   duration, description, usage?, usageNote?, grantedBy?}`
   - `grantedBy` (`{elementId, name, isCustom}`) names the feature or item that
-    gave the character a spell a feature caster projects; the spell lists show
+    gave the character a spell a feature caster projects (`name` is the
+    caster's name, not the granting element's); the spell lists show
     it in place of the spell's own book, with a Custom badge for custom content.
   - `isPrepared` excludes always-prepared spells (their count is not in
     `currentPreparedCount`); `isAlwaysPrepared`/`isChosen` derive from the
@@ -467,8 +472,10 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   - `usage` (feature casters, levelled spells only) is the free-cast allowance
     the granting feature attaches: its `<sheet usage="…">` when declared, else
     `"1/Long Rest"` when the feature's text promises a cast without a spell
-    slot that returns on a long rest, else absent. It is read from content,
-    not assumed.
+    slot that returns on a long rest, else `"At will, no slot"` when it casts
+    without a slot at will or names no rest, count or point cost (Armor of
+    Shadows), else absent. It is read from content, not assumed; the at-will
+    value states no count, so no free-cast tracker is read from it.
   - A class caster's granted spell normally carries `usage` only when the
     granting element both declares `<sheet usage="…">` and promises a slotless
     cast. Reviewed content-ID exceptions cover Grasping Tentacles and Lunar
@@ -489,7 +496,13 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   unknown spell `{"error":"Spell '<id>' is not known by this caster."}`;
   unprepare of an always-prepared spell `{"error":"Spell '<id>' is not
   prepared by this caster."}`; unknown caster `{"error":"No spellcaster
-  '<id>' on the loaded character."}`. Missing `spellId` → 400 validation
+  '<id>' on the loaded character."}`; preparing a spell a feature caster
+  already lets the character cast with its slots (2024 Magic Initiate
+  (Druid)'s spell on a Druid: the feature's text says it can also be cast
+  using any spell slots) → 409 conflict `{"error":"<Spell> is already
+  prepared through <caster>, so it doesn't need preparing here."}`. A 2014
+  Magic Initiate spell, cast only by the feat's own allowance, may still be
+  prepared; unpreparing is never refused. Missing `spellId` → 400 validation
   (`SpellId` required). The preparation limit is NOT enforced by the engine —
   it is advisory. A `setPrepared` on an already-prepared spell moves it within
   the prepared order.
@@ -498,7 +511,11 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   SpellRuleSlotDto[]{number, spellId, spellName}, activeSpellLevels,
   maxSpellLevel, spells: SpellBrowseEntryDto[]}`; `SpellBrowseEntryDto {id,
   name, source, level, school, isRitual, isConcentration, components, status,
-  selectedNumber, castingTime, range, duration, description}`. Errors: unknown
+  selectedNumber, castingTime, range, duration, description}`; `status`
+  `"known"` covers the caster's own spells, the additional spells, every
+  feature caster's cantrips, and a feature caster's levelled spells when the
+  feature also lets them be cast with slots (the same rule `setPrepared`
+  refuses on). Errors: unknown
   rule → 404 `{"error":
   "Selection rule '<id>' does not exist on the loaded character."}`;
   non-Spell rule → 404 `{"error":"Selection rule '<id>' is not a Spell
@@ -864,6 +881,11 @@ the character or its last copy of an entry removes it.
   `computation` lists `Base 8`, ability, proficiency and any remaining
   spellcasting bonuses, and sets `isPerHit: false`. A spell with both an attack
   roll and a save projects as an attack row.
+- Weapon-rider cantrips, which make no attack of their own, are recognised by
+  spell id (Shillelagh, both printings). Their option reads as the weapon attack
+  the spell empowers: range `"5 ft"`, `bonus` proficiency plus the caster's
+  ability modifier (spell attack bonuses do not apply), and `damage` the spell's
+  die for the character level plus that modifier, bludgeoning.
 - Caster identifiers are stable UUIDs for one loaded-character session. The same
   identifier links a caster row to all of its spell attack-option rows; it is not
   a content element id and may differ after a new import/session.

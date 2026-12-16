@@ -8,6 +8,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Shillelagh can be added to the attack table from the Manage tab's
+  suggestions: a club or quarterstaff attack with the spellcasting ability
+  and the spell's die (d8, or d8 to 2d6 by level in the 2024 rules).
+- The Senses box lists senses a feature grants in its text, such as
+  "Devil's Sight 120 ft. (check features)" or a trait's tremorsense.
+- Spells a feature lets the character cast at will without a slot, such as
+  Armor of Shadows' Mage Armor, are marked "At will, no slot".
 - A Play tab for using the character at the table: roll attacks, damage,
   saves, checks, skills and initiative, with advantage and disadvantage, and
   keep a roll log.
@@ -86,6 +93,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The inventory page's lb column shows each row's total weight, so 20 arrows
+  print "1" instead of "1/20" cut short onto an extra page.
+- Riding animals and vehicles you own print in Mounts & Vehicles, not among
+  adventuring gear.
+- The species box names the lineage: "Elf (Wood Elf)", "Tiefling (Infernal
+  Legacy)".
+- A species spell is labelled with the trait that grants it, "[Elven Lineage
+  (Wood Elf)]" or "[Fiendish Legacy (Infernal)]", instead of its ability
+  ("[Wisdom]"), on the sheet and in the Magic tab.
+- A spell a 2024 feat or species already lets the character cast with their
+  slots, such as Magic Initiate's, can't be prepared a second time; the
+  Magic tab shows where it is known from, and the spell browser marks it
+  Known.
+- A weapon attack's custom attack bonus and damage are kept when saved
+  instead of returning to the calculated values.
+- A Bedroll, Blanket or cold-weather clothing no longer counts as useful
+  gear, so its description stays out of the inventory notes.
 - A Range or ATK / DC cell cut short on the character page keeps its
   ellipsis and never adds a "Character (continued)" page. An attack row's
   weapon or damage cut short no longer adds one either when a spell's card
