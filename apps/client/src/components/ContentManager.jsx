@@ -583,6 +583,13 @@ export default function ContentManager({
   );
   const [uploadResult, setUploadResult] = useState(null);
   const [importJob, setImportJob] = useState(null);
+  // The latest result shows from a finished import job or from uploadResult, and the job card
+  // wins, so every new result (or null to clear) goes through here: it drops a finished job and
+  // keeps one that is still running.
+  const showResult = useCallback((result) => {
+    setImportJob((job) => (job && ACTIVE_IMPORT_STATUSES.has(job.status) ? job : null));
+    setUploadResult(result);
+  }, []);
   const [sources, setSources] = useState(/** @type {import('@forge-cb/api').WireList} */ ([]));
   const [browseType, setBrowseType] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
@@ -850,6 +857,7 @@ export default function ContentManager({
             .then(setSources)
             .catch(() => {});
           if (next.status === 'succeeded') {
+            // The job just set is this result, so it stays alongside it.
             setUploadResult({
               files: next.files,
               elementCountAfterReload: next.elementCountAfterReload,
@@ -877,8 +885,7 @@ export default function ContentManager({
     if (!files.length) return;
     setUploading(true);
     setError(null);
-    setUploadResult(null);
-    setImportJob(null);
+    showResult(null);
     setImportProgress(null);
     let pendingImport = false;
     try {
@@ -896,6 +903,7 @@ export default function ContentManager({
       if (!pendingImport) {
         refreshContentAfterImport();
         if (result.status === 'succeeded') {
+          // The job just set is this result, so it stays alongside it.
           setUploadResult({
             files: result.files,
             elementCountAfterReload: result.elementCountAfterReload,
@@ -915,7 +923,7 @@ export default function ContentManager({
   const useExistingDuplicate = () => {
     const matchCount = pendingDuplicate?.duplicate.matches.length ?? 0;
     setPendingDuplicate(null);
-    setUploadResult({
+    showResult({
       files: [],
       removedNote: `Used the existing ${
         matchCount === 1 ? 'source' : 'sources'
@@ -936,9 +944,8 @@ export default function ContentManager({
     importAbortController.current = controller;
     setUploading(true);
     setError(null);
-    setUploadResult(null);
+    showResult(null);
     setPendingDuplicate(null);
-    setImportJob(null);
     try {
       const resolved = await resolveSource({
         signal: controller.signal,
@@ -963,7 +970,7 @@ export default function ContentManager({
         setImportProgress(null);
         return;
       }
-      setUploadResult({
+      showResult({
         files: result.files,
         elementCountAfterReload: result.elementCountAfterReload,
         diagnostics: result.diagnostics ?? [],
@@ -1107,8 +1114,10 @@ export default function ContentManager({
       removedLocally = true;
       refreshContentAfterImport();
       // A stale group: another tab or a Drive sync already removed the other
-      // copies, so there is nothing to report as removed or to sync.
+      // copies, so there is nothing to report as removed or to sync. The library still
+      // changed, so the last result (and its warnings) no longer describes it.
       if (result.removedSourceIds.length === 0) {
+        showResult(null);
         await onLibraryChanged?.({
           source: 'content',
           message: 'The other copies were already removed.',
@@ -1124,7 +1133,7 @@ export default function ContentManager({
       if (driveSyncService.getSnapshot().connected) {
         await driveSyncService.sync();
       }
-      setUploadResult({
+      showResult({
         files: [],
         removedNote: `Kept ${
           group.sources.find((source) => source.id === keepSourceId)?.label ??
@@ -1162,7 +1171,7 @@ export default function ContentManager({
       if (driveSyncService.getSnapshot().connected) {
         await driveSyncService.sync();
       }
-      setUploadResult({
+      showResult({
         files: [],
         removedNote:
           'Kept every copy and remembered this decision across synced devices.',
@@ -1189,8 +1198,7 @@ export default function ContentManager({
       await beforeLibraryMutation?.();
       const result = await api.content.removeSource(source.id);
       refreshContentAfterImport();
-      setImportJob(null);
-      setUploadResult({
+      showResult({
         files: [],
         elementCountAfterReload: result.elementCountAfterReload,
         diagnostics: result.diagnostics ?? [],
@@ -1222,8 +1230,7 @@ export default function ContentManager({
       await beforeLibraryMutation?.();
       const result = await api.content.remove([path]);
       refreshContentAfterImport();
-      setImportJob(null);
-      setUploadResult({
+      showResult({
         files: [],
         elementCountAfterReload: result.elementCountAfterReload,
         diagnostics: result.diagnostics ?? [],

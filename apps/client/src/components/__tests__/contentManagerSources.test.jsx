@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { $, buttonByText, click, mount, settle } from '../custom/__tests__/harness';
@@ -17,6 +17,7 @@ const h = vi.hoisted(() => {
       elements: vi.fn(async () => ({ items: [], total: 0, typeCounts: { Feat: 3 } })),
       element: vi.fn(async () => null),
       resolveDuplicates: vi.fn(),
+      upload: vi.fn(),
       clearCache: vi.fn(),
       getLoadState: vi.fn(() => ({ active: false, percentage: null, message: 'ready', error: null })),
       onLoadProgress: vi.fn(() => () => {}),
@@ -92,6 +93,31 @@ describe('ContentManager source options', () => {
   });
 });
 
+// An untracked upload (this api has no replaceSource) that finished with a content warning, so
+// its finished import job is what the panel shows as the latest result.
+const warning = {
+  kind: 'duplicate-id',
+  file: 'imports/upload-1/moon.xml',
+  message: 'ID_SYNTH_FEAT_MOON is defined again by the copy in Copy B',
+};
+const uploadWithWarning = async () => {
+  h.api.content.upload.mockResolvedValue({
+    status: 'succeeded',
+    files: [{ accepted: true }],
+    elementCountAfterReload: 3,
+    diagnostics: [warning],
+  });
+  const input = $('input[type="file"][aria-label="Choose XML or index files"]');
+  Object.defineProperty(input, 'files', {
+    value: [new File(['<elements />'], 'moon.xml')],
+    configurable: true,
+  });
+  await act(async () => {
+    input.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await settle();
+};
+
 describe('ContentManager duplicate review', () => {
   it('keeps the chosen source and reports the sources the transport removed', async () => {
     // The transport found only one of the other two still stored.
@@ -145,5 +171,52 @@ describe('ContentManager duplicate review', () => {
     expect(document.body.textContent).not.toContain('removed the redundant copies');
     expect(h.drive.sync).not.toHaveBeenCalled();
     expect(h.api.content.sources).toHaveBeenCalled();
+  });
+
+  it('clears the last import result, warnings included, when the copies were already removed', async () => {
+    h.api.content.resolveDuplicates.mockResolvedValue({
+      status: 'succeeded',
+      removedSourceIds: [],
+      diagnostics: [],
+    });
+    const onLibraryChanged = vi.fn(async () => {});
+    await mount(createElement(ContentManager, { active: true, onLibraryChanged }));
+    await settle();
+    await click($('[data-testid="cm-manage-files"]'));
+    await settle();
+    await uploadWithWarning();
+    expect(document.body.textContent).toContain(warning.message);
+
+    await click(buttonByText('Keep selected source'));
+    await settle();
+
+    expect(document.body.textContent).not.toContain(warning.message);
+    expect($('[aria-label="Latest import result"]')).toBeNull();
+    expect(onLibraryChanged).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'The other copies were already removed.' }),
+    );
+  });
+
+  it('shows the Keep note in place of an earlier upload\'s finished job', async () => {
+    h.api.content.resolveDuplicates.mockResolvedValue({
+      status: 'succeeded',
+      removedSourceIds: ['source-b', 'source-c'],
+      diagnostics: [],
+      elementCountAfterReload: 3,
+    });
+    await mount(createElement(ContentManager, { active: true, onLibraryChanged: vi.fn(async () => {}) }));
+    await settle();
+    await click($('[data-testid="cm-manage-files"]'));
+    await settle();
+    await uploadWithWarning();
+    expect(document.body.textContent).toContain('Import job succeeded');
+
+    await click(buttonByText('Keep selected source'));
+    await settle();
+
+    const latest = $('[aria-label="Latest import result"]');
+    expect(latest.textContent).toContain('Kept Copy A and removed the redundant copies from this device.');
+    expect(latest.textContent).not.toContain('Import job succeeded');
+    expect(latest.textContent).not.toContain(warning.message);
   });
 });
