@@ -58,9 +58,6 @@ const REVIEWED_MISSES: ReadonlyMap<string, string> = new Map([
   ["ID_WOTC_UA20191003_ARCHETYPE_FEATURE_RUNE_KNIGHT_GIANT_MIGHT", "temporary"],
   ["ID_WOTC_UA20200512_ARCHETYPE_FEATURE_PHANTOM_TOKENS_OF_THE_DEPARTED", "temporary"],
   ["ID_WOTC_PSI_RACIAL_TRAIT_VAMPIRE_FEAST_OF_BLOOD", "temporary"],
-  // A standing benefit the reader misses: the sentence drops its "you" ("..., and advantage on
-  // saving throws against being paralyzed"). Playtest content; left as a known gap.
-  ["ID_WOTC_UA20170213_CLASS_FEATURE_ELDRITCH_INVOCATION_PATH_OF_THE_SEEKER", "known gap"],
 ]);
 
 describe("the corpus audit of saving throw notes", () => {

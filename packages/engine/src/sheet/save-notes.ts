@@ -7,9 +7,12 @@
  * strict and leaves out whatever it cannot state correctly:
  *
  * - The subject must be "you" ("You have Advantage on ...", "..., and you gain
- *   advantage on ...") or a sentence that opens on "Advantage on ...". Another
- *   creature's benefit, a shared one ("you and your allies") and Disadvantage
- *   never match.
+ *   advantage on ...") or a sentence that opens on "Advantage on ...". A
+ *   benefit listed after others under one "you" ("You ignore difficult
+ *   terrain, ..., and advantage on ...") counts only when that "you" opens the
+ *   sentence with a verb stating a fact and no other subject comes before it.
+ *   Another creature's benefit, a shared one ("you and your allies"), what
+ *   "you can" do and Disadvantage never match.
  * - Everything after "saving throws" must be a scope this module can name. A
  *   narrower one ("... on that spell", "... forced by Fiends") is left out
  *   rather than printed as if it always applied.
@@ -91,7 +94,19 @@ const CLAUSE_END = /^\s*(?:[.!?]?\s*$|[,;]\s*(?:and|but)\s|and\s+you\b)/i;
 
 const BENEFIT = /\byou(?:\s+also)?\s+(?:have|gain)\s+advantage\s+on\s+/gi;
 const OPENING_BENEFIT = /^advantage\s+on\s+/i;
+/**
+ * A benefit listed after others under one subject, its "you have" left out:
+ * "You ignore difficult terrain, have advantage on ..., and advantage on ...".
+ */
+const ELLIPTICAL_BENEFIT = /(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?:(?:have|gain)\s+)?advantage\s+on\s+/gi;
 const CONNECTIVE = /^(?:in addition|additionally|also|furthermore|moreover),?$/i;
+/**
+ * A clause the character alone is the subject of, stating what it has or does:
+ * not "you and your allies ...", nor what "you can" or "may" do.
+ */
+const SOLE_SUBJECT_CLAUSE = /^(?:(?:in addition|additionally|also|furthermore|moreover),?\s+)?you\s+(?!(?:and|or|can|cannot|may|might|could|would|should|must|will|shall|do|does|did|don|doesn|didn|won)\b)[a-z]/i;
+/** A word that brings in another subject an elliptical benefit could belong to. */
+const OTHER_SUBJECT = /\b(?:it|its|they|their|them|he|she|each|everyone|anyone|someone|who|which|whose|creatures?|allies|ally|targets?|others?|companions?|friends?)\b/i;
 const COORDINATED_CLAUSE = /^you\s+(?:have|gain)\b.*\band$/i;
 const RAGE_STATE = /\bwhile\s+(?:you(?:'re|’re|\s+are)\s+)?raging\b|\buntil\s+your\s+rage\s+ends\b|\bin\s+your\s+rage\b/i;
 const TEMPORARY_STATE = /\b(?:while|when|whenever|if|until|during|for\s+(?:\d+|one|the\s+duration|up\s+to)|minutes?|hours?|rounds?|last|lasts)\b/i;
@@ -189,19 +204,26 @@ export function saveAdvantageTerms(source: SaveNoteSource): string[] {
     const line = rawLine.trim().replace(/^[•*]\s*/, "");
     if (line === "") continue;
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
-      const hits: { at: number; object: string }[] = [];
+      const hits: { at: number; object: string; elliptical?: boolean }[] = [];
       const opening = OPENING_BENEFIT.exec(sentence);
       if (opening !== null) hits.push({ at: 0, object: sentence.slice(opening[0].length) });
       for (const hit of sentence.matchAll(BENEFIT)) {
         hits.push({ at: hit.index, object: sentence.slice(hit.index + hit[0].length) });
       }
-      for (const { at, object } of hits) {
+      for (const hit of sentence.matchAll(ELLIPTICAL_BENEFIT)) {
+        hits.push({ at: hit.index, object: sentence.slice(hit.index + hit[0].length), elliptical: true });
+      }
+      hits.sort((a, b) => a.at - b.at);
+      for (const { at, object, elliptical } of hits) {
         const before = sentence.slice(0, at).trim();
         const scope = `${leadIn} ${before}`;
         const raging = rageFeature || RAGE_STATE.test(scope);
+        // An elliptical benefit borrows the clause's subject, so that subject
+        // must be the character alone, whatever state the benefit is tied to.
+        if (elliptical && (!SOLE_SUBJECT_CLAUSE.test(before) || OTHER_SUBJECT.test(before))) continue;
         if (!raging) {
           if (TEMPORARY_STATE.test(scope)) continue;
-          if (before !== "" && !CONNECTIVE.test(before) && !COORDINATED_CLAUSE.test(before)) continue;
+          if (!elliptical && before !== "" && !CONNECTIVE.test(before) && !COORDINATED_CLAUSE.test(before)) continue;
         }
         const read = readBenefit(object);
         if (read === null) continue;

@@ -32,6 +32,10 @@ describe("saveAdvantageTerms", () => {
     ["Advantage on saving throws against being charmed, and magic can't reach you.", ["Charmed"]],
     ["You keep watch.\n• You gain advantage on death saving throws.", ["Death"]],
     ["You are changed by this, with these benefits:\n• You have advantage on saving throws against disease.", ["Disease"]],
+    // A benefit listed after others under one "you", its "you have" left out.
+    ["You ignore rough ground, have advantage on checks to slip free of nets, and advantage on saving throws against being stunned.", ["Stunned"]],
+    ["You resist the cold, and advantage on Constitution saving throws.", ["Con"]],
+    ["You have advantage on Wisdom saving throws, and advantage on saving throws against being charmed.", ["Wis", "Charmed"]],
   ])("reads %j", (text, expected) => {
     expect(terms(text)).toEqual(expected);
   });
@@ -47,10 +51,14 @@ describe("saveAdvantageTerms", () => {
     "The creature has advantage on the next saving throw it makes.",
     "You and your allies gain advantage on Strength saving throws.",
     "If the target can hear you, it gains advantage on the saving throw.",
+    "You and your allies ignore rough ground, and advantage on saving throws against being stunned.",
+    "You choose a creature, and it ignores rough ground and advantage on saving throws against being stunned.",
     // Not a standing benefit on a save.
     "You have advantage on attack rolls.",
     "You can gain advantage on a single saving throw.",
     "When you fail a Wisdom saving throw, you can reroll it with advantage.",
+    "You can ignore rough ground, and advantage on saving throws against being stunned.",
+    "You may slip free of nets, and gain advantage on Dexterity saving throws.",
     "You have advantage on saving throws.",
     // A scope the note cannot state.
     "You also have Advantage on any saving throw you make to maintain Concentration on that ward.",
@@ -64,6 +72,8 @@ describe("saveAdvantageTerms", () => {
     "Your speed increases, and you gain advantage on Dexterity saving throws for 1 minute.",
     "You gain these benefits, which last for 1 minute:\n• You have advantage on Strength saving throws.",
     "Until it ends, you enjoy these benefits:\n• You have advantage on Strength saving throws.",
+    "While hidden, you ignore rough ground and advantage on Dexterity saving throws.",
+    "You ignore rough ground for 1 minute, and advantage on Dexterity saving throws.",
   ])("leaves out %j", (text) => {
     expect(terms(text)).toEqual([]);
   });
