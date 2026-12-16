@@ -77,6 +77,15 @@ function documentEngine() {
       edit(id, {}, value);
       return detailOf(id);
     },
+    removePortrait: (id: string) => {
+      edit(id, {}, "");
+      return detailOf(id);
+    },
+    // Stands in for a change kept beside the character's own portrait.
+    setCompanionPortrait: (id: string) => {
+      edit(id, { level: fieldsOf(documents.get(id)!).level + 1 });
+      return detailOf(id);
+    },
     updateDetails: (id: string, details: { name?: string }) => {
       edit(id, typeof details.name === "string" ? { name: details.name } : {});
       return detailOf(id);
@@ -256,23 +265,73 @@ describe("the undo history", () => {
     expect(history.pop("Ada")).toBe(first);
   });
 
-  it("undoes to the exact document, and its portrait, across a portrait change", async () => {
+  const portraitIn = (xml: string) => xml.match(/<base64><!\[CDATA\[([^\]]*)\]\]>/)?.[1] ?? "";
+
+  it("keeps a portrait set between two edits when both are undone", async () => {
+    const { engine, characters, api } = await editedCharacter();
+    const portrait = syntheticPortrait("A", 4000);
+    await api.characters.updateDetails("Ada", { name: "One" });
+    await api.characters.setPortrait("Ada", portrait);
+    await api.characters.updateDetails("Ada", { name: "Two" });
+
+    const renamed = await api.characters.undoLastChange("Ada");
+    expect(renamed).toMatchObject({ name: "One", portraitBase64: portrait });
+    const restored = await api.characters.undoLastChange("Ada");
+    expect(restored).toMatchObject({ name: "Ada", portraitBase64: portrait });
+    expect(api.characters.canUndo("Ada")).toBe(false);
+    expect(portraitIn(engine.document("Ada"))).toBe(portrait);
+
+    // The held document is the engine's, portrait and all: page hide writes it as it stands.
+    await api.characters.flushOnPageHide();
+    const stored = characters.get("Ada")!;
+    expect(stored.xml).toBe(engine.document("Ada"));
+    expect(stored.summary).toMatchObject({ name: "Ada", portraitBase64: portrait });
+  });
+
+  it("adds no undo step for a portrait set or removed", async () => {
+    const { api } = await editedCharacter();
+    await api.characters.setPortrait("Ada", syntheticPortrait("A", 400));
+    expect(api.characters.undoDepth("Ada")).toBe(0);
+    await api.characters.updateDetails("Ada", { name: "One" });
+    await api.characters.setPortrait("Ada", syntheticPortrait("B", 400));
+    await api.characters.removePortrait("Ada");
+    expect(api.characters.undoDepth("Ada")).toBe(1);
+  });
+
+  it("does not bring back a portrait removed after the undone edit", async () => {
+    const { engine, characters, api } = await editedCharacter();
+    await api.characters.setPortrait("Ada", syntheticPortrait("A", 4000));
+    await api.characters.updateDetails("Ada", { name: "One" });
+    await api.characters.removePortrait("Ada");
+
+    const restored = await api.characters.undoLastChange("Ada");
+    expect(restored).toMatchObject({ name: "Ada", portraitBase64: null });
+    expect(portraitIn(engine.document("Ada"))).toBe("");
+    await api.characters.saveCharacter("Ada");
+    expect(characters.get("Ada")!.xml).toBe(engine.document("Ada"));
+    expect(characters.get("Ada")!.summary).toMatchObject({ portraitBase64: null });
+  });
+
+  it("keeps the current portrait when the restored document holds a different one", async () => {
     const { engine, api } = await editedCharacter();
     const firstPortrait = syntheticPortrait("A", 4000);
     const secondPortrait = syntheticPortrait("B", 4000);
     await api.characters.setPortrait("Ada", firstPortrait);
     await api.characters.updateDetails("Ada", { name: "One" });
-    const beforePortraitChange = engine.document("Ada");
     await api.characters.setPortrait("Ada", secondPortrait);
-    const beforeRename = engine.document("Ada");
-    await api.characters.updateDetails("Ada", { name: "Two" });
 
-    const renamed = await api.characters.undoLastChange("Ada");
-    expect(engine.document("Ada")).toBe(beforeRename);
-    expect(renamed?.portraitBase64).toBe(secondPortrait);
     const restored = await api.characters.undoLastChange("Ada");
-    expect(engine.document("Ada")).toBe(beforePortraitChange);
-    expect(restored?.portraitBase64).toBe(firstPortrait);
+    expect(restored).toMatchObject({ name: "Ada", portraitBase64: secondPortrait });
+    expect(portraitIn(engine.document("Ada"))).toBe(secondPortrait);
+  });
+
+  it("still undoes a companion portrait change", async () => {
+    const { engine, api } = await editedCharacter();
+    const before = engine.document("Ada");
+    await api.characters.setCompanionPortrait("Ada", "AA==");
+    expect(api.characters.undoDepth("Ada")).toBe(1);
+    await api.characters.undoLastChange("Ada");
+    expect(engine.document("Ada")).toBe(before);
   });
 
   it("undoes to the exact document when the character has no portrait", async () => {

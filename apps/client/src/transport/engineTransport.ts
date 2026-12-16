@@ -1240,16 +1240,18 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   // the worker runs a queued write ahead of queued reads, so a busy worker
   // would export the edited document instead. The snapshot is checked again
   // just before the post, in case another edit was posted while it was
-  // exported.
+  // exported. A change outside the edit history (`undoable: false`, the
+  // character's portrait) takes no snapshot.
   const mutateDetail = async <M extends EngineMethodName>(
     id: string,
     method: M,
     args: MethodArgs<M>,
+    { undoable = true }: { undoable?: boolean } = {},
   ): Promise<MethodResult<M> | CharacterDetail> => {
     const engine = await ensureBooted();
     await ensureLoaded(id, { detail: false });
-    let before = engineDocument(id);
-    for (let attempt = 0; before === null && attempt < 3; attempt += 1) {
+    let before = undoable ? engineDocument(id) : null;
+    for (let attempt = 0; undoable && before === null && attempt < 3; attempt += 1) {
       try {
         await exportEngineDocument(engine, id);
       } catch {
@@ -1264,6 +1266,14 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     return isCharacterDetail(result) ? withPortrait(result, portraitBase64) : result;
   };
 
+  // The character's portrait as it stands: the transport's for the loaded
+  // character, else the one in the engine's document or the stored copy.
+  const currentPortrait = async (id: string): Promise<string | null> => {
+    if (loadedId === id) return portraitBase64;
+    const xml = engineDocument(id) ?? (await store.getCharacter(id))?.xml;
+    return typeof xml === "string" ? summaryFromXml(id, xml).portraitBase64 : null;
+  };
+
   // Durability-critical mutations (delevels, attack edits, companion renames)
   // finish their IndexedDB write before resolving so the change cannot remain
   // only in worker memory when the flow immediately navigates or exports.
@@ -1273,8 +1283,9 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     id: string,
     method: M,
     args: MethodArgs<M>,
+    options: { undoable?: boolean } = {},
   ): Promise<MethodResult<M> | CharacterDetail> => {
-    const result = await mutateDetail(id, method, args);
+    const result = await mutateDetail(id, method, args, options);
     if (autosaveEnabled) await saveCharacter(id);
     return result;
   };
@@ -1746,18 +1757,28 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       undoSubscribers.add(callback);
       return () => { undoSubscribers.delete(callback); };
     },
-    // Restores the character as it stood before its latest mutation; null
-    // when there is nothing to undo. The result is the refreshed detail, and
-    // under autosave the restored state is written like any other change.
+    // Restores the character as it stood before its latest edit, keeping its
+    // current portrait; null when there is nothing to undo. The result is the
+    // refreshed detail, and under autosave the restored state is written like
+    // any other change.
     undoLastChange: async (id: string) => {
       const xml = undoStacks.pop(id);
       if (xml === undefined) return null;
       const engine = await ensureBooted();
+      // The portrait is not part of the edit history, so the character keeps
+      // the one it has now, whatever the restored document holds.
+      const portrait = await currentPortrait(id);
       // The restored document is the engine's copy, so it is held without an export.
       await importEngineDocument(engine, id, xml);
+      if (summaryFromXml(id, xml).portraitBase64 !== portrait) {
+        // The portrait write leaves the restored document no longer held, so
+        // the document with the portrait put back is exported and held instead.
+        if (portrait === null) await invoke(engine, "removePortrait", id);
+        else await invoke(engine, "setPortrait", id, portrait);
+        await exportEngineDocument(engine, id).catch(() => undefined);
+      }
       loadedId = id;
-      // The portrait is the restored document's, as an undone portrait change needs.
-      portraitBase64 = summaryFromXml(id, xml).portraitBase64;
+      portraitBase64 = portrait;
       const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
       schedulePersist(id);
       publishUnsaved();
@@ -1824,9 +1845,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     remove: async (id: string) => { const engine = await ensureBooted(); if (loadedId === id) await invoke(engine, "deleteCharacter", id).catch(() => undefined); await store.deleteCharacter(id); await Promise.all([store.deleteMeta?.(`play:${id}`), store.deleteMeta?.(`playlog:${id}`)]).catch(() => undefined); undoStacks.delete(id); forgetDirty(id); if (loadedId === id) { loadedId = null; portraitBase64 = null; } return null; },
     // Portrait changes persist immediately: the character grid re-reads the
     // stored summary on the upload's completion callback, so a debounced
-    // write would make a successful upload look like a silent no-op.
-    setPortrait: async (id: string, value: string) => { portraitBase64 = value; return mutateDetailAndPersist(id, "setPortrait", [id, value]); },
-    removePortrait: async (id: string) => { portraitBase64 = null; return mutateDetailAndPersist(id, "removePortrait", [id]); },
+    // write would make a successful upload look like a silent no-op. They are
+    // made from the Characters list, not the workspace, so they are not part
+    // of the edit history: Undo neither steps back through them nor changes
+    // the portrait.
+    setPortrait: async (id: string, value: string) => { portraitBase64 = value; return mutateDetailAndPersist(id, "setPortrait", [id, value], { undoable: false }); },
+    removePortrait: async (id: string) => { portraitBase64 = null; return mutateDetailAndPersist(id, "removePortrait", [id], { undoable: false }); },
     updateDetails: (id: string, details: WireObject) => mutateDetail(id, "updateDetails", [id, details]),
     setAbilities: (id: string, values: AbilityScoresDto) => mutateDetail(id, "setAbilities", [id, values]),
     selectionOptions: async (id: string, ruleId: string, number?: number) => {
