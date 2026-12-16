@@ -51,6 +51,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- API: `ContentElementsQueryDto` declares every field the engine reads (type,
+  source, search, paging, ruleset and the equipment scope) and no longer
+  accepts other keys; the request on the wire is unchanged. `skip`/`take` are
+  the paging fields; `offset`/`limit` remain as aliases.
+- A spell's attack row also quotes dice its description adds to the damage,
+  such as Sorcerous Burst's extra d8s and their limit.
+- The theme menu marks the chosen theme with a plain tick.
 - A host shell directory now also supplies `theme.js`, a JSX-free module
   exporting `AVAILABLE_THEMES` and `DEFAULT_THEME`. The build writes its list
   into the page's pre-boot theme script (which no longer hard-codes dark,
@@ -114,7 +121,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - Undo always steps back over the last edit; while the builder was busy (for
   example drawing the sheet preview) it could restore the edited character.
 - "Keep this source" in the duplicate review removes the other copies; it
-  removed nothing but reported them removed.
+  removed nothing but reported them removed. When another tab or a Drive
+  sync has already removed them, it says so.
+- Undo keeps one copy of a portrait that its steps share, so a character
+  with a large portrait no longer holds up to 50 copies in memory.
 - The Magic tab offers Remove only on the caster row that holds a DM-granted
   spell, not on every caster that knows the same spell, and removing a grant
   never removes a feature's entry for that spell. A granted spell's attack
