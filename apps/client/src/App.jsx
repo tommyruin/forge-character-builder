@@ -85,6 +85,8 @@ export default function App() {
     activeSection === 'characters' &&
     characterSurface === 'workspace' &&
     Boolean(openCharacterId);
+  const characterListActive =
+    activeSection === 'characters' && characterSurface === 'collection';
   const globalTabs = getGlobalNavigationTabs(openCharacterId);
 
   // Warm the workspace chunk while the rules engine starts so opening a newly created
@@ -439,12 +441,10 @@ export default function App() {
           )}
           <section
             className="fcb-persistent-surface"
-            hidden={
-              activeSection !== 'characters' ||
-              characterSurface !== 'collection'
-            }
+            hidden={!characterListActive}
           >
             <CharacterList
+              active={characterListActive}
               libraryRevision={libraryRevision}
               onDeleted={characterDeleted}
               onOpen={openCharacter}

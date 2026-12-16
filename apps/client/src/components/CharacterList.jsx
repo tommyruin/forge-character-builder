@@ -6,6 +6,7 @@ import PortraitControls from "./PortraitControls";
 import Icon from './Icon';
 
 export default function CharacterList({
+  active = true,
   libraryRevision = 0,
   onDeleted,
   onOpen,
@@ -27,7 +28,11 @@ export default function CharacterList({
       .catch((e) => setError(e.message));
   }, []);
 
-  useEffect(refresh, [libraryRevision, refresh]);
+  // The list stays mounted while hidden, and the workspace or another tab can change the stored
+  // characters meanwhile, so it re-reads them whenever it is shown again.
+  useEffect(() => {
+    if (active) refresh();
+  }, [active, libraryRevision, refresh]);
 
   const create = async (event) => {
     event.preventDefault();

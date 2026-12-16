@@ -1,11 +1,27 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { URL as NodeURL } from 'node:url';
+import { act, createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { mount, settle } from '../custom/__tests__/harness';
+
+const h = vi.hoisted(() => ({
+  stored: [],
+  api: { characters: {} },
+}));
+h.api.characters.list = vi.fn(async () => h.stored.map((c) => ({ ...c })));
+
+vi.mock('../../api', () => ({ api: h.api }));
+vi.mock('../PortraitControls', () => ({ default: () => null }));
+vi.mock('../ExportMenu', () => ({ default: () => null }));
+
+const { default: CharacterList } = await import('../CharacterList.jsx');
 
 const characterListSource = readFileSync(
-  new URL('../CharacterList.jsx', import.meta.url),
+  new NodeURL('../CharacterList.jsx', import.meta.url),
   'utf8',
 );
-const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+const css = readFileSync(new NodeURL('../../index.css', import.meta.url), 'utf8');
 
 describe('character collection card actions', () => {
   it('keeps desktop card actions on one compact row', () => {
@@ -24,5 +40,27 @@ describe('character collection card actions', () => {
     expect(mobileCss).toMatch(
       /\.fcb-character-card \.fcb-toolbar > \*,\s*\.fcb-character-card \.fcb-toolbar \.fcb-button\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*margin-left:\s*0;/s,
     );
+  });
+});
+
+describe('character collection refresh', () => {
+  it('re-reads the characters when the hidden list is shown again', async () => {
+    const list = (active) => createElement(CharacterList, { active, onOpen: () => {} });
+    const { root } = await mount(list(true));
+    await settle();
+    expect(document.body.textContent).toContain('No characters yet');
+
+    // Hidden while the workspace creates a character.
+    await act(async () => root.render(list(false)));
+    h.stored.push({ id: 'synthetic-1', name: 'Wren Ashdown', level: 2, race: 'Elf', class: 'Ranger' });
+    await settle();
+    const callsWhileHidden = h.api.characters.list.mock.calls.length;
+
+    await act(async () => root.render(list(true)));
+    await settle();
+
+    expect(h.api.characters.list.mock.calls.length).toBe(callsWhileHidden + 1);
+    expect(document.body.textContent).toContain('Wren Ashdown');
+    expect(document.body.textContent).not.toContain('No characters yet');
   });
 });
