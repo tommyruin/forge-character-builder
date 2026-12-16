@@ -90,6 +90,10 @@ describe('top bar with the default shell', () => {
     const items = [...container.querySelectorAll('[role="menuitemradio"]')];
     expect(items.map((item) => item.textContent)).toEqual(['Retro', 'Dark', 'Light']);
     expect(items[1].getAttribute('aria-checked')).toBe('true');
+    // The theme in use carries a plain tick, not the circled check, and the others none.
+    expect(items[1].querySelector('path')?.getAttribute('d')).toBe('M20 6 9 17l-5-5');
+    expect(items[1].querySelector('circle')).toBeNull();
+    expect(items[0].querySelector('svg')).toBeNull();
     // Focus starts on the theme in use.
     expect(document.activeElement).toBe(items[1]);
     await press(items[1], 'ArrowDown');
@@ -125,6 +129,7 @@ describe('top bar with the default shell', () => {
     await act(async () => trigger.click());
     const item = container.querySelector('[role="menuitemcheckbox"]');
     expect(item.textContent).toBe('Reduce effects');
+    expect(item.getAttribute('title')).toBe('Stops animations and the animated background');
     expect(item.getAttribute('aria-checked')).toBe('false');
     // The switch joins the arrow-key order after the themes.
     const radios = [...container.querySelectorAll('[role="menuitemradio"]')];

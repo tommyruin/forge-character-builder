@@ -25,6 +25,7 @@ describe('Icon registry', () => {
       'show',
       'hide',
       'check',
+      'tick',
     ]) {
       expect(ICON_NAMES).toContain(name);
     }

@@ -131,6 +131,8 @@ const PATHS = {
       <path d="m8 12 2.5 2.5L16 9" />
     </>
   ),
+  // A plain tick, no circle: marks the chosen item in a menu.
+  tick: <path d="M20 6 9 17l-5-5" />,
   armor: (
     <>
       <path d="M12 3 19 6v5c0 4.5-2.8 8.1-7 10-4.2-1.9-7-5.5-7-10V6l7-3Z" />

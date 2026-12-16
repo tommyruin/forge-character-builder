@@ -35,7 +35,8 @@ function PaletteIcon() {
  * are its accessible name and tooltip.
  *
  * When the shell offers "Reduce effects", `effects` is `{ reduced, onChange }`
- * and the menu ends with that switch (it stops the animated background).
+ * and the menu ends with that switch (it stops animations and the animated
+ * background).
  * Without it, the menu is only the themes.
  */
 export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
@@ -144,7 +145,7 @@ export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
                 type="button"
               >
                 <span>{themeLabel(value)}</span>
-                {checked ? <Icon name="check" className="fcb-icon-sm" /> : null}
+                {checked ? <Icon name="tick" className="fcb-icon-sm" /> : null}
               </button>
             );
           })}
@@ -160,7 +161,7 @@ export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
                 onClick={toggleEffects}
                 role="menuitemcheckbox"
                 tabIndex={-1}
-                title="Stops the animated background"
+                title="Stops animations and the animated background"
                 type="button"
               >
                 <span>Reduce effects</span>
