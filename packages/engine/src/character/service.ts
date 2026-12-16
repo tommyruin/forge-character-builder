@@ -2865,6 +2865,28 @@ export class CharacterService {
       updateDisplayOverride("name");
       updateDisplayOverride("range");
       updateDisplayOverride("description");
+      // A weapon's bonus and damage are regenerated on every pass, so a typed
+      // value is kept only by marking it explicitly; null (or resetFields)
+      // drops the mark and the resolver supplies the generated value again.
+      // Unarmed bonus and damage are always derived and are not editable.
+      if (row.kind === "weapon") {
+        const resetFields = new Set(
+          Array.isArray(body.resetFields) ? body.resetFields.map((field) => String(field)) : [],
+        );
+        const marked = new Set(row.overriddenFields ?? []);
+        for (const [requestField, stateField] of [["bonus", "attack"], ["damage", "damage"]] as const) {
+          const value = body[requestField];
+          if (resetFields.has(requestField) || (hasField(requestField) && (value === null || value === undefined))) {
+            marked.delete(requestField);
+          } else if (hasField(requestField)) {
+            updated[stateField] = String(value);
+            marked.add(requestField);
+          }
+        }
+        const overriddenFields = (["bonus", "damage"] as const).filter((field) => marked.has(field));
+        if (overriddenFields.length > 0) updated.overriddenFields = overriddenFields;
+        else delete updated.overriddenFields;
+      }
       if (body.abilityMode !== undefined) {
         updated.abilityMode = String(body.abilityMode);
         if (String(body.abilityMode) === "default") updated.ability = "";

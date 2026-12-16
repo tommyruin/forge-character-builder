@@ -15,7 +15,8 @@
  *    the weapon's range setter or "5 ft"; the description is the weapon's
  *    property list ("Ammunition, Two-Handed", "Versatile", ...), with
  *    "Mastery: <Name>" appended when the character has chosen that 2024
- *    weapon's mastery property.
+ *    weapon's mastery property. A typed bonus or damage is kept only when the
+ *    row marks it in `overridden-fields`.
  *  - a weapon owned but never equipped has no row; `createAttack` with
  *    `{mode: "weapon", identifier}` appends one from `getAttackOptions`.
  *  - manual, calculated, and linked-spell rows are appended at the END of the stored list;
@@ -613,6 +614,21 @@ export function attackRollFromText(
 const SPELL_OVERRIDE_FIELDS = ["name", "range", "bonus", "damage", "description"] as const;
 type SpellOverrideField = (typeof SPELL_OVERRIDE_FIELDS)[number];
 
+/**
+ * The generated weapon fields a row records as explicit overrides. A weapon's
+ * name, range, and description are told apart from generated text by value,
+ * but its bonus and damage are rewritten on every pass, so only an explicit
+ * mark can keep a typed value (an ability change alone never sets one).
+ */
+const WEAPON_EXPLICIT_OVERRIDE_FIELDS = ["bonus", "damage"] as const;
+type WeaponExplicitOverrideField = (typeof WEAPON_EXPLICIT_OVERRIDE_FIELDS)[number];
+
+/** The row's explicit bonus/damage overrides, in canonical order. */
+function explicitWeaponOverrides(row: AttackState): WeaponExplicitOverrideField[] {
+  const stored = row.overriddenFields ?? [];
+  return WEAPON_EXPLICIT_OVERRIDE_FIELDS.filter((field) => stored.includes(field));
+}
+
 /** The computation DTO of a calculated row (pinned labels). */
 function computationOf(state: CharacterState, calculation: NonNullable<AttackState["calculation"]>): AttackComputationDto {
   const modifier = abilityModifier(scoreFor(state, calculation.ability));
@@ -655,6 +671,7 @@ function resolveWeaponRow(
 ): ResolvedRow {
   const base = item ? elementById(library, item.itemId) : undefined;
   const effective = item ? effectiveElement(library, item) : undefined;
+  const explicit = explicitWeaponOverrides(row);
   if (item === undefined || base === undefined || base.identity.type !== "Weapon" || effective === undefined) {
     // The item is gone or its element is not in the corpus: fall back to the
     // stored strings (imported rows of unknown items; Big Barb probe).
@@ -665,7 +682,7 @@ function resolveWeaponRow(
       damage: row.damage,
       description: row.description,
       generated: null,
-      overriddenFields: [],
+      overriddenFields: [...explicit],
       ability: row.ability === "" ? null : row.ability,
       defaultAbility: null,
       abilityMode: row.abilityMode,
@@ -744,15 +761,25 @@ function resolveWeaponRow(
   ]);
   const generatedDescription = (value: string): boolean => generatedDescriptions.has(value);
   const generatedRange = (value: string): boolean => value === baseRange || value === declared.range;
+  // Bonus and damage overrides are explicit (see WEAPON_EXPLICIT_OVERRIDE_FIELDS);
+  // the stored text of a row without the mark is an earlier generated pass.
+  const bonusOverridden = explicit.includes("bonus");
+  const damageOverridden = explicit.includes("damage");
   const overriddenFields: string[] = [];
   if (row.name !== "" && row.name !== generated.name) overriddenFields.push("name");
   if (row.range !== "" && !generatedRange(row.range) && row.range !== generated.range) overriddenFields.push("range");
+  if (bonusOverridden) overriddenFields.push("bonus");
+  if (damageOverridden) overriddenFields.push("damage");
   if (row.description !== "" && !generatedDescription(row.description)) overriddenFields.push("description");
+  const bonus = bonusOverridden ? row.attack : generated.bonus;
+  const damage = damageOverridden ? row.damage : damageText;
+  // A typed value rolls as written; what is still generated rolls from its numbers.
+  const typed = bonusOverridden || damageOverridden ? attackRollFromText(row.attack, row.damage) : null;
   return {
     name: row.name === "" ? generated.name : row.name,
     range: row.range === "" || generatedRange(row.range) ? generated.range : row.range,
-    bonus: bonusString(attackTotal),
-    damage: damageText,
+    bonus,
+    damage,
     description: row.description === "" || generatedDescription(row.description) ? description : row.description,
     generated,
     overriddenFields,
@@ -763,13 +790,15 @@ function resolveWeaponRow(
     computation: null,
     mastery,
     roll: {
-      toHit: { modifier: attackTotal, contributions: attackContributions },
-      save: null,
-      damage: [
-        { dice, bonus: damageTotal, type },
-        ...own.extraDamage.map((term) => ({ dice: term.dice, bonus: 0, type: term.type })),
-      ],
-      text: "",
+      toHit: bonusOverridden ? typed!.toHit : { modifier: attackTotal, contributions: attackContributions },
+      save: bonusOverridden ? typed!.save : null,
+      damage: damageOverridden
+        ? typed!.damage
+        : [
+            { dice, bonus: damageTotal, type },
+            ...own.extraDamage.map((term) => ({ dice: term.dice, bonus: 0, type: term.type })),
+          ],
+      text: damageOverridden ? typed!.text : "",
       count: 1,
       usesAmmunition: effectiveSupports(base, own).some((tag) => tag.toUpperCase().endsWith("AMMUNITION")),
     },
@@ -1195,6 +1224,11 @@ function renderAttackNode(row: AttackState, resolved: ResolvedRow, indent: strin
   }
   if (row.kind === "unarmed" && (row.unarmed?.dice ?? "") !== "") {
     attrs.push(`unarmed-dice="${escapeAttr(row.unarmed!.dice)}"`);
+  }
+  // Weapon and unarmed rows write the attribute only when something is
+  // overridden, so rows (and files) without overrides stay byte-identical.
+  if ((row.kind === "weapon" || row.kind === "unarmed") && (row.overriddenFields?.length ?? 0) > 0) {
+    attrs.push(`overridden-fields="${escapeAttr(row.overriddenFields!.join(","))}"`);
   }
   if (row.calculation !== null) {
     attrs.push(`calculation-source="${escapeAttr(row.calculation.source)}"`);

@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
-import { buildAttacksDto, type AttackDto } from "./attacks.js";
+import { buildAttackRolls, buildAttacksDto, type AttackDto } from "./attacks.js";
 import { pendingSelectionRules, selectionOptions } from "../selection/selection.js";
 import { parseSpellAttack } from "../magic/reconcile.js";
 import { applySpellRiders } from "../magic/spell-riders.js";
@@ -660,6 +660,80 @@ describe("attacks DTO", () => {
         damage: "1d6 thunder",
       }),
     );
+  });
+
+  it("keeps a custom weapon bonus and damage through save, export and reload, and resets them on null", async () => {
+    const service = await freshService();
+    const id = service.createCharacter("Custom Weapon Damage").id;
+    setScores(service, id);
+    await makeFighter(service, id);
+    service.addItem(id, { itemId: LONGSWORD, amount: 1, baseElementId: null });
+    service.equipItem(id, service.getInventory(id).items.find((i) => i.name === "Longsword")!.identifier, "primary");
+    const sword = weaponRow(service.getAttacks(id), "Longsword");
+    const generatedDamage = sword.damage;
+    expect(sword.overriddenFields).toEqual([]);
+    // An untouched row writes no override attribute at all.
+    expect(service.exportCharacterXml(id)).not.toContain("overridden-fields");
+
+    // The editor sends damage only while its Custom switch is on, bonus null.
+    const saved = weaponRow(service.updateAttack(id, sword.id, {
+      name: null,
+      range: null,
+      bonus: null,
+      damage: "1d4 piercing",
+      description: null,
+    }), "Longsword");
+    expect(saved.damage).toBe("1d4 piercing");
+    expect(saved.bonus).toBe(sword.bonus);
+    expect(saved.overriddenFields).toEqual(["damage"]);
+    expect(saved.generated!.damage).toBe(generatedDamage);
+    // The Play sheet rolls the typed damage; the bonus still rolls from its numbers.
+    const roll = buildAttackRolls(service.getCharacter(id), await library()).find((row) => row.id === sword.id)!.roll;
+    expect(roll.damage).toEqual([{ dice: "1d4", bonus: 0, type: "piercing" }]);
+    expect(roll.toHit!.modifier).toBe(Number.parseInt(sword.bonus, 10));
+
+    // A later ability change keeps the custom damage and marks nothing new.
+    const explicit = weaponRow(service.updateAttack(id, sword.id, {
+      abilityMode: "explicit",
+      abilityName: "Dexterity",
+    }), "Longsword");
+    expect(explicit.damage).toBe("1d4 piercing");
+    expect(explicit.overriddenFields).toEqual(["damage"]);
+
+    const exported = service.exportCharacterXml(id);
+    expect(exported).toContain('damage="1d4 piercing"');
+    expect(exported).toMatch(/kind="weapon" ability-mode="explicit" overridden-fields="damage"/);
+    const reloaded = await freshService();
+    reloaded.importCharacterXml("custom-weapon-damage", exported);
+    const reread = weaponRow(reloaded.getAttacks("custom-weapon-damage"), "Longsword");
+    expect(reread.damage).toBe("1d4 piercing");
+    expect(reread.overriddenFields).toEqual(["damage"]);
+    expect(reloaded.exportCharacterXml("custom-weapon-damage")).toBe(exported);
+
+    // A custom bonus is kept the same way; resetFields and null each drop one.
+    const both = weaponRow(service.updateAttack(id, sword.id, { bonus: "+9 vs AC", damage: "1d4 piercing" }), "Longsword");
+    expect(both.bonus).toBe("+9 vs AC");
+    expect(both.overriddenFields).toEqual(["bonus", "damage"]);
+    const bonusReset = weaponRow(service.updateAttack(id, sword.id, { resetFields: ["bonus"] }), "Longsword");
+    expect(bonusReset.bonus).toBe(bonusReset.generated!.bonus);
+    expect(bonusReset.overriddenFields).toEqual(["damage"]);
+    service.updateAttack(id, sword.id, { abilityMode: "default" });
+    const reset = weaponRow(service.updateAttack(id, sword.id, { damage: null }), "Longsword");
+    expect(reset.damage).toBe(generatedDamage);
+    expect(reset.overriddenFields).toEqual([]);
+    expect(service.exportCharacterXml(id)).not.toContain("overridden-fields");
+  });
+
+  it("never marks unarmed bonus or damage overridden from an update", async () => {
+    const service = await freshService();
+    const id = service.createCharacter("Unarmed No Custom Damage").id;
+    setScores(service, id);
+    const row = service.createAttack(id, { mode: "unarmed" }).find((a) => a.kind === "unarmed")!;
+    const updated = service.updateAttack(id, row.id, { bonus: "+9", damage: "1d4 cold" }).find((a) => a.id === row.id)!;
+    expect(updated.damage).toBe(row.damage);
+    expect(updated.bonus).toBe(row.bonus);
+    expect(updated.overriddenFields).toEqual([]);
+    expect(service.exportCharacterXml(id)).not.toContain("overridden-fields");
   });
 
   it("hides a row (sheetPosition null, others renumber) and restores it on show", async () => {

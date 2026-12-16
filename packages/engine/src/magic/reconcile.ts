@@ -553,7 +553,8 @@ export interface SpellSaveParse {
 /**
  * Parses a damaging saving-throw spell (Mind Sliver, Sacred Flame, Fireball)
  * from its description. Only an explicit save/damage clause is projected;
- * multi-effect, weapon-rider and deferred-damage spells need a custom row.
+ * multi-effect and deferred-damage spells need a custom row, and weapon-rider
+ * cantrips are recognised by id (WEAPON_RIDER_CANTRIPS).
  * The supports tags can only rule a spell out:
  * the 2014 printing tags saves but never damage, so only a spell tagged as
  * healing and not as damaging is refused on its tags.
@@ -608,6 +609,33 @@ export function parseSpellSave(
     notes: secondaryDamageNotes(text, primary),
   };
 }
+
+/**
+ * Cantrips that turn a weapon into the attack instead of making one of their
+ * own (Shillelagh): neither an attack-roll nor a save clause exists to parse,
+ * so they are recognised by id. While the spell lasts the weapon attacks and
+ * deals damage with the caster's spellcasting ability; `die` is the damage
+ * die at a character level (cantrip upgrades follow the character level, as
+ * the parsed cantrips do).
+ */
+interface WeaponRiderCantrip {
+  die: (characterLevel: number) => string;
+  damageType: string;
+  note: string;
+}
+
+const WEAPON_RIDER_CANTRIPS: Readonly<Record<string, WeaponRiderCantrip>> = {
+  ID_PHB_SPELL_SHILLELAGH: {
+    die: () => "1d8",
+    damageType: "bludgeoning",
+    note: "A club or quarterstaff attack while the spell lasts; a magic weapon's own bonus is not included.",
+  },
+  ID_WOTC_PHB24_SPELL_SHILLELAGH: {
+    die: (level) => (level >= 17 ? "2d6" : level >= 11 ? "1d12" : level >= 5 ? "1d10" : "1d8"),
+    damageType: "Bludgeoning",
+    note: "A club or quarterstaff attack while the spell lasts; the damage can be Force instead, and a magic weapon's own bonus is not included.",
+  },
+};
 
 /**
  * The magic attack-option rows: casters and their attacking spells.
@@ -742,6 +770,36 @@ export function buildMagicAttackOptions(
       if (element === undefined || element.identity.type !== "Spell") continue;
       const info = spellInfo(library, id);
       if (info === null) continue;
+      const rider = WEAPON_RIDER_CANTRIPS[id];
+      if (rider !== undefined) {
+        // A weapon attack made with the spellcasting ability: proficiency plus
+        // that modifier, not the caster's spell attack bonuses.
+        const modifier = abilityModifier(block.ability);
+        spells.push({
+          casterIdentifier: block.identifier,
+          casterName: block.name,
+          spellId: id,
+          spellName: spellDisplayName(info.name, state.spellAliases?.[id]),
+          level: info.level,
+          range: "5 ft",
+          bonus: `${signed(proficiency + modifier)} vs AC`,
+          damage: damageWithBonus(`${rider.die(state.level)} ${rider.damageType}`, modifier),
+          description: textOf(element.descriptionXml),
+          warning: null,
+          beamCount: 1,
+          computation: {
+            attackBonusContributions: [
+              { label: block.ability, value: modifier },
+              { label: "Proficiency", value: proficiency },
+            ],
+            appliedModifiers: [],
+            sourceNotes: [`${block.ability} modifier added to the attack and damage.`, rider.note],
+            attackCount: 1,
+            isPerHit: true,
+          },
+        });
+        continue;
+      }
       // A spell that declares its roll in setters is read from them; every
       // other spell keeps its prose reading. An attack roll wins over a save
       // the same spell also forces (Ice Knife).

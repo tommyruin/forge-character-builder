@@ -394,3 +394,61 @@ describe("a class caster handed an attack spell by the DM", () => {
     expect(rows.at(-1)).toMatchObject({ kind: "spell", source: { spellId: FIRE_BOLT } });
   });
 });
+
+describe("weapon-rider cantrips", () => {
+  const SHILLELAGH_2014 = "ID_PHB_SPELL_SHILLELAGH";
+  const SHILLELAGH_2024 = "ID_WOTC_PHB24_SPELL_SHILLELAGH";
+  const DRUID_2024 = "ID_WOTC_PHB24_CLASS_DRUID";
+  const DRUID_2014 = "ID_WOTC_PHB_CLASS_DRUID";
+
+  it("offers the 2024 Shillelagh with the spellcasting ability and the level's die", () => {
+    // Wisdom 12 (+1) with proficiency 2.
+    const { service, id } = build2024("Shillelagh2024", DRUID_2024, 1);
+    learn(service, id, SHILLELAGH_2024);
+    const option = optionFor(service, id, SHILLELAGH_2024);
+    expect(option).toMatchObject({
+      casterName: "Druid",
+      spellName: "Shillelagh",
+      level: 0,
+      range: "5 ft",
+      bonus: "+3 vs AC",
+      damage: "1d8+1 Bludgeoning",
+      warning: null,
+      beamCount: 1,
+    });
+    expect(option.computation.attackBonusContributions).toEqual([
+      { label: "Wisdom", value: 1 },
+      { label: "Proficiency", value: 2 },
+    ]);
+    // It is a suggestion like any attack cantrip, and its row stays live.
+    const row = service.createAttack(id, {
+      mode: "spell",
+      casterIdentifier: option.casterIdentifier,
+      spellId: option.spellId,
+      name: null, range: null, bonus: null, damage: null, description: null,
+    }).at(-1)!;
+    expect(row).toMatchObject({ kind: "spell", name: "Shillelagh", bonus: "+3 vs AC", damage: "1d8+1 Bludgeoning", overriddenFields: [] });
+    service.setAbilities(id, { ...ABILITIES, wisdom: 16 });
+    for (let level = 2; level <= 5; level++) service.levelUp(id);
+    const later = service.getAttacks(id).find((attack) => attack.id === row.id)!;
+    expect(later.bonus).toBe("+6 vs AC");
+    expect(later.damage).toBe("1d10+3 Bludgeoning");
+  });
+
+  it("offers the 2014 Shillelagh with a d8 at every level", () => {
+    const service = new CharacterService(undefined, library, { rng: seededRng(7) });
+    const id = service.createCharacter("Shillelagh2014").id;
+    service.setAbilities(id, { ...ABILITIES, wisdom: 14 });
+    const rule = pendingSelectionRules(service.getCharacter(id)).find((candidate) => candidate.type === "Class")!;
+    service.setSelection(id, rule.identifier, DRUID_2014);
+    learn(service, id, SHILLELAGH_2014);
+    expect(optionFor(service, id, SHILLELAGH_2014)).toMatchObject({
+      spellName: "Shillelagh",
+      range: "5 ft",
+      bonus: "+4 vs AC",
+      damage: "1d8+2 bludgeoning",
+    });
+    for (let level = 2; level <= 5; level++) service.levelUp(id);
+    expect(optionFor(service, id, SHILLELAGH_2014)).toMatchObject({ bonus: "+5 vs AC", damage: "1d8+2 bludgeoning" });
+  });
+});

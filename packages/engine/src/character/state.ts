@@ -144,6 +144,13 @@ export interface AttackState {
   abilityMode: string;
   description: string;
   calculation: AttackCalculationState | null;
+  /**
+   * FCB extension for weapon and unarmed rows: the generated fields the user
+   * explicitly replaced (the node's `overridden-fields` attribute). Only
+   * `bonus` and `damage` are recorded here; absent on rows without the
+   * attribute. Spell rows keep theirs in `spell.overriddenFields`.
+   */
+  overriddenFields?: string[];
   /** FCB extension for a row linked to a known spell. */
   spell?: {
     casterName: string;

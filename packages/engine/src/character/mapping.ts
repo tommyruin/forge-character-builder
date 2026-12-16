@@ -209,6 +209,12 @@ function mapAttacks(node: Dnd5eNode | null): AttackState[] {
           ? { dice: getAttr(a, "unarmed-dice") ?? "" }
           : undefined,
     };
+    // Weapon and unarmed rows record their explicit bonus/damage overrides in
+    // the same attribute spell rows use; rows without it carry no list.
+    const overriddenAttr = getAttr(a, "overridden-fields");
+    if (row.kind !== "spell" && overriddenAttr !== null) {
+      row.overriddenFields = overriddenAttr.split(",").filter((field) => field !== "");
+    }
     if (row.id === "") {
       row.id = attackDerivedId(row);
     }
@@ -236,6 +242,8 @@ function attackDerivedId(row: AttackState): string {
     row.calculation === null ? null : [row.calculation.source, row.calculation.ability, row.calculation.useProficiency, row.calculation.attackMiscBonus, row.calculation.damageDice, row.calculation.addAbilityToDamage, row.calculation.damageMiscBonus, row.calculation.damageType, row.calculation.casterIdentifier],
     row.spell === undefined ? null : [row.spell.casterName, row.spell.spellId, ...row.spell.overriddenFields],
     row.unarmed === undefined ? null : [row.unarmed.dice],
+    // Appended only when present so rows without overrides keep their ids.
+    ...(row.overriddenFields === undefined || row.overriddenFields.length === 0 ? [] : [row.overriddenFields]),
   ].join("\u0000");
   return md5Hex(payload);
 }
