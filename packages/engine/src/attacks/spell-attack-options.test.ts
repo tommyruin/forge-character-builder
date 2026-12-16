@@ -133,6 +133,39 @@ describe("the 2024 attack-roll wording", () => {
   });
 });
 
+describe("dice riders on the damage", () => {
+  const HIT = "<p>Make a ranged attack roll against the target. On a hit, the target takes 1d6 Cold damage.</p>";
+  const RIDER = "If you roll a 6 on a d6 for this spell, you can roll another d6 and add it to the damage.";
+
+  it("quotes a rider sentence once, in the same form as secondary damage", () => {
+    expect(parseSpellAttack(`${HIT}<p>${RIDER}</p>`, 1)!.notes).toEqual([`Also in the description: ${RIDER}`]);
+  });
+
+  it("adds nothing to a plain-damage cantrip", () => {
+    const text = `${HIT}<p><b><i>Cantrip Upgrade.</i></b> The damage increases by 1d6 when you reach levels 5 (2d6), 11 (3d6), and 17 (4d6).</p>`;
+    expect(parseSpellAttack(text, 1)!.notes).toEqual([]);
+  });
+
+  it("does not repeat the primary hit when the rider sits inside it", () => {
+    const text =
+      "<p>Make a ranged attack roll against the target. On a hit, the target takes 1d6 Cold damage, and on a 6 you " +
+      "can roll another d6 and add it to the damage.</p>";
+    expect(parseSpellAttack(text, 1)!.notes).toEqual([]);
+  });
+
+  it("quotes a rider on a saving-throw spell, but not a modifier added to the damage", () => {
+    const text =
+      "<p>The target must succeed on a Dexterity saving throw or take 1d6 Fire damage. You add your spellcasting " +
+      `ability modifier to the damage. ${RIDER}</p>`;
+    expect(parseSpellSave(text, 1)!.notes).toEqual([`Also in the description: ${RIDER}`]);
+  });
+
+  it("notes Sorcerous Burst's exploding die from the corpus", () => {
+    const notes = parseSpellAttack(descriptionOf(SORCEROUS_BURST).xml, 1)!.notes;
+    expect(notes.some((note) => /roll another d8/.test(note))).toBe(true);
+  });
+});
+
 describe("saving-throw damage spells", () => {
   it.each([
     "ID_PHB_SPELL_GEAS", "ID_WOTC_PHB24_SPELL_GEAS",

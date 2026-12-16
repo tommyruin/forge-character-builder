@@ -401,6 +401,14 @@ const DAMAGE_UPCAST = /\bincreases by (\d+d\d+) for (?:each|every) (?:spell )?sl
 /** Any dice-plus-type damage clause, for spotting secondary damage sentences. */
 const DAMAGE_CLAUSE = /\b\d+d\d+(?: ?\+ ?\d+d\d+)?(?: (?:[\w-]+ )?[\w-]+)? damage\b/gi;
 
+/**
+ * A dice rider on the damage with no "NdN ... damage" clause of its own: "you
+ * can roll another d8, and add it to the damage", and the cap that follows it,
+ * "the number of these d8s you can add to the spell's damage". Adding a modifier
+ * ("add your spellcasting ability modifier to the damage") is not a rider.
+ */
+const DICE_RIDER = /\broll another d\d+\b|\badd (?:(?:it|them|\d+d\d+) )?to the (?:spell's )?damage\b/gi;
+
 interface PrimaryDamage {
   dice: string;
   type: string;
@@ -468,13 +476,25 @@ function sentenceAt(text: string, index: number): string {
   return text.slice(start, end).trim();
 }
 
-/** Damage clauses outside the primary hit, each quoted once as a note. */
+/**
+ * Damage clauses outside the primary hit, and dice riders outside the primary
+ * hit's sentence, each sentence quoted once as a note in text order.
+ */
 function secondaryDamageNotes(text: string, primary: PrimaryDamage | null): string[] {
-  const notes: string[] = [];
-  const seen = new Set<string>();
+  const indexes: number[] = [];
   for (const match of text.matchAll(DAMAGE_CLAUSE)) {
     const index = match.index ?? 0;
     if (primary !== null && index >= primary.start && index < primary.end) continue;
+    indexes.push(index);
+  }
+  const primarySentence = primary === null ? null : sentenceAt(text, primary.start);
+  for (const match of text.matchAll(DICE_RIDER)) {
+    const index = match.index ?? 0;
+    if (sentenceAt(text, index) !== primarySentence) indexes.push(index);
+  }
+  const notes: string[] = [];
+  const seen = new Set<string>();
+  for (const index of indexes.sort((left, right) => left - right)) {
     const sentence = sentenceAt(text, index);
     if (seen.has(sentence)) continue;
     seen.add(sentence);
