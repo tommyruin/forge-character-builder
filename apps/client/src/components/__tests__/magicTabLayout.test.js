@@ -269,26 +269,20 @@ describe('MagicTab compact layout', () => {
     // Magic Initiate and its kin project as a slotless "feature" caster:
     // nothing to prepare and nothing to remove. The prepare counter, the
     // Prepared column and the toggles all key off requiresPreparation, which a
-    // feature caster never sets; the remove action and the caption are the two
-    // that need the kind guard.
+    // feature caster never sets; the caption is what needs the kind guard.
     expect(source).toContain("activeCaster.kind === 'feature'");
     expect(source).toContain('Granted by feature. Always ready.');
-    expect(source).toMatch(
-      /activeCaster\.kind !== 'feature' \|\|[\s\S]*?dmSpellIds\.has\(spell\.id\)/,
-    );
+    // Remove follows the engine's per-row DM-grant mark, which a feature
+    // caster's spells never carry.
+    expect(source).toContain('spell.dmGrant === true');
     expect(source).toContain('Free casting: ${spell.usage}');
   });
 
-  it('keeps the remove action on the DM-grant block', () => {
-    // A character with no class caster gets the engine's "Additional Spells"
-    // block for spells the DM granted. It reports kind "feature" (no slots,
-    // nothing to prepare), so the feature guard above would have hidden the
-    // remove action that is the whole point of the block.
+  it('captions the DM-grant block as granted spells', () => {
+    // The engine's "Additional Spells" block reports kind "feature" (no
+    // slots, nothing to prepare); its rows carry the DM-grant mark, so they
+    // keep Remove, and its caption does not claim a feature granted them.
     expect(source).toContain("const GRANTED_CASTER_NAME = 'Additional Spells'");
-    expect(source).toMatch(
-      /activeCaster\.name === GRANTED_CASTER_NAME\s*\)\s*&&\s*dmSpellIds\.has\(spell\.id\)/,
-    );
-    // ...and its caption does not claim a feature granted them.
     expect(source).toContain('Granted spells. Always ready.');
   });
 

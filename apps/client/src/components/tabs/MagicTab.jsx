@@ -34,10 +34,10 @@ import {
 const canAddSpell = typeof api.characters.addSpell === 'function';
 // Spells made on the character live in its own pack (the same capability as custom features).
 const canCustom = typeof api.characters.saveCustomDraft === 'function';
-// The banner the engine projects DM grants under when the character has no
-// class caster to carry them (GRANTED_CASTER_NAME in magic/dto.ts). It reports
-// kind "feature" — it has no slots and nothing to prepare — but unlike a feat's
-// caster its spells ARE DM grants, so they keep their remove action.
+// The banner the engine projects DM grants under when no class caster's list
+// carries them (GRANTED_CASTER_NAME in magic/dto.ts). It reports kind
+// "feature" — it has no slots and nothing to prepare — but its spells are DM
+// grants, so its caption says so rather than naming a feature.
 const GRANTED_CASTER_NAME = 'Additional Spells';
 /** The engine's usage for a feature spell cast without a slot and without limit. */
 const AT_WILL_USAGE = 'At will, no slot';
@@ -222,7 +222,6 @@ export default function MagicTab() {
   const [aliasDialog, setAliasDialog] = useState(null);
   const [missingSpells, setMissingSpells] = useState([]);
   const [spellLevelTab, setSpellLevelTab] = useState(null); // active spell-level tab in the caster list
-  const [dmGrants, setDmGrants] = useState([]); // DM/homebrew grants (local engine only), for per-spell Remove
   const [libraryRefreshing, setLibraryRefreshing] = useState(false);
   const [libraryRefreshError, setLibraryRefreshError] = useState(null);
   const [libraryRefreshAttempt, setLibraryRefreshAttempt] = useState(0);
@@ -362,27 +361,6 @@ export default function MagicTab() {
     applyCasters,
   ]);
 
-  // DM/homebrew spell grants on this character — refetched when the caster list changes so
-  // add/remove reflect immediately; drives the per-spell Remove control (local engine only).
-  useEffect(() => {
-    if (!canAddSpell) return undefined;
-    let alive = true;
-    api.characters
-      .dmGrants(id)
-      .then((g) => {
-        if (alive) setDmGrants(g || []);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [id, casters]);
-  // Granted spells belong to no single caster (they ride in <additional>), so
-  // ownership is keyed by spell id alone.
-  const dmSpellIds = new Set(
-    dmGrants.filter((g) => g.kind === 'spell').map((g) => g.id),
-  );
-
   const rulesetMode = detail?.rulesetMode;
   const customServices = useMemo(
     () => (canCustom ? makeCustomServices({ api, store: localStore, id, run, ruleset: rulesetMode }) : null),
@@ -431,7 +409,7 @@ export default function MagicTab() {
     }
   };
 
-  const removeGrantedSpell = async (caster, spell) => {
+  const removeGrantedSpell = async (spell) => {
     const updated = await run(
       () => api.characters.removeSpell(id, spell.id),
       { invalidateSelectionOptions: false },
@@ -928,14 +906,13 @@ export default function MagicTab() {
                           (s) => s.level === activeSpellLevel(activeCaster),
                         )
                         .map((spell) => {
-                          // A feat or trait caster's spells come from the
-                          // feature that granted them, never from a DM grant,
-                          // so they carry no remove action. The DM-grant block
-                          // is the exception: it exists only to hold them.
+                          // The engine marks a DM grant on the one row that
+                          // holds it (the caster it names, the first class
+                          // list carrying it, or the Additional Spells block),
+                          // so another caster knowing the same spell, or a
+                          // feature caster, carries no remove action.
                           const isDmGranted =
-                            (activeCaster.kind !== 'feature' ||
-                              activeCaster.name === GRANTED_CASTER_NAME) &&
-                            dmSpellIds.has(spell.id);
+                            canAddSpell && spell.dmGrant === true;
                           const classSpell =
                             activeCaster.kind === 'class' &&
                             spell.level > 0 &&
@@ -1066,7 +1043,7 @@ export default function MagicTab() {
                                       aria-label={`Remove ${spell.name}`}
                                       disabled={busy}
                                       onClick={() =>
-                                        removeGrantedSpell(activeCaster, spell)
+                                        removeGrantedSpell(spell)
                                       }
                                     >
                                       Remove

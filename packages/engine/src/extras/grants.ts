@@ -25,6 +25,7 @@ import {
   type RawEdit,
 } from "../selection/selection.js";
 import { engineError } from "../errors.js";
+import { isDmGrantSource } from "../magic/granted-spells.js";
 import {
   isItemRegistrationNode,
   itemOwnedRegistrationIds,
@@ -290,7 +291,7 @@ export function buildDmGrantsDto(state: CharacterState, library: ElementLibrary)
   const out: DmGrantsDto = [];
   if (state.magic !== null) {
     for (const spell of state.magic.additional) {
-      if (!spell.source.startsWith("Additional Spell")) continue;
+      if (!isDmGrantSource(spell.source)) continue;
       const origin = contentOrigin(library, spell.id);
       out.push({
         kind: "spell",

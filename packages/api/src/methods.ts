@@ -166,6 +166,14 @@ export interface KnownSpellDto {
    * a 2014-style grant cast only by the feature's own allowance.
    */
   preparedThrough?: string;
+  /**
+   * Set only on the one row of the spellcasting projection that holds a DM
+   * grant `removeGrantedSpell` can take away: the class caster the grant
+   * names, else the first class caster whose list carries the spell, else the
+   * "Additional Spells" block. The Magic tab offers Remove there; another
+   * caster that knows the same spell leaves it absent.
+   */
+  dmGrant?: true;
 }
 
 export interface SpellcasterDto {

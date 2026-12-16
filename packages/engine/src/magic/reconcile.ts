@@ -11,8 +11,14 @@ import { ordinal, structuredSpellMechanics } from "./structured-spell.js";
 import { spellDisplayName } from "./spell-aliases.js";
 import { featureSpellCasters } from "./feature-casters.js";
 import { casterModifier } from "./caster-modifiers.js";
-import { classCasterSpellIds, grantedCasterIdentifier, partitionAdditionalGrants, GRANTED_CASTER_NAME } from "./dto.js";
-import { additionalSpellPool, grantCasterOf, isGeneratedSpellProxyId } from "./granted-spells.js";
+import {
+  classCasterRows,
+  dmGrantHolders,
+  grantedCasterIdentifier,
+  partitionAdditionalGrants,
+  GRANTED_CASTER_NAME,
+} from "./dto.js";
+import { additionalSpellPool, isDmGrantSource, isGeneratedSpellProxyId } from "./granted-spells.js";
 import type { MagicAdditionalSpell, MagicCasterBlock, MagicSpellEntry, MagicState } from "./state.js";
 
 /**
@@ -665,7 +671,11 @@ export function buildMagicAttackOptions(
   const nameOf = (id: string): string | undefined => library.byId.get(id)?.identity.name;
   // DM grants follow the sheet's partition: a class list that already carries
   // one keeps it, the rest gather in the "Additional Spells" sources below.
-  const classListIds = classCasterSpellIds(state, library, statistics);
+  // Each one sits on the class caster the spellcasting projection shows it on
+  // (`dmGrantHolders` over the same projected lists), so the two cannot drift.
+  const classRows = classCasterRows(state, library, statistics);
+  const classListIds = new Set(classRows.flatMap((row) => [...row.spellIds]));
+  const grantHolders = dmGrantHolders(state, classRows);
   const grantPartition = partitionAdditionalGrants(additionalSpellPool(state, library), classListIds, statistics);
   const onListGrantIds = new Set(grantPartition.onList.map((spell) => spell.id));
 
@@ -680,8 +690,9 @@ export function buildMagicAttackOptions(
     spellIds: string[];
   }[] = [];
   // A class caster also casts what its features grant (Draconic Spells'
-  // Chromatic Orb), which never enters `<spells>`, and the first block carries
-  // the DM grants, as the Magic tab lists them. A levelled grant waits for a
+  // Chromatic Orb), which never enters `<spells>`. A DM grant rides on the
+  // caster that holds it and a non-DM `<additional>` entry on the first block,
+  // as the Magic tab lists them. A levelled grant waits for a
   // slot of its level: 2014 prepared="true" lists register before they apply.
   const granted = magic === null ? new Map<string, Set<string>>() : alwaysPreparedSets(state, library);
   for (const [index, block] of (magic?.casters ?? []).entries()) {
@@ -692,13 +703,8 @@ export function buildMagicAttackOptions(
     const grants = [...(granted.get(block.name) ?? [])].filter(
       (id) => (spellInfo(library, id)?.level ?? 0) <= maxSlotLevel,
     );
-    // A grant that names a caster belongs to it; the rest ride on the first.
-    const casterNames = magic!.casters.map((caster) => caster.name);
     const additional = magic!.additional
-      .filter((spell) => {
-        const named = grantCasterOf(spell.source, casterNames);
-        return named === null ? index === 0 : named === block.name;
-      })
+      .filter((spell) => (isDmGrantSource(spell.source) ? grantHolders.get(spell.id) === block.name : index === 0))
       .map((spell) => spell.id)
       .filter((id) => onListGrantIds.has(id));
     sources.push({

@@ -248,6 +248,36 @@ export function namedGrantIds(state: CharacterState, casterName: string): Set<st
   return ids;
 }
 
+/** A class caster row as the DM-grant placement reads it: its name and the spell ids it lists. */
+export interface DmGrantClassRow {
+  name: string;
+  spellIds: ReadonlySet<string>;
+}
+
+/**
+ * The row of the spellcasting projection that holds each DM grant
+ * `removeGrantedSpell` can take away, keyed by spell id (one id carries at
+ * most one grant): the class caster the grant names; else the first class
+ * caster, in projection order, whose list already carries the spell; else
+ * `GRANTED_CASTER_NAME`, the "Additional Spells" block. A named caster whose
+ * list does not show the spell falls through to the same rule. Generated
+ * "Additional ... Spell" item proxies are not here: no `<additional>` entry
+ * backs them, so nothing can remove them.
+ */
+export function dmGrantHolders(state: CharacterState, classRows: readonly DmGrantClassRow[]): Map<string, string> {
+  const holders = new Map<string, string>();
+  const casterNames = (state.magic?.casters ?? []).map((block) => block.name);
+  for (const extra of state.magic?.additional ?? []) {
+    if (holders.has(extra.id) || !isDmGrantSource(extra.source)) continue;
+    const named = grantCasterOf(extra.source, casterNames);
+    const row =
+      (named === null ? undefined : classRows.find((candidate) => candidate.name === named && candidate.spellIds.has(extra.id))) ??
+      classRows.find((candidate) => candidate.spellIds.has(extra.id));
+    holders.set(extra.id, row?.name ?? GRANTED_CASTER_NAME);
+  }
+  return holders;
+}
+
 /** Whether the spellcasting feature projects the full class list (`<list known="true">`). */
 function isFullListCaster(library: ElementLibrary, block: MagicCasterBlock): boolean {
   const feature = library.byId.get(block.source);
@@ -406,6 +436,23 @@ export function buildSpellcastingDto(
   // The class lists decide where additional spells live, so the set is taken
   // before the feature casters join (a feat's pick is not a class list).
   const classListIds = new Set(casters.flatMap((caster) => caster.knownSpells.map((spell) => spell.id)));
+  // Each DM grant is marked on the one row that holds it, so Remove is not
+  // offered on another caster that only knows the same spell.
+  const holders = dmGrantHolders(
+    state,
+    casters.map((caster) => ({ name: caster.name, spellIds: new Set(caster.knownSpells.map((spell) => spell.id)) })),
+  );
+  const grantedIds = new Set<string>();
+  for (const [spellId, holder] of holders) if (holder === GRANTED_CASTER_NAME) grantedIds.add(spellId);
+  for (const [index, caster] of casters.entries()) {
+    if (!caster.knownSpells.some((spell) => holders.get(spell.id) === caster.name)) continue;
+    casters[index] = {
+      ...caster,
+      knownSpells: caster.knownSpells.map((spell) =>
+        holders.get(spell.id) === caster.name ? { ...spell, dmGrant: true as const } : spell,
+      ),
+    };
+  }
   for (const feature of featureCasters) {
     // Generated "Additional ... Spell" item proxies are DM grants; they are
     // partitioned with the rest instead of earning a banner of their own.
@@ -415,7 +462,7 @@ export function buildSpellcastingDto(
   const partition = partitionAdditionalGrants(additionalSpellPool(state, library), classListIds, statistics);
   for (const group of partition.groups) {
     const identifier = grantedCasterIdentifier(partition.groups.length, group.profile);
-    casters.push(grantedCasterDto(casterIds, group.spells, group.profile, identifier));
+    casters.push(grantedCasterDto(casterIds, group.spells, group.profile, identifier, grantedIds));
   }
   return withSpellAliases(casters, state.spellAliases);
 }
@@ -439,21 +486,28 @@ function withSpellAliases(
 }
 
 /**
- * The spell ids every class caster's projected list carries. A caller that
- * has to mirror the additional-spell partition (the attack-option sources)
- * reads them here rather than rebuilding the full-list projection.
+ * Every class caster's projected row: its name and the spell ids its list
+ * carries. A caller that has to mirror the additional-spell partition or the
+ * DM-grant placement (the attack-option sources) reads them here rather than
+ * rebuilding the full-list projection.
  */
+export function classCasterRows(
+  state: CharacterState,
+  library: ElementLibrary,
+  statistics: Readonly<Record<string, number>>,
+): DmGrantClassRow[] {
+  return buildSpellcastingDto(state, library, statistics, new Map())
+    .filter((caster) => caster.kind === "class")
+    .map((caster) => ({ name: caster.name, spellIds: new Set(caster.knownSpells.map((spell) => spell.id)) }));
+}
+
+/** The spell ids every class caster's projected list carries. */
 export function classCasterSpellIds(
   state: CharacterState,
   library: ElementLibrary,
   statistics: Readonly<Record<string, number>>,
 ): Set<string> {
-  const ids = new Set<string>();
-  for (const caster of buildSpellcastingDto(state, library, statistics, new Map())) {
-    if (caster.kind !== "class") continue;
-    for (const spell of caster.knownSpells) ids.add(spell.id);
-  }
-  return ids;
+  return new Set(classCasterRows(state, library, statistics).flatMap((row) => [...row.spellIds]));
 }
 
 /** The header values an additional-spell block prints. */
@@ -598,16 +652,21 @@ function featureCasterDto(
  * carries. Shaped like a feature caster — no slots, nothing to prepare, an
  * attack/DC from proficiency plus the resolved ability — because that is what
  * an additional spell is: always available, and never counted against a
- * preparation limit.
+ * preparation limit. The spells `dmGrantIds` names are DM grants the block
+ * holds and are marked `dmGrant`; an imported proxy's spell is not.
  */
 function grantedCasterDto(
   casterIds: ReadonlyMap<string, string>,
   spells: readonly SpellInfo[],
   profile: AdditionalGrantProfile,
   identifier: string,
+  dmGrantIds: ReadonlySet<string>,
 ): SpellcasterDto {
   const knownSpells = spells
-    .map((info) => toKnownSpellDto(info, { prepared: false, always: true }))
+    .map((info) => ({
+      ...toKnownSpellDto(info, { prepared: false, always: true }),
+      ...(dmGrantIds.has(info.id) ? { dmGrant: true as const } : {}),
+    }))
     .sort((left, right) => left.level - right.level || left.name.localeCompare(right.name));
   return {
     identifier: casterIds.get(identifier) ?? identifier,

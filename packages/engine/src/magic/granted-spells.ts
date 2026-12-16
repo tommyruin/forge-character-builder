@@ -12,7 +12,13 @@ import { spellInfo, type SpellInfo } from "./spelllist.js";
  * block instead.
  */
 
-/** Whether an `<additional>` source follows the DM-grant naming convention. */
+/**
+ * Whether an `<additional>` source follows the DM-grant naming convention:
+ * the one rule for which entries are DM grants, used by the projection, the
+ * attack options, the grants list and `removeGrantedSpell` alike. A feature
+ * grant an importer serialized carries its feature's own name ("Giant Power",
+ * "Armor of Shadows"), which never matches.
+ */
 export function isDmGrantSource(source: string): boolean {
   return /^Additional(?: [A-Za-z]+)* Spell, /.test(source);
 }

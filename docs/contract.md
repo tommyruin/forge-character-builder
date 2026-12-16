@@ -455,12 +455,23 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
     and never counted in `currentPreparedCount`. A grant names no ability, so
     the block reports the character's highest of Intelligence, Wisdom and
     Charisma (ties in that order) — a display default, not a rules claim.
-    Unlike a feat's spells these stay DM grants: `removeGrantedSpell` still
-    removes them, being keyed by spell id and never by caster. Spell cards keep
-    filing granted spells under the `<additional>` entry's own `source`.
+    Unlike a feat's spells these stay DM grants: `removeGrantedSpell` takes
+    one away by spell id (a spell id carries at most one DM grant), deleting
+    only the DM-grant `<additional>` line, never a feature's grant of the same
+    spell. The projection places each DM grant on exactly one row, marked
+    `dmGrant` (below): the class caster the grant names, else the first class
+    caster whose projected list carries the spell, else the "Additional
+    Spells" block. Its attack option comes from that same caster. A generated item proxy's spell has no `<additional>` entry
+    to remove, so it is never marked. Spell cards keep filing granted spells
+    under the `<additional>` entry's own `source`.
 - `KnownSpellDto`: `{id, name, source, isPrepared, isChosen, level, school,
   isRitual, isConcentration, isAlwaysPrepared, castingTime, components, range,
-  duration, description, usage?, usageNote?, grantedBy?, preparedThrough?}`
+  duration, description, usage?, usageNote?, grantedBy?, preparedThrough?,
+  dmGrant?}`
+  - `dmGrant` (`true` when present) is set only on the one row of the
+    spellcasting projection that holds a DM grant `removeGrantedSpell` can
+    remove; the Magic tab shows Remove there. Another caster that knows the
+    same spell (a Wizard's own spellbook copy) leaves it absent.
   - `preparedThrough` is set on a preparing class caster's levelled spell
     (not an always-prepared one) that a feature already lets the character
     cast with their slots (2024 Magic Initiate, the 2024 species' spells, Fey
@@ -601,7 +612,11 @@ engine-defined methods with no counterpart elsewhere. Contract:
   Each is one registration in `registered-count`, like a granted feat.
 - DM ownership is deliberately narrow: only direct top-level grantable nodes
   and `<additional>` spells using the DM source convention are listed or
-  removable. Nested class/selection feats and ASIs are not DM grants.
+  removable. That convention is a source of the form `Additional Spell, {Name}`
+  or `Additional {Word ...} Spell, {Name}` (an `Additional Wizard Spell,
+  {Name}` entry is a DM grant too), optionally ending in ` ({Caster})`; one
+  rule decides it for `getDmGrants`, `removeGrantedSpell`, `dmGrant` and the
+  attack options. A rule-granted spell's feature name never matches it. Nested class/selection feats and ASIs are not DM grants.
   Duplicate additions and multi-ASI requests are atomic: conflict or validation
   failure leaves the entire character unchanged.
 - `registeredElements` entries in the character detail carry `isCustom` and

@@ -38,14 +38,12 @@ describe('DM grant ownership', () => {
     );
   });
 
-  it('identifies granted spells by id alone and offers removal', () => {
-    // Granted spells live in <additional> and carry no caster, so a
-    // caster-qualified key never matches.
-    expect(magicSource).toMatch(
-      /dmGrants\s*\.filter\(\(g\) => g\.kind === 'spell'\)\s*\.map\(\(g\) => g\.id\)/s,
-    );
-    expect(magicSource).toContain('dmSpellIds.has(spell.id)');
-    expect(magicSource).not.toContain('g.casterName');
+  it('offers spell removal on the row the engine marks as the DM grant', () => {
+    // The spellcasting projection marks the one row that holds a DM grant
+    // (`dmGrant`); keying by spell id alone put Remove on every caster that
+    // knew the same spell.
+    expect(magicSource).toContain('spell.dmGrant === true');
+    expect(magicSource).not.toContain('dmSpellIds');
     expect(magicSource).toMatch(/isDmGranted[\s\S]{0,800}removeGrantedSpell\(/);
   });
 });

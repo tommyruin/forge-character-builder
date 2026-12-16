@@ -307,9 +307,11 @@ export function planAddAdditionalSpell(
 
 /**
  * Plans removing a granted spell from `<magic><additional>` (by id). Only
- * entries with the DM-grant source convention ("Additional Spell, {name}")
- * are removable; feature-granted additional spells (e.g. a dragonmark's)
- * are not DM grants (Samurai2 fixture evidence).
+ * entries with the DM-grant source convention (`isDmGrantSource`:
+ * "Additional Spell, {name}", "Additional {caster} Spell, {name}") are
+ * removable; feature-granted additional spells (e.g. a dragonmark's)
+ * are not DM grants (Samurai2 fixture evidence), and a feature grant of the
+ * same spell beside the DM's stays in the file.
  */
 export function planRemoveAdditionalSpell(
   document: Dnd5eDocument,
@@ -325,14 +327,18 @@ export function planRemoveAdditionalSpell(
     throw engineError("not-found", `Spell '${spellId}' is not granted.`);
   }
   const entry = state.magic.additional.find(
-    (spell) => spell.id === spellId && spell.source.startsWith("Additional Spell"),
+    (spell) => spell.id === spellId && isDmGrantSource(spell.source),
   );
   if (entry === undefined) {
     throw engineError("not-found", `Spell '${spellId}' is not granted.`);
   }
+  // The line is picked by the same rule as the entry: an imported file can
+  // also carry a feature's grant of the same spell, which must stay. The
+  // convention's prefix has no characters XML escapes, so the raw attribute
+  // matches as the decoded source does.
   const target = additional.children.find((child) => {
     const attrs = new Map(child.attrs);
-    return child.name === "spell" && attrs.get("id") === spellId;
+    return child.name === "spell" && attrs.get("id") === spellId && isDmGrantSource(attrs.get("source") ?? "");
   });
   const lastOne = additional.children.filter((child) => child.name === "spell").length === 1;
   // Taking the last grant away takes the block it created away with it, so a
