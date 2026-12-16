@@ -560,9 +560,11 @@ export default function MagicTab() {
 
   // A spell a feat or trait also gives (Magic Initiate's level 1 spell on a
   // Druid, who prepares from the whole Druid list) is noted beside its toggle.
-  // Whether preparing it is redundant depends on whether the feature also
-  // lets it be cast with slots (2024) or not (2014); the DTO does not say, so
-  // the toggle stays and the engine refuses the redundant case with a message.
+  // When the feature also lets it be cast with slots (2024 Magic Initiate, Fey
+  // Touched) the engine names it in `preparedThrough` and refuses preparing it,
+  // so that row shows the feature in place of the toggle. A 2014-style grant
+  // is cast only by the feature's own allowance: preparing it adds slot
+  // casting, so the toggle stays beside the note.
   const knownFromFeature = new Map();
   for (const caster of liveCasters) {
     if (caster.kind !== 'feature') continue;
@@ -934,17 +936,33 @@ export default function MagicTab() {
                             (activeCaster.kind !== 'feature' ||
                               activeCaster.name === GRANTED_CASTER_NAME) &&
                             dmSpellIds.has(spell.id);
-                          const knownFrom =
+                          const classSpell =
                             activeCaster.kind === 'class' &&
                             spell.level > 0 &&
-                            !spell.isAlwaysPrepared
+                            !spell.isAlwaysPrepared;
+                          const preparedThrough = classSpell
+                            ? spell.preparedThrough
+                            : undefined;
+                          const knownFrom =
+                            classSpell && !preparedThrough
                               ? knownFromFeature.get(spell.id)
                               : undefined;
+                          // Already prepared through a feature: nothing to do
+                          // here, so the row steps back.
+                          const dimmed =
+                            activeCaster.requiresPreparation &&
+                            Boolean(preparedThrough) &&
+                            !spell.isPrepared;
                           return (
                             <tr
                               key={spell.id}
                               className={
-                                flashSpells.has(spell.id) ? 'is-flash' : ''
+                                [
+                                  flashSpells.has(spell.id) ? 'is-flash' : '',
+                                  dimmed ? 'opacity-70' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')
                               }
                             >
                               <td data-label="Spell">
@@ -1094,6 +1112,29 @@ export default function MagicTab() {
                                       title="Granted as always prepared"
                                     >
                                       Always prepared
+                                    </span>
+                                  ) : preparedThrough ? (
+                                    <span className="inline-flex items-center justify-end gap-1">
+                                      <span
+                                        className="fcb-muted-copy text-xs"
+                                        data-testid="spell-prepared-through"
+                                        title={`${preparedThrough} already lets you cast this spell with your spell slots.`}
+                                      >
+                                        Prepared through {preparedThrough}
+                                      </span>
+                                      {spell.isPrepared && (
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          title="Unprepare it here to free a prepared spell"
+                                          onClick={() =>
+                                            togglePrepared(activeCaster, spell)
+                                          }
+                                          className="fcb-button"
+                                        >
+                                          Unprepare
+                                        </button>
+                                      )}
                                     </span>
                                   ) : knownFrom ? (
                                     <span className="inline-flex items-center justify-end gap-1">

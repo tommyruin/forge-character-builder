@@ -405,7 +405,10 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
       }
       // A cantrip or free spell with nothing to roll is not an action at the table.
       if (spell.level === 0 && rolls.length === 0) continue;
-      const freeCasts = spell.level === 0 ? null : parseFreeCasts(spell.usage);
+      // A feature that casts the spell at will without a slot (an invocation's
+      // Mage Armor) has no count to track: that way of casting spends nothing.
+      const atWill = spell.level > 0 && spell.usage === AT_WILL_USAGE;
+      const freeCasts = spell.level === 0 || atWill ? null : parseFreeCasts(spell.usage);
       const rider = isSustained(spell.duration) && option === undefined ? parseSpellRider(element?.descriptionXml) : null;
       const pointLevels = usesPoints && spell.level > 0 && caster.resource.mode === "spellPoints"
         ? caster.resource.costs
@@ -418,11 +421,10 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
             // Any slot casts any spell the character knows, Pact Magic slots included.
             .filter((slot) => slot.level >= spell.level)
             .map((slot) => ({ pool: slot.pool, level: slot.level }));
-      if (spell.usage === AT_WILL_USAGE) notes.push("Also castable at will without a slot.");
-      else if (spell.usage && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
+      if (spell.usage && spell.usage !== AT_WILL_USAGE && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
       if (spell.usageNote) notes.push(spell.usageNote);
       const scaling = setterOf(input.library, spell.id, "spell slot scaling") ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
-      const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null;
+      const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null || atWill;
       out.push({
         id,
         label,
@@ -440,6 +442,7 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
           ...(spell.level > 0 ? { slots: usable, spellLevel: spell.level } : {}),
           ...(pointLevels.length > 0 ? { points: pointLevels } : {}),
           ...(freeCasts !== null ? { freeCasts } : {}),
+          ...(atWill ? { atWill: true } : {}),
           ...(spell.isRitual && spell.level > 0 ? { ritual: true } : {}),
           ...(scaling !== undefined && castable ? { perSlotLevel: scaling } : {}),
           ...(upcast.count > 0 && castable ? { perSlotCount: upcast.count } : {}),

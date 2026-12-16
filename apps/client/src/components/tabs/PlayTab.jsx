@@ -365,9 +365,12 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
 // ---- Actions ----------------------------------------------------------------
 
 // The ways a levelled spell can be paid for right now, in the order a player reaches for them:
-// a cast that needs no slot, then slots or spell points from the lowest level, then as a ritual.
+// at will (spending nothing), a cast that needs no slot, then slots or spell points from the
+// lowest level, then as a ritual.
 function castWays(action, state, sheet) {
   const ways = [];
+  // A feature that casts it at will has no count: like a ritual, that way spends nothing.
+  if (action.options.atWill) ways.push({ key: 'at-will', label: 'At will (no slot)', choice: {} });
   const free = action.options.freeCasts;
   if (free) {
     const key = freeCastKey(free.recharge, action.id);
@@ -396,7 +399,7 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
   const ways = castWays(action, state, sheet);
   const [wayKey, setWayKey] = useState('');
   const way = ways.find((entry) => entry.key === wayKey) ?? ways[0];
-  const needsSlot = action.options.slots !== undefined || action.options.points !== undefined || action.options.freeCasts !== undefined;
+  const needsSlot = action.options.slots !== undefined || action.options.points !== undefined || action.options.freeCasts !== undefined || action.options.atWill === true;
   const stacks = action.options.ammunition ?? [];
   const stack = stacks.find((entry) => entry.identifier === state.ammoFor[action.id]) ?? stacks[0];
   const spent = action.kind === 'feature' && action.detail.startsWith('0 of');

@@ -273,6 +273,10 @@ export function buildSpellcastingDto(
   if (magic === null && featureCasters.length === 0) return [];
   const always = alwaysPreparedSets(state, library);
   const usages = alwaysPreparedUsages(state, library);
+  // The spells a feature already lets the character cast with their slots
+  // (2024 Magic Initiate, Fey Touched): setPrepared refuses preparing them on a
+  // class caster, so its rows say so.
+  const featureGranted = featureCasters.length === 0 ? new Map<string, string>() : featureGrantedSpells(state, library);
   const proficiency = statistics["proficiency"] ?? 0;
   const abilityModifier = (ability: string): number => {
     const key = `${ability.toLowerCase()}:modifier`;
@@ -374,7 +378,12 @@ export function buildSpellcastingDto(
       const spell = toKnownSpellDto(info, flags.get(info.id) ?? { prepared: false, always: alwaysSet.has(info.id) });
       const declared = casterUsages?.get(info.id);
       const usage = declared === undefined ? null : resolvedUsage(declared.usage, statistics);
-      return usage === null ? spell : { ...spell, usage, ...(declared?.note === undefined ? {} : { usageNote: declared.note }) };
+      const through = requiresPreparation && info.level > 0 && !spell.isAlwaysPrepared ? featureGranted.get(info.id) : undefined;
+      return {
+        ...spell,
+        ...(usage === null ? {} : { usage, ...(declared?.note === undefined ? {} : { usageNote: declared.note }) }),
+        ...(through === undefined ? {} : { preparedThrough: through }),
+      };
     });
 
     casters.push({

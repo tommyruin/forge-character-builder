@@ -378,6 +378,26 @@ describe("performing an action", () => {
     expect(rested).toMatchObject({ freeCastsUsed: {}, spellPointsUsed: 0 });
   });
 
+  it("casts an at-will spell with nothing spent: no slot, no slotless cast, no engine cost", async () => {
+    const ctx = context();
+    const ward = action({
+      id: "spell:ward",
+      kind: "spell",
+      label: "Shade Ward",
+      sustained: true,
+      options: { slots: [{ pool: "spell", level: 1 }], spellLevel: 1, atWill: true },
+    });
+    // The at-will way of casting carries an empty choice, as a ritual does.
+    const result = await performAction(ward, { part: "cast" }, ctx);
+    const state = ctx.store.getSnapshot().state;
+    expect(state.slotsUsed).toEqual({});
+    expect(state.freeCastsUsed).toEqual({});
+    expect(state.castLevels["spell:ward"]).toBeUndefined();
+    expect(state.active.map((entry) => entry.id)).toEqual(["spell:ward"]);
+    expect(ctx.engine.calls).toEqual([]);
+    expect(result.applied).toEqual(["Cast Shade Ward"]);
+  });
+
   it("adds a running mark's dice to weapon damage, doubled on a critical hit", async () => {
     const ctx = context(undefined, undefined, fixedRng(3));
     const sword = action({

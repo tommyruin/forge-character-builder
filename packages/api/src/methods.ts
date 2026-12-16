@@ -159,6 +159,13 @@ export interface KnownSpellDto {
    * own book, and mark it when it is custom content.
    */
   grantedBy?: { elementId: string; name: string; isCustom: boolean };
+  /**
+   * On a class caster's levelled spell: the feature that already lets this
+   * caster cast the spell with its slots (2024 Magic Initiate, Fey Touched),
+   * so preparing it is refused. Absent when the spell can be prepared, and for
+   * a 2014-style grant cast only by the feature's own allowance.
+   */
+  preparedThrough?: string;
 }
 
 export interface SpellcasterDto {

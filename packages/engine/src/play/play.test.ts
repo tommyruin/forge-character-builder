@@ -10,7 +10,9 @@ import type { PlayActionSpec, PlaySheetDto } from "@forge-cb/api";
 import { attackRollFromText, buildAttackRolls, parseDamageText } from "../attacks/attacks.js";
 import { replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
 import { parseElementsFile } from "../content/parser.js";
-import { buildFighter3, buildWizard4, sharedLibrary } from "../testing/character-factory.js";
+import { CharacterService } from "../character/service.js";
+import { pendingSelectionRules, type SelectionRule } from "../selection/selection.js";
+import { buildFighter3, buildWizard4, seededRng, sharedLibrary } from "../testing/character-factory.js";
 import { itemUse } from "./item-effects.js";
 import { isSustained } from "./play-sheet.js";
 import { parseFreeCasts, parseSpellDartCount, parseSpellHealing, parseSpellPlainDamage, parseSpellRider, parseSpellTempHp, parseSpellUpcast } from "./spell-healing.js";
@@ -240,6 +242,35 @@ describe("play sheet", () => {
       expect(spell.options.slots !== undefined).toBe(levelled);
       if (levelled) expect(spell.options.slots!.length).toBeGreaterThan(0);
     }
+  });
+
+  it("offers an at-will feature spell with no slot and no count to spend", () => {
+    const service = new CharacterService(undefined, library, { rng: seededRng(7) });
+    const id = service.createCharacter("PlayAtWill").id;
+    service.setRulesetMode(id, "2024");
+    const pick = (match: (rule: SelectionRule) => boolean, elementId: string): void => {
+      const rule = pendingSelectionRules(service.getCharacter(id)).find((candidate) => match(candidate) && !candidate.hasSelection);
+      if (rule === undefined) throw new Error(`no pending rule for ${elementId}`);
+      service.setSelection(id, rule.identifier, elementId);
+    };
+    pick((rule) => rule.type === "Race", "ID_WOTC_PHB24_RACE_HUMAN");
+    pick((rule) => rule.type === "Class", "ID_WOTC_PHB24_CLASS_WARLOCK");
+    service.levelUp(id);
+    pick(
+      (rule) => rule.name === "Eldritch Invocation (Warlock 1)",
+      "ID_WOTC_PHB24_CLASS_FEATURE_ELDRITCH_INVOCATION_ARMOR_OF_SHADOWS",
+    );
+
+    const sheet = service.getPlaySheet(id);
+    const feature = sheet.actions.find(
+      (entry) => entry.sourceId === "ID_WOTC_PHB24_SPELL_MAGE_ARMOR" && entry.detail.includes("Armor of Shadows"),
+    );
+    if (feature === undefined) throw new Error("no Mage Armor action from Armor of Shadows");
+    expect(feature.options.atWill).toBe(true);
+    expect(feature.options.freeCasts).toBeUndefined();
+    expect(feature.notes.join(" ")).not.toMatch(/at will/i);
+    // An ordinary slot spell is not at will.
+    expect(sheet.actions.filter((entry) => entry.kind === "spell" && entry !== feature).some((entry) => entry.options.atWill)).toBe(false);
   });
 
   it("marks a spell that lasts as cast once and used freely", () => {

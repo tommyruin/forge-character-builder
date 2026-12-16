@@ -104,6 +104,12 @@ export interface PlayActionOptions {
   points?: Array<{ level: number; points: number }>;
   /** Casts that need no slot, and when they come back. */
   freeCasts?: { max: number; recharge: "short" | "long" };
+  /**
+   * A feature lets the character cast this spell at will, without a slot
+   * (an invocation's Mage Armor): casting it that way spends nothing, so it
+   * has no count to track.
+   */
+  atWill?: boolean;
   /** Extra attacks, darts or rays for each slot level above the spell's own. */
   perSlotCount?: number;
   /**

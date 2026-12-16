@@ -442,14 +442,15 @@ describe("caster-less spell grants", () => {
     // is at-will rather than a per-rest allowance.
     expect(feature.knownSpells[0]!.usage).toBe("At will, no slot");
 
-    // The Play tab reads no count from it: no free-cast tracker, one note.
+    // The Play tab reads no count from it: no free-cast tracker, but an
+    // at-will way of casting it, so no note stands in for one.
     const play = service.getPlaySheet(id);
     const casts = play.actions.filter((action) => action.sourceId === MAGE_ARMOR);
     expect(casts.length).toBeGreaterThan(0);
     for (const cast of casts) {
       expect(cast.options?.freeCasts).toBeUndefined();
-      expect(cast.notes).toContain("Also castable at will without a slot.");
-      expect(cast.notes.join(" ")).not.toContain("At will, no slot");
+      expect(cast.options?.atWill).toBe(true);
+      expect(cast.notes.join(" ")).not.toMatch(/at will/i);
     }
   });
 
@@ -525,8 +526,13 @@ describe("a full-list caster whose feat gives a spell from the same list", () =>
   it("refuses to prepare the feat's spell again, but prepares the rest", () => {
     const { service, id } = clericWithClericInitiate("ClericClericMI");
     const cleric = clericOf(service, id);
-    // The class list still carries it: the client dims it, naming the feat.
-    expect(cleric.knownSpells.some((spell) => spell.id === CURE_WOUNDS)).toBe(true);
+    // The class list still carries it, naming the feat that prepares it, so
+    // the client shows that in place of a Prepare switch.
+    const cure = cleric.knownSpells.find((spell) => spell.id === CURE_WOUNDS);
+    expect(cure?.preparedThrough).toBe("Magic Initiate (Cleric)");
+    // The rest of the list, and the feat's cantrips, can still be prepared or need nothing.
+    expect(cleric.knownSpells.find((spell) => spell.id === BLESS)?.preparedThrough).toBeUndefined();
+    expect(cleric.knownSpells.filter((spell) => spell.level === 0).some((spell) => spell.preparedThrough !== undefined)).toBe(false);
 
     expect(() => service.setPrepared(id, cleric.identifier, { spellId: CURE_WOUNDS, prepared: true })).toThrow(
       expect.objectContaining({ code: "conflict", message: expect.stringContaining("through Magic Initiate (Cleric)") }),
@@ -597,6 +603,8 @@ describe("a 2014 full-list caster whose Magic Initiate gives a spell from its li
     expect(feature.knownSpells.map((spell) => spell.id)).toContain(CURE_WOUNDS_2014);
     const druid = casters.find((caster) => caster.kind === "class")!;
     expect(druid.knownSpells.map((spell) => spell.id)).toContain(CURE_WOUNDS_2014);
+    // The feat casts it by its own allowance only, so nothing says it is prepared already.
+    expect(druid.knownSpells.find((spell) => spell.id === CURE_WOUNDS_2014)?.preparedThrough).toBeUndefined();
     const after = service.setPrepared(id, druid.identifier, { spellId: CURE_WOUNDS_2014, prepared: true });
     const cure = after.find((caster) => caster.kind === "class")!.knownSpells.find((spell) => spell.id === CURE_WOUNDS_2014);
     expect(cure?.isPrepared).toBe(true);

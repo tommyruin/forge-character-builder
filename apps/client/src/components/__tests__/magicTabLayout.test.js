@@ -320,15 +320,16 @@ describe('MagicTab compact layout', () => {
   });
 
   it('notes a class spell a feature also gives beside its Prepare toggle', () => {
-    // Magic Initiate on a Druid: the class list still carries the feat's
-    // spell. Whether preparing it is redundant (2024) or adds slot casting
-    // (2014) is the engine's call, so the toggle stays beside the note, which
-    // names the feature from the feature caster's grantedBy.
+    // 2014 Magic Initiate on a Druid: the class list still carries the feat's
+    // spell and preparing it adds slot casting, so the toggle stays beside the
+    // note, which names the feature from the feature caster's grantedBy. A
+    // 2024 grant the engine marks with preparedThrough takes the other branch
+    // (preparedThrough.test.jsx).
     expect(source).toMatch(
       /if \(caster\.kind !== 'feature'\) continue;[\s\S]*?spell\.grantedBy\?\.name/,
     );
     expect(source).toMatch(
-      /activeCaster\.kind === 'class' &&\s*spell\.level > 0 &&\s*!spell\.isAlwaysPrepared\s*\?\s*knownFromFeature\.get\(spell\.id\)/,
+      /classSpell && !preparedThrough\s*\?\s*knownFromFeature\.get\(spell\.id\)/,
     );
     expect(source).toContain('data-testid="spell-known-from-feature"');
     expect(source).toContain('Known from {knownFrom}');
