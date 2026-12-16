@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CustomEntryDraft, CustomPackDraft, EngineClient, TrackerDef } from "@forge-cb/api";
+import type { ContentElementsQueryDto, CustomEntryDraft, CustomPackDraft, EngineClient, TrackerDef } from "@forge-cb/api";
 import { createEngineApi, type EngineTransportOptions } from "../engineTransport.js";
 
 // A host's users may hold packages written under its earlier format token;
@@ -773,6 +773,20 @@ describe("typed FCB nested adapter", () => {
         equipmentOnly: false,
       },
     ]);
+  });
+
+  it("sends the canonical paging and source fields, never their aliases, in a closed query", async () => {
+    // A closed query has no index signature: a misspelt filter is a type error, not a field the engine ignores.
+    const closed: string extends keyof ContentElementsQueryDto ? false : true = true;
+    expect(closed).toBe(true);
+    const { client, calls } = fakeClient();
+    const api = createEngineApi({ client, store: fakeStore() });
+
+    await api.content.elements({ source: "Synthetic Tome", skip: 20, take: 10 });
+
+    const query = calls.find(([method]) => method === "contentElements")?.[1];
+    expect(query).toMatchObject({ source: "Synthetic Tome", skip: 20, take: 10 });
+    for (const alias of ["sourceId", "offset", "limit"]) expect(query).not.toHaveProperty(alias);
   });
 
   it("leaves an unset character and sort out of the content query, as the contract has them", async () => {

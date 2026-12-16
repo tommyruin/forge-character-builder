@@ -48,36 +48,16 @@ type LevelUpMode = MethodArgs<"levelUp">[1]["mode"];
 type DelevelMode = MethodArgs<"delevel">[1]["mode"];
 type AttackDirection = MethodArgs<"moveAttack">[2]["direction"];
 
-/** The fields a contract DTO declares, without the open index signature it extends. */
-type DeclaredFields<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
-
 /**
- * The fields the engine's content query reads (`contentQuery` in the engine's
- * worker handlers) that `ContentElementsQueryDto` leaves to its index
- * signature. Declaring them makes the query a closed type, so a misspelt or
- * dropped filter is a type error instead of a field the engine never sees.
+ * What callers pass to `content.elements`: the contract's query without the
+ * paging and source aliases (the request sends the canonical `skip`, `take`
+ * and `source`). The shopping filters may arrive unset (null, or an empty
+ * field's text) and are sent only when set.
  */
-type ContentElementsScopeFields = {
-  type?: string | null;
-  source?: string | null;
-  search?: string | null;
-  skip?: number;
-  take?: number;
-  equipSetter?: string | null;
-  itemCategory?: string | null;
-  /** "2014", "2024" or "shared" scope the results; anything else ("all") leaves them unscoped. */
-  ruleset?: string | null;
-  equipmentOnly?: boolean;
-};
-
-/** The wire request `content.elements` sends: the contract's declared fields and the scope fields. */
-type ContentElementsRequest = DeclaredFields<ContentElementsQueryDto> & ContentElementsScopeFields;
-
-/**
- * What callers pass to `content.elements`. The shopping filters may arrive
- * unset (null, or an empty field's text) and are sent only when set.
- */
-export type ContentElementsParams = Omit<ContentElementsRequest, "equipmentKind" | "rarity" | "proficiency" | "maxPriceGp"> & {
+export type ContentElementsParams = Omit<
+  ContentElementsQueryDto,
+  "offset" | "limit" | "sourceId" | "equipmentKind" | "rarity" | "proficiency" | "maxPriceGp"
+> & {
   equipmentKind?: string | null;
   rarity?: string | null;
   proficiency?: ContentElementsQueryDto["proficiency"] | null;
@@ -371,7 +351,7 @@ function definedFields<T extends object>(fields: Exhaustive<T>): T {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as T;
 }
 
-type EquipmentShoppingFilters = Pick<ContentElementsRequest, "equipmentKind" | "rarity" | "proficiency" | "maxPriceGp">;
+type EquipmentShoppingFilters = Pick<ContentElementsQueryDto, "equipmentKind" | "rarity" | "proficiency" | "maxPriceGp">;
 
 // The item browser's shopping filters, sent only when set: the engine treats any
 // present `maxPriceGp` (null included) as a request for priced equipment only.
@@ -1458,7 +1438,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       if (signal?.aborted) throw abortError();
       // Every field the engine reads is written out here: one the contract
       // declares and this request leaves out is a type error.
-      const request = definedFields<ContentElementsRequest>({
+      const request = definedFields<ContentElementsQueryDto>({
         type: params.type ?? null,
         source: params.source ?? null,
         search: params.search ?? null,
@@ -1471,6 +1451,10 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         characterId: typeof params.characterId === "string" ? params.characterId : undefined,
         equipmentOnly: Boolean(params.equipmentOnly),
         sort: params.sort === "name" || params.sort === "source" ? params.sort : undefined,
+        // The aliases stay off the wire: the request sends the canonical fields above.
+        sourceId: undefined,
+        offset: undefined,
+        limit: undefined,
         ...equipmentShoppingFilters(params),
       });
       const engine = await unlessAborted(signal, ensureContentReady());

@@ -1,6 +1,7 @@
 import {
   startEngineWorker,
   type CharacterSourcesDto,
+  type ContentElementsQueryDto,
   type EngineMethodHandlers,
   type SetCharacterSourcesResultDto,
   type SourceGroupDto,
@@ -168,7 +169,7 @@ function normalizeSourceIds(sourceIds: readonly string[]): string[] {
 }
 
 /** The character named by a query's `characterId`, when present. */
-function characterFromQuery(service: CharacterService, query: WireObject): CharacterState | undefined {
+function characterFromQuery(service: CharacterService, query: ContentElementsQueryDto): CharacterState | undefined {
   const characterId = query.characterId;
   if (typeof characterId !== "string" || characterId === "") return undefined;
   return service.getCharacter(characterId);
@@ -247,7 +248,12 @@ function compareContentElements(sort: "name" | "source"): (left: ParsedElement, 
   };
 }
 
-function contentQuery(library: ElementLibrary, query: WireObject, character?: CharacterState): WireObject {
+/**
+ * One page of a `contentElements` query. The query arrives over the wire, so
+ * each field is checked at run time as well: a value of the wrong type is an
+ * absent filter.
+ */
+function contentQuery(library: ElementLibrary, query: ContentElementsQueryDto, character?: CharacterState): WireObject {
   const text = typeof query.search === "string" ? query.search.trim().toLocaleLowerCase() : "";
   const type = typeof query.type === "string" && query.type !== "" ? query.type : undefined;
   const source = typeof query.source === "string" ? query.source : typeof query.sourceId === "string" ? query.sourceId : undefined;

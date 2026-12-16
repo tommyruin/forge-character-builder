@@ -54,11 +54,48 @@ export interface EquipmentShoppingMetadataDto {
   proficiencyStatus: "proficient" | "not-proficient" | "not-applicable" | "base-dependent" | "unknown";
 }
 
-export interface ContentElementsQueryDto extends WireObject {
+/**
+ * A `contentElements` query: every field the engine reads, and no others. Each
+ * filter is optional; a text filter that is absent, null or empty does not
+ * narrow the results.
+ */
+export interface ContentElementsQueryDto {
+  /** Limits the results to what this character's sources and ruleset allow, and prices proficiency for it. */
   characterId?: string;
+  /** Exact element type ("Spell", "Feat"). Narrows the results but not `typeCounts`. */
+  type?: string | null;
+  /** Exact source (book) display name. */
+  source?: string | null;
+  /** Older spelling of `source`, read only when `source` is not a string. */
+  sourceId?: string | null;
+  /** Case-insensitive text matched against each element's name and id. */
+  search?: string | null;
+  /** Results to skip, a non-negative integer (default 0). The canonical paging field; `offset` wins when both are sent. */
+  skip?: number;
+  /** Results to return, a non-negative integer (default 100). The canonical paging field; `limit` wins when both are sent. */
+  take?: number;
+  /** Alias for `skip`, kept for older callers; it wins over `skip`. */
+  offset?: number;
+  /** Alias for `take`, kept for older callers; it wins over `take`. */
+  limit?: number;
+  /** "2014" or "2024" drops the other edition and keeps shared content; "shared" is an exact match; any other value ("all") leaves the results unscoped. */
+  ruleset?: string | null;
+  /** Only physical equipment: weapons, armour, and the items and magic items an inventory can hold. */
+  equipmentOnly?: boolean;
+  /** Only equipment in this item category ("Mounts & Vehicles"). */
+  itemCategory?: string | null;
+  /** Only equipment with a setter of this name or value, case-insensitive. */
+  equipSetter?: string | null;
+  // The shopping filters below each limit the results to physical equipment
+  // when set (`maxPriceGp` whenever it is present, even when it is not a
+  // number), so send them only when set.
+  /** Equipment kind, case-insensitive; "simple weapon" and "martial weapon" match every weapon of that kind. */
   equipmentKind?: string;
+  /** Item rarity, case-insensitive. */
   rarity?: string;
+  /** Whether the character is proficient with the item. */
   proficiency?: "proficient" | "not-proficient";
+  /** Highest price in gold pieces; a non-finite or negative value matches nothing. */
   maxPriceGp?: number;
   /** Result order before paging: "name" (default) or "source" (book, then name). Both end on the id. */
   sort?: "name" | "source";

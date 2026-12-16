@@ -285,6 +285,18 @@ settingsApplied}`; `charactersAdded` includes renamed ones.
   `"source"` (source display name, then name, then ID). Names compare
   case-insensitively with the `en` collator. Older callers that send no `sort`
   get the name order instead of library load order.
+- The `contentElements` query is `ContentElementsQueryDto`, a closed type that
+  declares every field the engine reads: `characterId`, `type`, `source`,
+  `search`, `skip`, `take`, `ruleset`, `equipmentOnly`, `itemCategory`,
+  `equipSetter`, the shopping filters `equipmentKind`, `rarity`,
+  `proficiency` and `maxPriceGp`, and `sort`. The text filters accept `null`
+  as absent. `skip`/`take` (defaults 0 and 100) are the canonical paging
+  fields; `offset`/`limit` are older aliases that win when both are sent, and
+  `sourceId` is an older spelling of `source`. The client sends only the
+  canonical fields, and a shopping filter only when it is set: a present
+  `maxPriceGp` limits the results to equipment even when it is not a price. The engine still checks
+  each field's type at run time; a value of the wrong type is an absent
+  filter.
 
 - `contentSources` returns source records with `id`, publication `name`,
   `source`, `author`, `publisher`, `releaseDate`, `isPlaytest`, `hasElements`,
