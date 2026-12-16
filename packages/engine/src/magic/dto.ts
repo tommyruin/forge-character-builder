@@ -31,7 +31,13 @@ import {
   type SpellInfo,
 } from "./spelllist.js";
 import { featureSpellCasters, type FeatureSpellCaster } from "./feature-casters.js";
-import { additionalSpellPool, grantCasterOf, isDmGrantSource, isGeneratedSpellProxyId } from "./granted-spells.js";
+import {
+  additionalSpellPool,
+  featureGrantedSpells,
+  grantCasterOf,
+  isDmGrantSource,
+  isGeneratedSpellProxyId,
+} from "./granted-spells.js";
 import { contentOrigin } from "../custom/placement.js";
 
 /**
@@ -537,10 +543,12 @@ function featureCasterDto(
 ): SpellcasterDto {
   const modifier = abilityModifier(feature.ability);
   // A feature's spells are filed under the feature that gave them, not under the
-  // spell's own book, so a boon's Moonbeam reads as the boon's.
+  // spell's own book, so a boon's Moonbeam reads as the boon's. The name is the
+  // caster's resolved banner: the granting element itself may be an ability
+  // choice named "Charisma" (the 2024 species' spellcasting ability options).
   const grantedBy = {
     elementId: feature.elementId,
-    name: library.byId.get(feature.elementId)?.identity.name ?? feature.name,
+    name: feature.name,
     isCustom: contentOrigin(library, feature.elementId) !== "book",
   };
   const toDto = (id: string, usage: string | null): KnownSpellDto | null => {
@@ -668,6 +676,9 @@ export function buildSpellBrowseDto(
     for (const spell of [...block.cantrips, ...block.spells]) known.add(spell.id);
   }
   for (const extra of state.magic?.additional ?? []) known.add(extra.id);
+  // A spell a feature already gives (Magic Initiate, species and feat spells)
+  // is known too, so a learn choice does not spend a pick on it.
+  for (const id of featureGrantedSpells(state, library).keys()) known.add(id);
 
   const selectedSlots = new Map<string, number>();
   for (const [index, spellId] of selectedIds.entries()) {

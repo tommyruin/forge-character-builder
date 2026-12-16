@@ -39,6 +39,8 @@ const canCustom = typeof api.characters.saveCustomDraft === 'function';
 // kind "feature" — it has no slots and nothing to prepare — but unlike a feat's
 // caster its spells ARE DM grants, so they keep their remove action.
 const GRANTED_CASTER_NAME = 'Additional Spells';
+/** The engine's usage for a feature spell cast without a slot and without limit. */
+const AT_WILL_USAGE = 'At will, no slot';
 const ABILITY_ABBREVIATIONS = {
   Strength: 'STR',
   Dexterity: 'DEX',
@@ -545,11 +547,31 @@ export default function MagicTab() {
   // cantrip-only caster hand out nothing of the sort. The engine marks the
   // ones that do with a usage string, so the caption reads that instead of
   // claiming a level 1 free cast for all of them.
+  // An at-will grant (Armor of Shadows) carries AT_WILL_USAGE, which is not a
+  // per-rest allowance, so it gets its own sentence.
   const featureUsages = [
     ...new Set(
       (activeCaster?.knownSpells ?? []).map((s) => s.usage).filter(Boolean),
     ),
-  ];
+  ].filter((usage) => usage !== AT_WILL_USAGE);
+  const hasAtWillUsage = (activeCaster?.knownSpells ?? []).some(
+    (s) => s.usage === AT_WILL_USAGE,
+  );
+
+  // A spell a feat or trait also gives (Magic Initiate's level 1 spell on a
+  // Druid, who prepares from the whole Druid list) is noted beside its toggle.
+  // Whether preparing it is redundant depends on whether the feature also
+  // lets it be cast with slots (2024) or not (2014); the DTO does not say, so
+  // the toggle stays and the engine refuses the redundant case with a message.
+  const knownFromFeature = new Map();
+  for (const caster of liveCasters) {
+    if (caster.kind !== 'feature') continue;
+    for (const spell of caster.knownSpells ?? []) {
+      const name = spell.grantedBy?.name;
+      if (name && !knownFromFeature.has(spell.id))
+        knownFromFeature.set(spell.id, name);
+    }
+  }
 
   const addSpellAction = () =>
     canAddSpell ? (
@@ -879,6 +901,8 @@ export default function MagicTab() {
                           ` Spells marked ${featureUsages.join(
                             ' or ',
                           )} can be cast once per long rest without a spell slot.`}
+                        {hasAtWillUsage &&
+                          ` Spells marked ${AT_WILL_USAGE} can be cast without a spell slot as often as you like.`}
                       </p>
                     )}
                   </div>
@@ -910,6 +934,12 @@ export default function MagicTab() {
                             (activeCaster.kind !== 'feature' ||
                               activeCaster.name === GRANTED_CASTER_NAME) &&
                             dmSpellIds.has(spell.id);
+                          const knownFrom =
+                            activeCaster.kind === 'class' &&
+                            spell.level > 0 &&
+                            !spell.isAlwaysPrepared
+                              ? knownFromFeature.get(spell.id)
+                              : undefined;
                           return (
                             <tr
                               key={spell.id}
@@ -1064,6 +1094,26 @@ export default function MagicTab() {
                                       title="Granted as always prepared"
                                     >
                                       Always prepared
+                                    </span>
+                                  ) : knownFrom ? (
+                                    <span className="inline-flex items-center justify-end gap-1">
+                                      <span
+                                        className="fcb-muted-copy text-xs"
+                                        data-testid="spell-known-from-feature"
+                                        title={`You also have this spell from ${knownFrom}.`}
+                                      >
+                                        Known from {knownFrom}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          togglePrepared(activeCaster, spell)
+                                        }
+                                        className={`fcb-button ${spell.isPrepared ? 'fcb-status-complete' : ''}`}
+                                      >
+                                        {spell.isPrepared ? 'Prepared' : 'Prepare'}
+                                      </button>
                                     </span>
                                   ) : (
                                     <button

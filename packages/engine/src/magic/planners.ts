@@ -5,7 +5,7 @@ import type { CharacterState } from "../character/state.js";
 import { attrValueRange, type RawEdit } from "../selection/selection.js";
 import { engineError } from "../errors.js";
 import { alwaysPreparedSets, casterSpellLevelCap, fullCasterList, spellInfo, canonicalSourceRank } from "./spelllist.js";
-import { dmGrantSource, grantCasterOf, isDmGrantSource } from "./granted-spells.js";
+import { dmGrantSource, featureGrantedSpells, grantCasterOf, isDmGrantSource } from "./granted-spells.js";
 import type { MagicCasterBlock, MagicSpellEntry } from "./state.js";
 
 /**
@@ -173,7 +173,12 @@ export interface PreparedPlan {
 }
 
 /**
- * Plans a setPrepared mutation. Errors are 404 responses.
+ * Plans a setPrepared mutation. Errors are 404 responses, except preparing a
+ * spell a feature already lets the character cast with its slots (2024 Magic
+ * Initiate's spell on a Druid who prepares from the whole Druid list): that
+ * would spend a prepared spell for nothing, so it is refused as a conflict.
+ * Unpreparing one stays allowed, so a file that already prepared it can be
+ * put right.
  */
 export function planSetPrepared(
   document: Dnd5eDocument,
@@ -207,6 +212,15 @@ export function planSetPrepared(
   const currentlyPrepared = [...block.spells].find((spell) => spell.id === spellId)?.prepared === true;
   if (prepared === false && !currentlyPrepared) {
     throw engineError("not-found", `Spell '${spellId}' is not prepared by this caster.`);
+  }
+  if (prepared && !currentlyPrepared) {
+    const feature = featureGrantedSpells(state, library).get(spellId);
+    if (feature !== undefined) {
+      throw engineError(
+        "conflict",
+        `${element.identity.name} is already prepared through ${feature}, so it doesn't need preparing here.`,
+      );
+    }
   }
 
   // A full-list caster may prepare any spell on its class list, including one

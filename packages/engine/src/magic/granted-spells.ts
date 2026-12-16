@@ -62,3 +62,24 @@ export function additionalSpellPool(state: CharacterState, library: ElementLibra
   }
   return [...byId.values()];
 }
+
+/**
+ * The spells a feature caster already makes redundant to prepare or learn,
+ * each with the name of the first feature that gives it: every feature
+ * cantrip (a cantrip needs no slot, so a second copy adds nothing), and the
+ * levelled spells of a feature that also lets them be cast with the
+ * character's own slots (2024 Magic Initiate, the 2024 species' spells). A
+ * 2014 Magic Initiate spell is cast only by the feat's own allowance, so a
+ * class caster that prepares it gains slot casting and it stays out.
+ * Generated "Additional ... Spell" proxies are DM grants, not features.
+ */
+export function featureGrantedSpells(state: CharacterState, library: ElementLibrary): Map<string, string> {
+  const granted = new Map<string, string>();
+  for (const caster of featureSpellCasters(state, library)) {
+    if (isGeneratedSpellProxyId(caster.elementId)) continue;
+    for (const id of [...caster.cantripIds, ...(caster.castsWithSlots ? caster.spellIds : [])]) {
+      if (!granted.has(id)) granted.set(id, caster.name);
+    }
+  }
+  return granted;
+}

@@ -309,6 +309,36 @@ describe('MagicTab compact layout', () => {
     );
   });
 
+  it('gives an at-will grant its own caption sentence', () => {
+    // "At will, no slot" is not a per-rest allowance, so it stays out of the
+    // once-per-long-rest sentence.
+    expect(source).toContain("const AT_WILL_USAGE = 'At will, no slot'");
+    expect(source).toMatch(/\]\.filter\(\(usage\) => usage !== AT_WILL_USAGE\)/);
+    expect(source).toContain(
+      'can be cast without a spell slot as often as you like.',
+    );
+  });
+
+  it('notes a class spell a feature also gives beside its Prepare toggle', () => {
+    // Magic Initiate on a Druid: the class list still carries the feat's
+    // spell. Whether preparing it is redundant (2024) or adds slot casting
+    // (2014) is the engine's call, so the toggle stays beside the note, which
+    // names the feature from the feature caster's grantedBy.
+    expect(source).toMatch(
+      /if \(caster\.kind !== 'feature'\) continue;[\s\S]*?spell\.grantedBy\?\.name/,
+    );
+    expect(source).toMatch(
+      /activeCaster\.kind === 'class' &&\s*spell\.level > 0 &&\s*!spell\.isAlwaysPrepared\s*\?\s*knownFromFeature\.get\(spell\.id\)/,
+    );
+    expect(source).toContain('data-testid="spell-known-from-feature"');
+    expect(source).toContain('Known from {knownFrom}');
+    const branch = source.slice(
+      source.indexOf(') : knownFrom ? ('),
+      source.indexOf("'Prepared'", source.indexOf(') : knownFrom ? (')) + 40,
+    );
+    expect(branch).toContain('togglePrepared(activeCaster, spell)');
+  });
+
   it('keeps the prepared-spell limit warning visible on the client path', () => {
     expect(source).toContain('data-testid="prepare-limit-popup"');
     expect(source).toContain('can prepare at most');

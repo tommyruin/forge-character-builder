@@ -29,6 +29,7 @@ import type { CharacterState } from "../character/state.js";
 import type { ElementLibrary } from "../content/library.js";
 import type { InventoryDto } from "../inventory/inventory.js";
 import { parseSpellSave, type MagicAttackSpellOptionDto } from "../magic/reconcile.js";
+import { AT_WILL_USAGE } from "../magic/feature-casters.js";
 import type { Progression } from "../progression/progression.js";
 import { PLAY_CONDITIONS, exhaustionD20Penalty } from "./conditions.js";
 import { itemUse } from "./item-effects.js";
@@ -417,7 +418,8 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
             // Any slot casts any spell the character knows, Pact Magic slots included.
             .filter((slot) => slot.level >= spell.level)
             .map((slot) => ({ pool: slot.pool, level: slot.level }));
-      if (spell.usage && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
+      if (spell.usage === AT_WILL_USAGE) notes.push("Also castable at will without a slot.");
+      else if (spell.usage && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
       if (spell.usageNote) notes.push(spell.usageNote);
       const scaling = setterOf(input.library, spell.id, "spell slot scaling") ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
       const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null;

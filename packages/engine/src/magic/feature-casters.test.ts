@@ -431,16 +431,26 @@ describe("caster-less spell grants", () => {
     expect(casters[0]!.knownSpells[0]!.usage).toBeUndefined();
   });
 
-  it("leaves an at-will invocation grant unmarked", () => {
+  it("marks an at-will invocation grant as cast without a slot", () => {
     const { service, id } = build2024("ArmorOfShadows", WARLOCK, "ID_WOTC_PHB24_BACKGROUND_SOLDIER", 2);
     pickNamed(service, id, "Eldritch Invocation (Warlock 1)", ARMOR_OF_SHADOWS);
 
     const feature = service.getSpellcasting(id).find((caster) => caster.kind === "feature")!;
     expect(feature.name).toBe("Armor of Shadows");
     expect(feature.knownSpells.map((spell) => spell.id)).toEqual([MAGE_ARMOR]);
-    // "You can cast Mage Armor on yourself without expending a spell slot" is
-    // at-will: no rest recharges it, so it earns no per-rest allowance.
-    expect(feature.knownSpells[0]!.usage).toBeUndefined();
+    // The invocation casts its spell without a slot and names no limit, so it
+    // is at-will rather than a per-rest allowance.
+    expect(feature.knownSpells[0]!.usage).toBe("At will, no slot");
+
+    // The Play tab reads no count from it: no free-cast tracker, one note.
+    const play = service.getPlaySheet(id);
+    const casts = play.actions.filter((action) => action.sourceId === MAGE_ARMOR);
+    expect(casts.length).toBeGreaterThan(0);
+    for (const cast of casts) {
+      expect(cast.options?.freeCasts).toBeUndefined();
+      expect(cast.notes).toContain("Also castable at will without a slot.");
+      expect(cast.notes.join(" ")).not.toContain("At will, no slot");
+    }
   });
 
   it("leaves a grant that names a caster to that caster", () => {
@@ -450,5 +460,145 @@ describe("caster-less spell grants", () => {
     const casters = service.getSpellcasting(id);
     expect(casters.map((caster) => caster.kind)).toEqual(["class"]);
     expect(casters[0]!.knownSpells.some((spell) => spell.id === "ID_WOTC_PHB24_SPELL_DIVINE_SMITE")).toBe(true);
+  });
+});
+
+describe("2024 species spells", () => {
+  const TIEFLING = "ID_WOTC_PHB24_RACE_TIEFLING";
+  const INFERNAL = "ID_WOTC_PHB24_RACIAL_TRAIT_TIEFLING_FIENDISH_LEGACY_INFERNAL";
+  const INFERNAL_CHARISMA = `${INFERNAL}_CHARISMA`;
+
+  function infernalWarlock(label: string): { service: CharacterService; id: string } {
+    const service = new CharacterService(undefined, library, { rng: seededRng(7) });
+    const id = service.createCharacter(label).id;
+    service.setRulesetMode(id, "2024");
+    service.setAbilities(id, { ...ABILITIES, charisma: 16 });
+    const pick = (type: string, elementId: string): void => {
+      const rule = pendingSelectionRules(service.getCharacter(id)).find(
+        (candidate) => candidate.type === type && !candidate.hasSelection,
+      );
+      if (!rule) throw new Error(`${label}: no pending ${type} rule`);
+      service.setSelection(id, rule.identifier, elementId);
+    };
+    pick("Race", TIEFLING);
+    pick("Class", WARLOCK);
+    pick("Background", "ID_WOTC_PHB24_BACKGROUND_SOLDIER");
+    pickNamed(service, id, "Fiendish Legacy", INFERNAL);
+    pickNamed(service, id, "Spellcasting Ability (Fiendish Legacy)", INFERNAL_CHARISMA);
+    return { service, id };
+  }
+
+  it("names the legacy's caster for its sheet alt, not the ability chosen", () => {
+    const { service, id } = infernalWarlock("InfernalNaming");
+    const feature = service.getSpellcasting(id).find((caster) => caster.kind === "feature")!;
+    expect(feature.name).toBe("Fiendish Legacy (Infernal)");
+    expect(feature.ability).toBe("Charisma");
+    // The Source column reads the same banner.
+    const fireBolt = feature.knownSpells.find((spell) => spell.id === FIRE_BOLT)!;
+    expect(fireBolt.grantedBy?.name).toBe("Fiendish Legacy (Infernal)");
+    expect(fireBolt.grantedBy?.elementId).toBe(INFERNAL_CHARISMA);
+  });
+
+  it("labels the merged cantrip with the legacy on the sheet", () => {
+    const { service, id } = infernalWarlock("InfernalSheet");
+    const layouts = sheetModel(service, id).pages
+      .filter((page) => page.templateKind === "spell-list")
+      .flatMap((page) => page.spellcasting ?? []);
+    const fireBolt = layouts
+      .flatMap((layout) => layout.sections)
+      .flatMap((section) => section.spells)
+      .find((spell) => spell.name === "Fire Bolt");
+    expect(fireBolt?.usage).toBe("[Fiendish Legacy (Infernal)]");
+  });
+});
+
+describe("a full-list caster whose feat gives a spell from the same list", () => {
+  function clericWithMagicInitiateSpell(label: string, spell: string): { service: CharacterService; id: string } {
+    const built = build2024(label, CLERIC, ACOLYTE);
+    fillMagicInitiate(built.service, built.id, MI_CLERIC_WISDOM, [SACRED_FLAME, GUIDANCE], spell);
+    return built;
+  }
+  const clericWithClericInitiate = (label: string) => clericWithMagicInitiateSpell(label, CURE_WOUNDS);
+  const clericOf = (service: CharacterService, id: string) =>
+    service.getSpellcasting(id).find((caster) => caster.kind === "class")!;
+
+  it("refuses to prepare the feat's spell again, but prepares the rest", () => {
+    const { service, id } = clericWithClericInitiate("ClericClericMI");
+    const cleric = clericOf(service, id);
+    // The class list still carries it: the client dims it, naming the feat.
+    expect(cleric.knownSpells.some((spell) => spell.id === CURE_WOUNDS)).toBe(true);
+
+    expect(() => service.setPrepared(id, cleric.identifier, { spellId: CURE_WOUNDS, prepared: true })).toThrow(
+      expect.objectContaining({ code: "conflict", message: expect.stringContaining("through Magic Initiate (Cleric)") }),
+    );
+    const after = service.setPrepared(id, cleric.identifier, { spellId: BLESS, prepared: true });
+    const prepared = after.find((caster) => caster.kind === "class")!.knownSpells.filter((spell) => spell.isPrepared);
+    expect(prepared.map((spell) => spell.id)).toEqual([BLESS]);
+  });
+
+  it("still unprepares the feat's spell when a file already prepared it", () => {
+    // Write the file the refusal now prevents: the Cleric prepares Cure Wounds
+    // while the feat picked Bless, then the feat's pick is pointed at Cure
+    // Wounds in the file itself.
+    const { service, id } = clericWithMagicInitiateSpell("ClericClericMIWriter", BLESS);
+    service.setPrepared(id, clericOf(service, id).identifier, { spellId: CURE_WOUNDS, prepared: true });
+    const xml = service.exportCharacterXml(id);
+    expect(xml).toContain(`registered="${BLESS}"`);
+    const reader = new CharacterService(undefined, library);
+    reader.importCharacterXml("prepared-twice", xml.replace(`registered="${BLESS}"`, `registered="${CURE_WOUNDS}"`));
+
+    const cleric = clericOf(reader, "prepared-twice");
+    expect(cleric.knownSpells.find((spell) => spell.id === CURE_WOUNDS)?.isPrepared).toBe(true);
+    const after = reader.setPrepared("prepared-twice", cleric.identifier, { spellId: CURE_WOUNDS, prepared: false });
+    const cure = after.find((caster) => caster.kind === "class")!.knownSpells.find((spell) => spell.id === CURE_WOUNDS);
+    expect(cure?.isPrepared).toBe(false);
+    // ...and once unprepared it cannot be prepared again.
+    expect(() => reader.setPrepared("prepared-twice", cleric.identifier, { spellId: CURE_WOUNDS, prepared: true })).toThrow(
+      expect.objectContaining({ code: "conflict" }),
+    );
+  });
+
+  it("reads the feat's cantrips as known in the class's cantrip choice", () => {
+    const { service, id } = clericWithClericInitiate("ClericClericMIBrowse");
+    const rule = pendingSelectionRules(service.getCharacter(id)).find(
+      (candidate) => candidate.type === "Spell" && candidate.name.startsWith("Cantrip") && !candidate.name.includes("Magic Initiate"),
+    );
+    expect(rule).toBeDefined();
+    const browse = service.getSpellBrowse(id, rule!.identifier);
+    const status = (spellId: string) => browse.spells.find((spell) => spell.id === spellId)?.status;
+    expect(status(GUIDANCE)).toBe("known");
+    expect(status(SACRED_FLAME)).toBe("known");
+  });
+});
+
+describe("a 2014 full-list caster whose Magic Initiate gives a spell from its list", () => {
+  const CURE_WOUNDS_2014 = "ID_PHB_SPELL_CURE_WOUNDS";
+
+  it("may still prepare it: the 2014 feat never lets the spell take slots", () => {
+    const service = new CharacterService(undefined, library, { rng: seededRng(7) });
+    const id = service.createCharacter("Druid2014MI").id;
+    service.setCharacterOption(id, { optionId: ID.OPTION_FEATS, enabled: true });
+    const select = (type: string, elementId: string): void => {
+      const rule = pendingSelectionRules(service.getCharacter(id)).find((candidate) => candidate.type === type && !candidate.hasSelection);
+      if (!rule) throw new Error(`no pending ${type} rule`);
+      service.setSelection(id, rule.identifier, elementId);
+    };
+    select("Race", ID.RACE_DWARF);
+    select("Sub Race", ID.SUB_RACE_HILL_DWARF);
+    select("Class", ID.CLASS_DRUID);
+    for (let level = 2; level <= 4; level++) service.levelUp(id);
+    pickNamed(service, id, "Improvement Option (Druid 4)", "ID_INTERNAL_CLASS_FEATURE_FEAT_4_DRUID");
+    select("Feat", "ID_PHB_FEAT_MAGICINITIATE");
+    select("Feat Feature", "ID_PHB_FEAT_MAGIC_INITIATE_DRUID");
+    pickNamed(service, id, "1st-level Spell (Magic Initiate)", CURE_WOUNDS_2014);
+
+    const casters = service.getSpellcasting(id);
+    const feature = casters.find((caster) => caster.kind === "feature")!;
+    expect(feature.knownSpells.map((spell) => spell.id)).toContain(CURE_WOUNDS_2014);
+    const druid = casters.find((caster) => caster.kind === "class")!;
+    expect(druid.knownSpells.map((spell) => spell.id)).toContain(CURE_WOUNDS_2014);
+    const after = service.setPrepared(id, druid.identifier, { spellId: CURE_WOUNDS_2014, prepared: true });
+    const cure = after.find((caster) => caster.kind === "class")!.knownSpells.find((spell) => spell.id === CURE_WOUNDS_2014);
+    expect(cure?.isPrepared).toBe(true);
   });
 });
