@@ -129,6 +129,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - The Characters list re-reads characters each time it is shown, so a new
   character, or an edited one's level, class and portrait, appears without a
   reload.
+- Undo no longer removes the portrait. Setting or removing the character's
+  portrait, done on the Characters list, is not an undo step, and Undo keeps
+  the current portrait.
 - Undo keeps one copy of a portrait that its steps share, so a character
   with a large portrait no longer holds up to 50 copies in memory.
 - The Magic tab offers Remove only on the caster row that holds a DM-granted
