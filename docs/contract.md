@@ -81,6 +81,11 @@ There are currently no public roadmap-unsupported methods. Groups:
   when no caster spends points). `options.freeCasts` is `{max, recharge:
   "short" | "long"}`, read from a usage such as "1/Long Rest"; the client
   counts those casts and names the count in the `free-cast` cost's `key`.
+  `options.atWill` is `true` when a feature casts the spell at will without a
+  slot (usage "At will, no slot", as Armor of Shadows gives Mage Armor): that
+  way of casting spends nothing and has no count, so it carries no
+  `freeCasts`; the client offers it as its own way with no cost, as it does a
+  ritual.
   A spell that can be cast may also carry `options.perSlotLevel` (dice added
   per level above its own) and `options.perSlotCount` (attacks, darts or rays
   added per level above its own, on top of a roll's `count`). A lasting spell
@@ -398,7 +403,7 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - Any record, book or custom, can carry its own name and notes on this character. `setItemDetails(id, identifier, {name?, notes?})` writes the record's `<details><name>` and `<notes>` (an omitted field is left alone, an empty name goes back to the item's own, a value equal to the stored one writes nothing, and clearing both of a record that had neither restores its bytes) and returns `InventoryDto`. A name is one line of at most 120 characters, notes at most 2000; both refuse control characters. The record keeps its element, so its rules and attack math do not change. `InventoryItemDto` carries `name` (the custom name when there is one), `customName` ("" when none), `baseName` (the physical base element, `Longsword`), `defaultName` (what the record is called without a custom name, `Frostbite` or `Longsword +1`) and `isCustom` (the record's element was made on the character or in a homebrew collection). The name is what the inventory, the record's automatic attack row (unless the player typed a row name by hand), the equipment lines (`Grandfather's Blade (Scimitar)`), the equipment tables, the item cards and the armor and shield boxes print.
 - A Magic Item laid over a base weapon may shape the weapon's attack row through setters, applied only while the wielder is attuned when the item requires attunement: `extra damage` (repeatable, `type` attribute; `1d8+3 slashing + 1d6 cold`), `attack ability` (the ability its attack and damage rolls use by default), `damage` (with `type`), `versatile` and `range` (replace the base's), and `weapon properties` (comma-separated property ids replacing the base's own). The `weapon` and `armor` base setters accept an element id as well as a name or a tag expression; an id names exactly one edition's base.
 - `getItemBaseOptions(itemId)` → `{slot: "weapon"|"armor"|null, options: {id, name}[]}`
-- `addItem({itemId, amount, baseElementId, cardPolicy?})` (`cardPolicy: "significant"` writes `card="true"` only for significant items; omitted or `"all"` cards every new record) / `removeItem(identifier, amount?)` (amount omitted removes the whole record) / `setItemAmount(identifier, {amount})` (a positive integer; registrations, equip and attunement state do not change) / `equipItem(identifier, {location})` (keys `primary|secondary|armor|primary-twohanded|worn|none`; `worn` writes `<equipped>true</equipped>` with no location, evicts nothing and is never applied automatically on add) / `attuneItem(identifier, {attuned})` / `setItemStorage(identifier, {storage, amount?})` (`amount` omitted moves the whole record; a smaller amount splits off that many units into a new plain record or an identical stack already in the destination) / `setCoins(Coinage)` / `extractItem(identifier, selections?, {cardPolicy?}?)` (the policy is `addItem`'s, applied to each unpacked record; unpacked armor is worn the way `addItem` would wear it, body armor first and then a shield, each only into a free location, so it never evicts worn armor or an occupied off hand, including a two-handed weapon; every other unpacked record, weapons included, stays carried; the unpacking and these equips are one stored change) — all return `InventoryDto`. A carried add of an identical plain stackable item (same `itemId`, no adorners, not equipped or attuned, not stowed) grows that record instead of appending a row; it is only the resulting `amount` that changes, so the caller can identify the stack from `InventoryDto` alone.
+- `addItem({itemId, amount, baseElementId, cardPolicy?})` (`cardPolicy: "significant"` writes `card="true"` only for significant items; omitted or `"all"` cards every new record) / `removeItem(identifier, amount?)` (amount omitted, or the whole stack, removes the record and its attack row; a smaller amount, an integer from 1, only lowers the stack and keeps its attack row; any other amount is refused with `invalid-argument` and an unknown identifier with `not-found`) / `setItemAmount(identifier, {amount})` (a positive integer; registrations, equip and attunement state do not change) / `equipItem(identifier, {location})` (keys `primary|secondary|armor|primary-twohanded|worn|none`; `worn` writes `<equipped>true</equipped>` with no location, evicts nothing and is never applied automatically on add) / `attuneItem(identifier, {attuned})` / `setItemStorage(identifier, {storage, amount?})` (`amount` omitted moves the whole record; a smaller amount splits off that many units into a new plain record or an identical stack already in the destination) / `setCoins(Coinage)` / `extractItem(identifier, selections?, {cardPolicy?}?)` (the policy is `addItem`'s, applied to each unpacked record; unpacked armor is worn the way `addItem` would wear it, body armor first and then a shield, each only into a free location, so it never evicts worn armor or an occupied off hand, including a two-handed weapon; every other unpacked record, weapons included, stays carried; the unpacking and these equips are one stored change) — all return `InventoryDto`. A carried add of an identical plain stackable item (same `itemId`, no adorners, not equipped or attuned, not stowed) grows that record instead of appending a row; it is only the resulting `amount` that changes, so the caller can identify the stack from `InventoryDto` alone.
 - An item conveys its benefits while it is not stowed and: for a weapon or armor, equipped (and attuned when it requires attunement); for a slotless item, attuned, or worn when it requires no attunement. While it does, the item's own element registers as a top-level `<elements>` node holding what it grants (the compatible imported shape for an adorner such as Weapon of Warning), with its `<sum>` entries following the base's (`base, base grants, adorner, adorner grants`); an item with nothing to grant or choose registers as a sum entry alone. Spells, choices, languages, senses and resistances the item grants therefore reach the same surfaces a feat's do, and leave with the item. A file saved in the earlier flat form (sum entries, no node) is migrated on import; an imported compatible file round-trips byte-identically.
 
 ## Inventory and attack DTOs
@@ -455,7 +460,15 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
     filing granted spells under the `<additional>` entry's own `source`.
 - `KnownSpellDto`: `{id, name, source, isPrepared, isChosen, level, school,
   isRitual, isConcentration, isAlwaysPrepared, castingTime, components, range,
-  duration, description, usage?, usageNote?, grantedBy?}`
+  duration, description, usage?, usageNote?, grantedBy?, preparedThrough?}`
+  - `preparedThrough` is set on a preparing class caster's levelled spell
+    (not an always-prepared one) that a feature already lets the character
+    cast with their slots (2024 Magic Initiate, the 2024 species' spells, Fey
+    Touched): it names that feature caster, and `setPrepared` refuses
+    preparing the spell (409 below). The Magic tab shows "Prepared through
+    <name>" in place of the Prepare toggle, keeping Unprepare when a file
+    already prepared it. A 2014 Magic Initiate spell, cast only by the feat's
+    own allowance, does not set it.
   - `grantedBy` (`{elementId, name, isCustom}`) names the feature or item that
     gave the character a spell a feature caster projects (`name` is the
     caster's name, not the granting element's); the spell lists show
@@ -533,6 +546,12 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   then name, then source; PHB before PHB24; duplicates included). `<cantrips>`
   and `<slots>` are preserved; `<magic>` root attributes preserved. With no
   magic mutation, imported magic bytes are preserved byte for byte.
+- Reconciliation after a selection or level change keeps a full-list
+  caster's (`<list known="true">`: Cleric, Druid, Paladin) prior `<spells>`
+  entries that are still on its class list within its new spell-level cap, in
+  their prior order, with new spell picks after them; an entry a pick made
+  (`known="true"`) drops once it is no longer picked. An unrelated change
+  therefore leaves the section, prepared spells included, byte for byte.
 - Spell points: `option:ID_INTERNAL_OPTION_ALLOW_SPELL_POINTS` via the controls
   route. With points enabled the `spellcasting:slots:N` statistics zero out
   while `{class}:spellcasting:slots:N` and `warlock:*` (Pact Magic) remain.

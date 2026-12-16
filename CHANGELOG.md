@@ -15,6 +15,8 @@ project uses [Semantic Versioning](https://semver.org/).
   "Devil's Sight 120 ft. (check features)" or a trait's tremorsense.
 - Spells a feature lets the character cast at will without a slot, such as
   Armor of Shadows' Mage Armor, are marked "At will, no slot".
+- Play offers "At will (no slot)" for those spells, which spends no slot
+  and no use.
 - A Play tab for using the character at the table: roll attacks, damage,
   saves, checks, skills and initiative, with advantage and disadvantage, and
   keep a roll log.
@@ -49,6 +51,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A host shell directory now also supplies `theme.js`, a JSX-free module
+  exporting `AVAILABLE_THEMES` and `DEFAULT_THEME`. The build writes its list
+  into the page's pre-boot theme script (which no longer hard-codes dark,
+  light and retro) and uses its default for `VITE_FCB_DEFAULT_THEME`; a shell
+  without it fails the build.
+- The top bar's theme and Tools menus read optional host tokens for their
+  border, radius, item height, font, focus ring and checked text, so a host
+  shell's menus can match its own site; the theme menu's "Reduce effects"
+  switch is a smaller pill.
 - The 2024 Hybrid character page gives more room to Species Traits,
   Features and Weapons: the ability, saving throw and skill columns are
   narrower, and the ATK / DC column is wider. Saving Throw Notes sits just
@@ -93,6 +104,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A Cleric's or Druid's prepared spells are kept when any other choice
+  changes; they were cleared.
+- A spell a 2024 feat or species already covers shows "Prepared through
+  Magic Initiate" in place of its Prepare switch.
+- Edits are saved when the page is hidden or closed, so reloading straight
+  after a change no longer loses it.
+- The feat and spell pickers no longer show results from an earlier search
+  that answered late.
+- Removing some of a weapon stack keeps its attack row, and stowing an
+  equipped weapon onto a matching stack no longer leaves an attack row
+  behind.
+- Gear whose rules start with a capital ("As a Bonus Action") counts as
+  useful gear: the Hooded Lantern, Tinderbox and Potion of Healing.
+- Lucky, Violent Attraction, Patient Defense, Step of the Wind and Bardic
+  Inspiration (2024) print as one paragraph per level.
+- Saving Throw Notes reads an advantage listed after other benefits in the
+  same sentence, such as Path of the Seeker's.
 - The inventory page's lb column shows each row's total weight, so 20 arrows
   print "1" instead of "1/20" cut short onto an extra page.
 - Riding animals and vehicles you own print in Mounts & Vehicles, not among
