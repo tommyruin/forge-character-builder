@@ -130,12 +130,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dmf-transition: 0.01ms linear;
-  }
-}
-
 .dmf-logo {
   display: inline-flex;
   min-width: 0;

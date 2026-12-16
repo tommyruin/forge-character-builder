@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
+const withoutComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '');
+const css = withoutComments(readFileSync(new URL('../../index.css', import.meta.url), 'utf8'));
+const defaultShellCss = withoutComments(
+  readFileSync(new URL('../../shell/default/styles.css', import.meta.url), 'utf8'),
 );
 
 // The body of every `@media (prefers-reduced-motion: reduce)` block, found by
@@ -71,6 +72,12 @@ describe('reduced motion', () => {
       const set = declarations(`{${rule[1]}}`);
       expect(set.every((declaration) => /^animation:\s*none$/.test(declaration))).toBe(false);
     }
+  });
+
+  it('leaves reduced motion to the general rule in the default shell stylesheet', () => {
+    // The general rule already shortens every transition, so the shell needs no block of its own.
+    expect(reducedMotionBlocks(defaultShellCss)).toEqual([]);
+    expect(defaultShellCss).not.toMatch(/prefers-reduced-motion/);
   });
 
   it('keeps the indeterminate progress bars as still, full fills under both settings', () => {
