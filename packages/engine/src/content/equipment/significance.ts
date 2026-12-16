@@ -3,7 +3,9 @@
  * whether it earns a card (or a note) on the printed sheet.
  *
  *  - `magic`: a magic item, by element type, by a magic category (Wondrous
- *    Items, Rings, Potions, ...) or by carrying a rarity;
+ *    Items, Rings, Potions, ...), by carrying a rarity, or an `Item` whose own
+ *    description declares it one ("This potion is a magic item."), as some
+ *    newer printings file a potion under adventuring gear without a rarity;
  *  - `tool`: tools, poisons, spellcasting foci and musical instruments, whose
  *    use the player has to look up;
  *  - `useful-gear`: adventuring gear (or explosives) whose description reads
@@ -35,6 +37,9 @@ const MAGIC_CATEGORIES = new Set([
   "staffs",
   "scrolls",
 ]);
+
+/** A description declaring its own item a magic item, not one that only mentions magic items. */
+const DECLARES_MAGIC_ITEM = /\bis a magic item\b/i;
 
 const TOOL_CATEGORIES = new Set(["tools", "poison", "spellcasting focus", "musical instruments"]);
 
@@ -122,11 +127,13 @@ export function itemSignificance(element: ParsedElement | undefined): ItemSignif
   const category = normalizeItemCategory(setterValue(element, "category")).toLocaleLowerCase();
   if (type === "Magic Item" || MAGIC_CATEGORIES.has(category) || setterValue(element, "rarity") !== "") return "magic";
   if (type !== "Item") return "trivial";
+  const description = plainDescriptionText(element.descriptionXml);
+  if (DECLARES_MAGIC_ITEM.test(description)) return "magic";
   if (TOOL_CATEGORIES.has(category)) return "tool";
   // An uncategorised item is adventuring gear, the convention the equipment
   // catalogue already follows.
   if (category !== "" && !GEAR_CATEGORIES.has(category)) return "trivial";
-  return describesUse(plainDescriptionText(element.descriptionXml)) ? "useful-gear" : "trivial";
+  return describesUse(description) ? "useful-gear" : "trivial";
 }
 
 /**

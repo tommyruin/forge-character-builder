@@ -105,6 +105,21 @@ describe("itemSignificance", () => {
     expect(itemSignificance(gear("ID_TEST_CHECKERED_RUG", "A Checkered rug, Advantageous for Reactionary Transactions and Damaged floors."))).toBe("trivial");
   });
 
+  it("classifies gear whose own description declares it a magic item as magic", () => {
+    const gear = (id: string, description: string) => ({
+      identity: { id, name: id, type: "Item", source: "Test" },
+      setters: [{ name: "category", value: "Adventuring Gear" }],
+      rules: [],
+      supports: [],
+      descriptionXml: `<p>${description}</p>`,
+    }) as unknown as ParsedElement;
+    // A potion filed under gear without a rarity, whose text says what it is.
+    expect(itemSignificance(gear("ID_TEST_GLOW_DRAUGHT", "This potion is a magic item. Whoever drinks it glows faintly for 1 hour."))).toBe("magic");
+    // Mentioning magic items in passing does not make the item one.
+    expect(itemSignificance(gear("ID_TEST_VELVET_SATCHEL", "A lined satchel that can hold a magic item safely."))).toBe("trivial");
+    expect(itemSignificance(gear("ID_TEST_LOCKED_CASE", "A lockable case that can hold a magic item. Opening it without the key needs a DC 15 check."))).toBe("useful-gear");
+  });
+
   it("classifies an adorned record by its adorner, not its plain base", () => {
     expect(
       inventoryItemSignificance(library, {
