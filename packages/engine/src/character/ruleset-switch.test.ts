@@ -17,9 +17,13 @@ const ID_WIZARD_2024 = "ID_WOTC_PHB24_CLASS_WIZARD";
 const ID_WIZARD_2014 = "ID_WOTC_PHB_CLASS_WIZARD";
 
 let library: ElementLibrary;
+// A second corpus library for the homebrew test: ingesting the pack changes
+// the library, so it must not be the shared one. Built here rather than in
+// the test, where a whole corpus build ran up against the 5 s test timeout.
+let uploaded: ElementLibrary;
 
 beforeAll(async () => {
-  library = await buildCorpusLibrary();
+  [library, uploaded] = await Promise.all([buildCorpusLibrary(), buildCorpusLibrary()]);
 }, 120_000);
 
 function build2024Wizard(levels: number): CharacterService {
@@ -80,7 +84,6 @@ describe("setRulesetMode 2024 -> 2014", () => {
   });
 
   it("repairs uploaded homebrew picks across editions", async () => {
-    const uploaded = await buildCorpusLibrary();
     const pack = `<elements>
       <element name="Wardenkin" type="Race" source="Homebrew" id="ID_HB_RACE_WARDENKIN_2024">
         <setters><set name="ruleset">2024</set></setters>
