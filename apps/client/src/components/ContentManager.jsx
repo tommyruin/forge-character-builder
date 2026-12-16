@@ -1106,6 +1106,15 @@ export default function ContentManager({
       });
       removedLocally = true;
       refreshContentAfterImport();
+      // A stale group: another tab or a Drive sync already removed the other
+      // copies, so there is nothing to report as removed or to sync.
+      if (result.removedSourceIds.length === 0) {
+        await onLibraryChanged?.({
+          source: 'content',
+          message: 'The other copies were already removed.',
+        });
+        return;
+      }
       await onLibraryChanged?.({
         source: 'content',
         message: `Removed ${result.removedSourceIds.length} duplicate ${

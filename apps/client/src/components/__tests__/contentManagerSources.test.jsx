@@ -37,7 +37,9 @@ const h = vi.hoisted(() => {
       importedAt: 0,
     })),
   };
-  return { store, api, group };
+  // The Drive connection the review reads; a test may connect it.
+  const drive = { snapshot: {}, sync: vi.fn() };
+  return { store, api, group, drive };
 });
 
 vi.mock('../../api', () => ({ api: h.api }));
@@ -46,7 +48,11 @@ vi.mock('../../transport/contentDuplicates', () => ({
   findDuplicateContentGroups: vi.fn(async () => [h.group]),
 }));
 vi.mock('../../cloud/driveSyncService', () => ({
-  driveSyncService: { subscribe: () => () => {}, getSnapshot: () => ({}), sync: vi.fn() },
+  driveSyncService: {
+    subscribe: () => () => {},
+    getSnapshot: () => h.drive.snapshot,
+    sync: h.drive.sync,
+  },
 }));
 vi.mock('../DescriptionPanel', () => ({ default: () => null }));
 vi.mock('../LocalPerformanceCacheControl', () => ({ default: () => null }));
@@ -59,6 +65,8 @@ const {
 
 beforeEach(() => {
   for (const fn of [...Object.values(h.store), ...Object.values(h.api.content)]) fn.mockClear?.();
+  h.drive.snapshot = {};
+  h.drive.sync.mockClear();
 });
 
 describe('ContentManager source options', () => {
@@ -108,5 +116,34 @@ describe('ContentManager duplicate review', () => {
     expect(onLibraryChanged).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Removed 1 duplicate source.' }),
     );
+  });
+
+  it('says the other copies were already removed when the transport removed none', async () => {
+    // Another tab or a Drive sync removed the other copies after this review was listed.
+    h.api.content.resolveDuplicates.mockResolvedValue({
+      status: 'succeeded',
+      removedSourceIds: [],
+      diagnostics: [],
+    });
+    h.drive.snapshot = { connected: true };
+    const onLibraryChanged = vi.fn(async () => {});
+    await mount(createElement(ContentManager, { active: true, onLibraryChanged }));
+    await settle();
+    await click($('[data-testid="cm-manage-files"]'));
+    await settle();
+    h.api.content.sources.mockClear();
+
+    await click(buttonByText('Keep selected source'));
+    await settle();
+
+    expect(onLibraryChanged).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'The other copies were already removed.' }),
+    );
+    expect(onLibraryChanged).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('Removed') }),
+    );
+    expect(document.body.textContent).not.toContain('removed the redundant copies');
+    expect(h.drive.sync).not.toHaveBeenCalled();
+    expect(h.api.content.sources).toHaveBeenCalled();
   });
 });
