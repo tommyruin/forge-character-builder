@@ -121,6 +121,8 @@ project uses [Semantic Versioning](https://semver.org/).
   Inspiration (2024) print as one paragraph per level.
 - Saving Throw Notes reads an advantage listed after other benefits in the
   same sentence, such as Path of the Seeker's.
+- Opening or importing a character shows its progress and any load error
+  instead of a fixed "Preparing character data" message.
 - The inventory page's lb column shows each row's total weight, so 20 arrows
   print "1" instead of "1/20" cut short onto an extra page.
 - Riding animals and vehicles you own print in Mounts & Vehicles, not among
