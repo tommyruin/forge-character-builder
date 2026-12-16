@@ -1405,3 +1405,134 @@ describe("homebrew packs in a character package", () => {
     expect(kept.get(PACK_ID)).toMatchObject({ ingestedAt: null, hasUnloadedChanges: true });
   });
 });
+
+describe("writes started when the page is hidden", () => {
+  const mock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
+  const encode = (xml: string) => Buffer.from(xml, "utf8").toString("base64");
+  // Lets the transport's own export of the latest document land.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  async function editedApi() {
+    const { client } = fakeClient();
+    const store = fakeStore();
+    let version = 0;
+    mock(client.exportCharacterXml).mockImplementation(async () => ({ base64: encode(`<character>${++version}</character>`) }));
+    const api = createEngineApi({ client, store });
+    await api.characters.create("Ada");
+    return { api, client, store, latest: () => `<character>${version}</character>` };
+  }
+
+  it("writes the latest document at once after a mutation, without asking the worker again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, client, store, latest } = await editedApi();
+      await api.characters.updateDetails("Ada", { name: "Ada" });
+      await api.characters.setPrepared("Ada", "Wizard", "ID_FIRE_BOLT", true);
+      await vi.advanceTimersByTimeAsync(0);
+      mock(store.putCharacter).mockClear();
+      mock(client.exportCharacterXml).mockClear();
+
+      const flushing = api.characters.flushOnPageHide();
+      // Started synchronously: nothing waits on the worker or the debounce.
+      expect(store.putCharacter).toHaveBeenCalledTimes(1);
+      expect(mock(store.putCharacter).mock.calls[0]![0]).toMatchObject({ id: "Ada", xml: latest() });
+      await flushing;
+      expect(client.exportCharacterXml).not.toHaveBeenCalled();
+      expect(api.characters.hasUnsavedChanges("Ada")).toBe(false);
+      // The debounced write it replaced never runs.
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(store.putCharacter).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("writes an undo's restored document without an export", async () => {
+    const { api, client, store } = await editedApi();
+    await api.characters.updateDetails("Ada", { name: "One" });
+    await api.characters.undoLastChange("Ada");
+    mock(store.putCharacter).mockClear();
+    mock(client.exportCharacterXml).mockClear();
+    const flushing = api.characters.flushOnPageHide();
+    // The undo restored the document exported before the edit (version 2).
+    expect(mock(store.putCharacter).mock.calls[0]![0]).toMatchObject({ xml: "<character>2</character>" });
+    expect(client.exportCharacterXml).not.toHaveBeenCalled();
+    await flushing;
+  });
+
+  it("falls back to an export when the latest document is not held yet", async () => {
+    const { api, client, store, latest } = await editedApi();
+    await api.characters.updateDetails("Ada", { name: "Ada" });
+    await settle();
+    // The newer edit's own export never lands.
+    mock(client.exportCharacterXml).mockImplementationOnce(() => new Promise(() => undefined));
+    await api.characters.setPrepared("Ada", "Wizard", "ID_FIRE_BOLT", true);
+    mock(store.putCharacter).mockClear();
+    const flushing = api.characters.flushOnPageHide();
+    expect(store.putCharacter).not.toHaveBeenCalled();
+    await flushing;
+    expect(mock(store.putCharacter).mock.calls.at(-1)![0]).toMatchObject({ xml: latest() });
+    expect(api.characters.hasUnsavedChanges("Ada")).toBe(false);
+  });
+
+  it("drops a held document when the engine copy changes without an edit being marked", async () => {
+    const { api, client, store, latest } = await editedApi();
+    await api.characters.updateDetails("Ada", { name: "Ada" });
+    await settle();
+    const held = latest();
+    await api.characters.promoteCustomDraft("Ada", "draft-1", "Homebrew");
+    mock(store.putCharacter).mockClear();
+    mock(client.exportCharacterXml).mockClear();
+    await api.characters.flushOnPageHide();
+    expect(client.exportCharacterXml).toHaveBeenCalled();
+    expect(mock(store.putCharacter).mock.calls.at(-1)![0].xml).not.toBe(held);
+    expect(mock(store.putCharacter).mock.calls.at(-1)![0]).toMatchObject({ xml: latest() });
+  });
+
+  it("writes nothing while autosave is off", async () => {
+    const { api, store } = await editedApi();
+    await api.characters.setAutosaveEnabled(false);
+    await api.characters.updateDetails("Ada", { name: "Ada" });
+    mock(store.putCharacter).mockClear();
+    await api.characters.flushOnPageHide();
+    expect(store.putCharacter).not.toHaveBeenCalled();
+    expect(api.characters.hasUnsavedChanges("Ada")).toBe(true);
+  });
+});
+
+describe("cancelling a content query", () => {
+  it("rejects an already-aborted call with an AbortError and never queries", async () => {
+    const { client } = fakeClient();
+    const api = createEngineApi({ client, store: fakeStore() });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(api.content.elements({ type: "Feat" }, { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(client.contentElements).not.toHaveBeenCalled();
+  });
+
+  it("drops the answer of a call aborted mid-flight", async () => {
+    const { client } = fakeClient();
+    let answer: (page: unknown) => void = () => undefined;
+    (client.contentElements as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      () => new Promise((resolve) => { answer = resolve; }),
+    );
+    const api = createEngineApi({ client, store: fakeStore() });
+    const controller = new AbortController();
+    const resolved = vi.fn();
+    const query = api.content.elements({ type: "Feat" }, { signal: controller.signal });
+    query.then(resolved, () => undefined);
+    await vi.waitFor(() => expect(client.contentElements).toHaveBeenCalled());
+    controller.abort();
+    await expect(query).rejects.toMatchObject({ name: "AbortError" });
+    answer({ items: [{ id: "ID_STALE" }], total: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(resolved).not.toHaveBeenCalled();
+  });
+
+  it("still answers a call whose signal never aborts", async () => {
+    const { client } = fakeClient();
+    (client.contentElements as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ items: [], total: 0 });
+    const api = createEngineApi({ client, store: fakeStore() });
+    await expect(api.content.elements({ type: "Feat" }, { signal: new AbortController().signal })).resolves.toEqual({ items: [], total: 0 });
+  });
+});

@@ -21,6 +21,7 @@ import ToolsNav from './components/ToolsNav';
 import FastStartActivityNotice from './components/FastStartActivityNotice';
 import { api } from './api.js';
 import { autosaveSettingStore } from './autosaveSetting.js';
+import { watchPageLeave } from './pageLeaveSaves.js';
 import useAutosaveSetting from './hooks/useAutosaveSetting';
 import { prepareOpenCharacterForLibraryChange } from './libraryLifecycle.js';
 import Icon from './components/Icon';
@@ -108,18 +109,16 @@ export default function App() {
 
   useEffect(() => api.content.onLoadProgress?.(setLibraryProgress), []);
 
-  // With autosave off, closing the tab would lose the edits held in the
-  // engine; the browser's own prompt is the only reliable guard there.
-  useEffect(() => {
-    const warnBeforeUnload = (event) => {
-      if (autosaveSettingStore.getSnapshot()) return;
-      if (!api.characters.hasUnsavedChanges?.()) return;
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, []);
+  // Hiding or unloading the page starts every pending autosave write; with
+  // autosave off, closing the tab with unsaved edits asks first.
+  useEffect(
+    () =>
+      watchPageLeave({
+        characters: api.characters,
+        autosaveEnabled: autosaveSettingStore.getSnapshot,
+      }),
+    [],
+  );
 
   const registerSectionDeactivate = useCallback((handler) => {
     sectionDeactivateHandlers.current.add(handler);

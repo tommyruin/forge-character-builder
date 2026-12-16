@@ -11,6 +11,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const app = read('../../App.jsx');
 const workspace = read('../CharacterWorkspace.jsx');
 const header = read('../TopbarUtilities.jsx');
+const pageLeave = read('../../pageLeaveSaves.js');
 
 describe('manual save wiring', () => {
   it('renders Save only while autosave is off and Undo in both modes', () => {
@@ -44,7 +45,8 @@ describe('manual save wiring', () => {
   });
 
   it('warns on tab close and guards character switches', () => {
-    expect(app).toContain("addEventListener('beforeunload'");
+    expect(app).toContain('watchPageLeave({');
+    expect(pageLeave).toContain("addEventListener('beforeunload'");
     expect(app).toContain('guardUnsavedChanges(proceed)');
     expect(app).toContain('<UnsavedChangesDialog');
     expect(app).toContain('discardUnsavedChanges');

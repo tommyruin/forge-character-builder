@@ -32,9 +32,13 @@ export default function AddFeatModal({ id, open, onClose }) {
           },
           { signal: controller.signal },
         )
-        .then((page) => setResults(page.items ?? []))
+        // A search superseded or closed since never sets state, whatever
+        // the transport does with the signal.
+        .then((page) => {
+          if (!controller.signal.aborted) setResults(page.items ?? []);
+        })
         .catch((e) => {
-          if (e.name !== "AbortError") setError(e.message);
+          if (!controller.signal.aborted && e.name !== "AbortError") setError(e.message);
         });
     }, 250);
     return () => {

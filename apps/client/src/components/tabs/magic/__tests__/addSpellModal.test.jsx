@@ -133,3 +133,52 @@ describe('a spell the library lacks', () => {
     expect(document.body.textContent).not.toContain('Create it?');
   });
 });
+
+describe('a search that was superseded or closed', () => {
+  // A query the test settles by hand; it ignores the signal, as a worker
+  // that already started the query would.
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+  const MAGIC_MISSILE = { id: 'ID_MAGIC_MISSILE', name: 'Magic Missile', source: 'Test Book', detail: '1st level' };
+
+  it('passes its signal to the query and lets a late older answer change nothing', async () => {
+    const first = deferred();
+    content.elements.mockReset();
+    content.elements.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [FIRE_BOLT] });
+    await open();
+    await pause();
+    expect(content.elements.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    await search('Fire');
+    expect(document.body.textContent).toContain('Fire Bolt');
+
+    first.resolve({ items: [MAGIC_MISSILE] });
+    await settle();
+    expect(document.body.textContent).toContain('Fire Bolt');
+    expect(document.body.textContent).not.toContain('Magic Missile');
+  });
+
+  it('sets nothing once the dialog has closed', async () => {
+    const first = deferred();
+    content.elements.mockReset();
+    content.elements.mockReturnValueOnce(first.promise).mockResolvedValue({ items: [FIRE_BOLT] });
+    const render = (isOpen) => (
+      <WorkspaceContext.Provider value={{ detail: { rulesetMode: '2014' } }}>
+        <AddSpellModal id="ilyana" casters={CASTERS} open={isOpen} onClose={vi.fn()} />
+      </WorkspaceContext.Provider>
+    );
+    const { root } = await mount(render(true));
+    await pause();
+    await act(async () => root.render(render(false)));
+    first.reject(new Error('library went away'));
+    await settle();
+
+    await act(async () => root.render(render(true)));
+    await pause();
+    expect(document.body.textContent).not.toContain('library went away');
+    expect(document.body.textContent).toContain('Fire Bolt');
+  });
+});
