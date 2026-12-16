@@ -7,7 +7,8 @@
  *  - `tool`: tools, poisons, spellcasting foci and musical instruments, whose
  *    use the player has to look up;
  *  - `useful-gear`: adventuring gear (or explosives) whose description reads
- *    as rules — an action to use, a DC, damage, a saving throw;
+ *    as rules for using it — an action, a DC, damage, a check, or a saving
+ *    throw or advantage that lasts a set time once the item is used;
  *  - `trivial`: everything else, including packs (their contents are what is
  *    used), mounts and vehicles, ammunition, plain weapons and armour (the
  *    attack table and armour class already carry them) and items with no
@@ -43,9 +44,34 @@ const GEAR_CATEGORIES = new Set(["adventuring gear", "explosives"]);
 /**
  * Phrases that only appear when a description tells the player how to use the
  * item in play. Plain flavour ("Rations consist of dry foods ...") has none.
+ * {@link rulesCueScore} weighs all of them; the classification below splits
+ * them into use cues and standing ones.
  */
 const RULES_TEXT =
   /\b(?:bonus action|action|DC|saving throws?|damage|checks?|advantage|disadvantage|hit points?|difficult terrain|restrained|attack rolls?)\b/;
+
+/**
+ * The cues of {@link RULES_TEXT} that describe something the player does with
+ * the item: an action, a DC to meet or set, damage, a check, an attack roll,
+ * hit points, terrain or a condition it imposes.
+ */
+const USE_CUES = /\b(?:bonus action|action|DC|damage|checks?|attack rolls?|hit points?|difficult terrain|restrained)\b/;
+
+/**
+ * The cues that, alone, describe a standing benefit: a saving throw, advantage
+ * or disadvantage that holds while the item is simply had, worn or slept in
+ * ("While in a Bedroll, you automatically succeed on saving throws against
+ * extreme cold"). Nothing is looked up at the table for those, so they make
+ * gear useful only alongside a {@link TIMED_EFFECT}: an antitoxin's advantage
+ * "for 1 hour" is an effect the player switches on by drinking it.
+ */
+const STANDING_CUES = /\b(?:saving throws?|advantage|disadvantage)\b/;
+const TIMED_EFFECT = /\b(?:for|lasts?)\s+(?:up\s+to\s+)?(?:\d+|one|an?)\s+(?:rounds?|minutes?|hours?|days?)\b/i;
+
+/** Whether gear's description tells the player how to use it, not just what it is or what it always does. */
+function describesUse(text: string): boolean {
+  return USE_CUES.test(text) || (STANDING_CUES.test(text) && TIMED_EFFECT.test(text));
+}
 
 function setterValue(element: ParsedElement, name: string): string {
   const requested = name.toLocaleLowerCase();
@@ -99,7 +125,7 @@ export function itemSignificance(element: ParsedElement | undefined): ItemSignif
   // An uncategorised item is adventuring gear, the convention the equipment
   // catalogue already follows.
   if (category !== "" && !GEAR_CATEGORIES.has(category)) return "trivial";
-  return RULES_TEXT.test(plainDescriptionText(element.descriptionXml)) ? "useful-gear" : "trivial";
+  return describesUse(plainDescriptionText(element.descriptionXml)) ? "useful-gear" : "trivial";
 }
 
 /**

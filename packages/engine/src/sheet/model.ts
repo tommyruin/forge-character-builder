@@ -14,7 +14,7 @@ import { mergeSheetSpellcasters } from "./spell-groups.js";
  */
 
 import type { TrackerDto } from "@forge-cb/api";
-import type { CharacterState } from "../character/state.js";
+import type { CharacterState, RegisteredElement } from "../character/state.js";
 import type { ElementLibrary } from "../content/library.js";
 import type { ParsedElement, ParsedSheetEntry, SheetDescription } from "../content/parser.js";
 import {
@@ -28,7 +28,7 @@ import {
 } from "../statistics/calculator.js";
 import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
 import { buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
-import { isPhysicalEquipment } from "../content/equipment/categories.js";
+import { isPhysicalEquipment, normalizeItemCategory } from "../content/equipment/categories.js";
 import { inventoryItemSignificance } from "../content/equipment/significance.js";
 import { descriptionToText } from "../content/description.js";
 import { CUSTOM_OTHER_TYPE } from "../custom/schema.js";
@@ -576,7 +576,8 @@ function buildFormValues(
   set("Background", state.background);
   set("PlayerName", state.playerName);
   set("CharacterName", state.name);
-  set("Race ", state.race);
+  const species = speciesDisplay(state, library);
+  set("Race ", species);
   set("Alignment", alignmentDeity.alignment);
   set("XP", state.experience);
   set("STR", score("strength"));
@@ -601,9 +602,9 @@ function buildFormValues(
   set("Passive", passivePerception(values));
 
   const classBuildLabel = classDisplayWithArchetypes(state, library);
-  set("details_build", `Level ${state.level}${state.race === "" ? "" : ` ${state.race}`}${classBuildLabel === "" ? "" : ` ${classBuildLabel}`}`);
+  set("details_build", `Level ${state.level}${species === "" ? "" : ` ${species}`}${classBuildLabel === "" ? "" : ` ${classBuildLabel}`}`);
   // The compact top row prints the same identity as separate fields.
-  set("details_species", state.race);
+  set("details_species", species);
   set("details_class", classBuildLabel);
   set("details_level", state.level);
   set("details_xp", state.experience);
@@ -798,14 +799,15 @@ function buildFormValues(
   set("equipment_page_weight_drag", `${score("strength") * 30} lb`);
   set("equipment_page_attunement_current", inventory.attunedItemCount);
   set("equipment_page_attunement_max", inventory.maxAttunedItemCount);
-  set("equipment_page_vehicle_1_name", state.storages[0] ?? "");
-  set("equipment_page_vehicle_2_name", state.storages[1] ?? "");
   set("equipment_page_additional_treasure", state.treasureNote);
   set("equipment_page_quest_items", state.quest);
   // Equipment tables and the two containers' cargo, as far as the sheet's rows
   // go; what does not fit is printed in the notes column (see
   // `equipmentTables`), so nothing a character owns drops off the page.
   const tables = equipmentTables(state, library, inventory);
+  // The Mounts & Vehicles slots: a container's name, or the mount or vehicle
+  // that took the slot.
+  tables.vehicles.forEach((name, index) => set(`equipment_page_vehicle_${index + 1}_name`, name));
   const fillTable = (prefix: string, rows: EquipmentRow[]): void => {
     rows.forEach((row, slot) => {
       set(`${prefix}_name.${slot}`, row.name);
@@ -925,6 +927,59 @@ function classDisplayWithArchetypes(state: CharacterState, library: ElementLibra
   }).join(" / ");
 }
 
+/**
+ * The species the sheet prints: the character's race as the builder names it
+ * (`state.race`, the sub race when one is chosen: "High Elf"), followed, for
+ * a species whose variety is a lineage or legacy choice rather than a sub
+ * race, by the chosen option: "Elf (Wood Elf)", "Tiefling (Infernal Legacy)".
+ *
+ * The 2024 species make that choice with a Racial Trait select, either on the
+ * race itself or on a trait the race grants ("Elven Lineage", supporting
+ * "Elven Lineage 2024"), so a sub race-derived `state.race` stays "Elf". The
+ * choice is found by its select's name or supports naming a lineage or
+ * legacy, never by species name, so homebrew of the same shape prints the same
+ * way. Only those two levels are searched: a select inside the chosen option
+ * (its "Spellcasting Ability (Elven Lineage)") is a choice of the lineage, not
+ * the lineage. `state.race` and the saved display value never change; this is
+ * print-only.
+ */
+export function speciesDisplay(state: CharacterState, library: ElementLibrary): string {
+  const base = state.race;
+  let race: RegisteredElement | undefined;
+  let hasSubRace = false;
+  const walk = (nodes: readonly RegisteredElement[]): void => {
+    for (const node of nodes) {
+      if (node.requiredLevel !== undefined && (node.registered ?? "") !== "") {
+        if (node.type === "Race" && race === undefined) race = node;
+        if (node.type === "Sub Race") hasSubRace = true;
+      }
+      walk(node.children);
+    }
+  };
+  walk(state.elements);
+  if (race === undefined || hasSubRace || base === "") return base;
+  const LINEAGE = /\b(?:lineage|legacy)\b/i;
+  const ownerOf = (node: RegisteredElement): ParsedElement | undefined => library.byId.get(node.id || node.registered || "");
+  const lineageOf = (owner: ParsedElement | undefined, wrapper: RegisteredElement): string | null => {
+    if (wrapper.type !== "Racial Trait" || wrapper.requiredLevel === undefined || (wrapper.registered ?? "") === "") return null;
+    const rule = owner?.rules.find((candidate) => candidate.kind === "select" && candidate.type === "Racial Trait" && candidate.name === wrapper.name);
+    const named = LINEAGE.test(wrapper.name) || (rule?.kind === "select" && LINEAGE.test(rule.supports ?? ""));
+    return named ? library.byId.get(wrapper.registered!)?.identity.name ?? null : null;
+  };
+  const raceElement = ownerOf(race);
+  let option: string | null = null;
+  for (const child of race.children) {
+    option ??= lineageOf(raceElement, child);
+    // A trait the race grants (no selection of its own) can carry the select.
+    if (option === null && child.requiredLevel === undefined && child.type === "Racial Trait") {
+      const trait = ownerOf(child);
+      for (const grandchild of child.children) option ??= lineageOf(trait, grandchild);
+    }
+  }
+  if (option === null || option.trim() === "" || option.trim().toLocaleLowerCase() === base.trim().toLocaleLowerCase()) return base;
+  return `${base} (${option.trim()})`;
+}
+
 function buildPage1(
   state: CharacterState,
   library: ElementLibrary,
@@ -936,7 +991,8 @@ function buildPage1(
 
   const classPart = classDisplay(state, library);
   const topTokens: string[] = ["Level", `${state.level}`];
-  if (state.race !== "") topTokens.push(state.race);
+  const species = speciesDisplay(state, library);
+  if (species !== "") topTokens.push(species);
   if (classPart !== "") topTokens.push(...classPart.split(/\s+/));
   topTokens.push(`${state.experience}`);
   topTokens.push(state.name);
@@ -1211,12 +1267,83 @@ function alignmentDeityNames(state: CharacterState, library: ElementLibrary): { 
  * range: "Darkvision 60 ft.". A sense's range is the statistic named for it
  * (Superior Darkvision widens darkvision's), and a sense with no range prints
  * by name alone.
+ *
+ * The senses a feature states only in its text follow (see
+ * `featureSenseLabels`), marked "(check features)" since their conditions are
+ * in that text; a sense a Vision element already grants prints once, as the
+ * Vision.
  */
 function senseLabels(state: CharacterState, library: ElementLibrary, values: StatisticsValues): string[] {
-  return visionNames(state, library).map((name) => {
+  const visions = visionNames(state, library);
+  const labels = visions.map((name) => {
     const range = values[`${name.toLowerCase().replace(/^superior\s+/, "")}:range`] ?? 0;
     return range > 0 ? `${name} ${range} ft.` : name;
   });
+  const granted = new Set(visions.map((name) => name.toLocaleLowerCase()));
+  for (const sense of featureSenseLabels(state, library, values)) {
+    if (granted.has(sense.sense.toLocaleLowerCase())) continue;
+    granted.add(sense.sense.toLocaleLowerCase());
+    labels.push(sense.label);
+  }
+  return labels;
+}
+
+/** The feature types whose text can grant a sense the content has no Vision element for. */
+const SENSE_FEATURE_TYPES: ReadonlySet<string> = new Set(["Class Feature", "Archetype Feature", "Racial Trait", "Feat"]);
+const TEXT_SENSE = /\b(tremorsense|blindsight|truesight)\b/i;
+/** A sentence that gives the sense to the character ("You have Blindsight", "grants you Tremorsense"), not to a creature it describes. */
+const GRANTED_TO_YOU = /\byou\s+(?:gain|have|get|acquire)\b|\bgrants?\s+you\b/i;
+const SENSE_RANGE = /\b(\d+)(?:-|\s+)(?:feet|foot|ft\b)/i;
+const DEVILS_SIGHT = /^devil['\u2019]s\s+sight$/i;
+
+/**
+ * Senses the character's features grant in their text alone, in feature order:
+ * the content gives Devil's Sight as a plain class feature and the 2024
+ * tremorsense, blindsight and truesight as prose ("you gain Tremorsense with a
+ * range of 60 feet"), never as a Vision element, so the senses field would
+ * otherwise miss them.
+ *
+ * Conservative by design: only the class features, subclass features, racial
+ * traits and feats the features box prints (same gates as `collectFeatures`),
+ * and for a named sense only a sentence that gives it to the character and
+ * states its range, read from that same sentence. Devil's Sight is matched by
+ * its feature's name, its range from the sentence about seeing.
+ */
+function featureSenseLabels(
+  state: CharacterState,
+  library: ElementLibrary,
+  values: StatisticsValues,
+): Array<{ sense: string; label: string }> {
+  const out: Array<{ sense: string; label: string }> = [];
+  const homebrewSources = homebrewSourceNames(library);
+  let requirementCtx: ReturnType<typeof elementRequirementContext> | undefined;
+  const range = (sentence: string | undefined): string => {
+    const match = sentence === undefined ? null : SENSE_RANGE.exec(sentence);
+    return match === null ? "" : ` ${match[1]} ft.`;
+  };
+  for (const id of featureOrderIds(state, library)) {
+    const element = library.byId.get(id);
+    if (element === undefined || !SENSE_FEATURE_TYPES.has(element.identity.type)) continue;
+    const cls = classOfElement(element, printsWithoutSheet(element, homebrewSources));
+    if (cls !== "features" && cls !== "racial") continue;
+    if (REQUIREMENT_GATED_FEATURE_TYPES.has(element.identity.type) && (element.requirements ?? "").trim() !== "") {
+      requirementCtx ??= elementRequirementContext(state, library, values);
+      if (!evaluateRequirements(element.requirements!, requirementCtx)) continue;
+    }
+    const sentences = descriptionToText(element.descriptionXml ?? "").replace(/\s+/g, " ").split(/(?<=[.!?])\s+/);
+    if (DEVILS_SIGHT.test(element.identity.name.trim())) {
+      const seeing = sentences.find((sentence) => /\bsee\b|\bdark/i.test(sentence) && SENSE_RANGE.test(sentence));
+      out.push({ sense: element.identity.name.trim(), label: `${element.identity.name.trim()}${range(seeing)} (check features)` });
+      continue;
+    }
+    for (const sentence of sentences) {
+      const sense = TEXT_SENSE.exec(sentence)?.[1];
+      if (sense === undefined || !GRANTED_TO_YOU.test(sentence) || !SENSE_RANGE.test(sentence)) continue;
+      const name = `${sense[0]!.toLocaleUpperCase()}${sense.slice(1).toLocaleLowerCase()}`;
+      out.push({ sense: name, label: `${name}${range(sentence)} (check features)` });
+    }
+  }
+  return out;
 }
 
 function visionNames(state: CharacterState, library: ElementLibrary): string[] {
@@ -2192,30 +2319,39 @@ function buildInventoryPage(
   const gearRows: SheetRow[] = [];
   const magicRows: SheetRow[] = [];
   const magicFlags = state.items.map((item) => isMagicItem(item, library));
-  const gear: InventoryItemDto[] = [];
-  const magic: InventoryItemDto[] = [];
+  // Each row keeps the records it stands for, so its weight is their stack
+  // total (`stackPounds`), the figure the drawn tables and Weight Carried use.
+  // This projection (the canonical layout and the notes column's run
+  // positions) has a single gear list and no Mounts & Vehicles area, so
+  // carried mounts and vehicles stay listed in it, weighed the same way.
+  type ProjectedRow = { item: InventoryItemDto; records: Array<CharacterState["items"][number]> };
+  const gear: ProjectedRow[] = [];
+  const magic: ProjectedRow[] = [];
   inventory.items.forEach((item, i) => {
     // Proxy items created for additional spells/proficiencies are persisted
     // in the document but are hidden from the inventory table.
-    if (isHiddenInventoryItem(state.items[i], library)) return;
-    if (magicFlags[i] === true) magic.push(item);
+    const stateItem = state.items[i];
+    if (isHiddenInventoryItem(stateItem, library)) return;
+    const records = stateItem === undefined ? [] : [stateItem];
+    if (magicFlags[i] === true) magic.push({ item, records });
     else {
-      const stateItem = state.items[i];
       const type = library.byId.get(item.itemId)?.identity.type;
       const aggregate = stateItem !== undefined && (type === "Weapon" || type === "Armor") && !item.isEquipped && stateItem.adorners.length === 0;
-      const existing = aggregate ? gear.find((entry) => entry.itemId === item.itemId && !entry.isEquipped) : undefined;
-      if (existing !== undefined) existing.amount += item.amount;
-      else gear.push({ ...item });
+      const existing = aggregate ? gear.find((entry) => entry.item.itemId === item.itemId && !entry.item.isEquipped) : undefined;
+      if (existing !== undefined) {
+        existing.item.amount += item.amount;
+        existing.records.push(...records);
+      } else gear.push({ item: { ...item }, records });
     }
   });
   for (let i = 0; i < Math.max(gear.length, magic.length); i++) {
     if (i < gear.length) {
-      const row = itemRow(gear[i]!, library, state.items[inventory.items.indexOf(gear[i]!)]);
+      const row = itemRow(gear[i]!, library);
       gearRows.push(row);
       rows.push(row);
     }
     if (i < magic.length) {
-      const row = itemRow(magic[i]!, library, state.items[inventory.items.indexOf(magic[i]!)]);
+      const row = itemRow(magic[i]!, library);
       magicRows.push(row);
       rows.push(row);
     }
@@ -2301,8 +2437,12 @@ export interface InventoryColumnEntry {
   text: string;
 }
 
-/** One row of the equipment page's gear, magic item, valuables or cargo tables. */
-interface EquipmentRow { name: string; count: number | string; weight: string }
+/**
+ * One row of the equipment page's gear, magic item, valuables or cargo tables.
+ * `pounds` is the stack's total weight, kept unrounded for the notes column,
+ * which has room to print what the narrow lb cell (`weight`) cannot.
+ */
+interface EquipmentRow { name: string; count: number | string; weight: string; pounds?: number }
 
 const GEAR_ROWS = 40;
 const MAGIC_ROWS = 20;
@@ -2310,11 +2450,46 @@ const VALUABLE_ROWS = 10;
 const CARGO_ROWS = 10;
 const CARGO_CONTAINERS = 2;
 
+/**
+ * The lb cell of a table row: the stack's total weight, the figure Weight
+ * Carried adds up, so the column sums to it. The cell is three characters wide
+ * at the table's size, so a total of 10 lb or more prints in whole pounds, a
+ * total under a pound drops its leading zero (".5"), and only a total too
+ * small for a tenth keeps hundredths (".05"); a cut-short weight would
+ * otherwise go to a continuation page of its own. Nothing to weigh prints
+ * the table's dash.
+ */
+function stackWeightCell(pounds: number): string {
+  if (!(pounds > 0)) return "\u2014";
+  const tenths = Math.round(pounds * 10) / 10;
+  const value = tenths >= 10 ? Math.round(pounds) : tenths > 0 ? tenths : Math.round(pounds * 100) / 100 || 0.01;
+  return weightToken(value);
+}
+
+/**
+ * The total weight of the records a table row stands for: each record's own
+ * stack weight (`itemWeightPounds`, what Weight Carried adds up), summed when
+ * one row stands for several records.
+ */
+function stackPounds(library: ElementLibrary, records: ReadonlyArray<CharacterState["items"][number]>): number {
+  return records.reduce((total, record) => total + itemWeightPounds(library, record), 0);
+}
+
+/** A stack's weight in the notes column, where there is room for a tenth of a pound ("12.5 lb"). */
+function stackWeightNote(row: EquipmentRow): string {
+  if (row.pounds !== undefined) {
+    if (!(row.pounds > 0)) return "";
+    const tenths = Math.round(row.pounds * 10) / 10;
+    return `${tenths > 0 ? tenths : Math.round(row.pounds * 100) / 100 || 0.01} lb`;
+  }
+  return row.weight !== "" && row.weight !== "\u2014" ? `${row.weight} lb` : "";
+}
+
 /** A group of rows the tables had no room for, printed in the notes column instead. */
 function overflowEntry(title: string, rows: readonly EquipmentRow[]): InventoryColumnEntry {
   const text = rows
     .map((row) => {
-      const detail = [row.count !== "" && row.count !== 1 ? `×${row.count}` : "", row.weight !== "" && row.weight !== "—" ? `${row.weight} lb` : ""]
+      const detail = [row.count !== "" && row.count !== 1 ? `×${row.count}` : "", stackWeightNote(row)]
         .filter((part) => part !== "")
         .join(", ");
       return detail === "" ? row.name : `${row.name} (${detail})`;
@@ -2342,8 +2517,13 @@ function emptyContainerEntry(container: string): InventoryColumnEntry {
  * continuation pages. A character's
  * things never drop off the sheet at a table's cap.
  *
- * Cargo weight is what the item itself weighs, without the stowed exclusion
- * the carried-weight total applies.
+ * Every lb cell is the stack's total (`itemWeightPounds`, what Weight Carried
+ * sums), not the per-unit text: twenty arrows weigh 1, where the content's
+ * "1/20" would not fit the cell. Cargo weight is what the item itself weighs,
+ * without the stowed exclusion the carried-weight total applies.
+ *
+ * Carried mounts and vehicles (see `isMountOrVehicle`) print in the Mounts &
+ * Vehicles slots rather than the gear table; `vehicles` is each slot's name.
  */
 function equipmentTables(
   state: CharacterState,
@@ -2354,11 +2534,13 @@ function equipmentTables(
   magic: EquipmentRow[];
   valuables: EquipmentRow[];
   cargo: EquipmentRow[][];
+  vehicles: string[];
   overflow: InventoryColumnEntry[];
 } {
   const gear: EquipmentRow[] = [];
   const magic: EquipmentRow[] = [];
   const valuables: EquipmentRow[] = [];
+  const mounts: Array<{ record: CharacterState["items"][number]; row: EquipmentRow }> = [];
   inventory.items.forEach((item, index) => {
     if (isHiddenInventoryItem(state.items[index], library)) return;
     const record = state.items[index]!;
@@ -2366,12 +2548,15 @@ function equipmentTables(
     // notes column for a container without rows), not in these tables too.
     if ((record.storage ?? "") !== "") return;
     const displayName = itemDisplayName(record, library);
+    const pounds = stackPounds(library, [record]);
     const row: EquipmentRow = {
       name: item.isEquipped ? `[${displayName}]` : displayName,
       count: item.amount,
-      weight: item.weight?.replace(/\s*lbs?\.?.*$/i, "").trim() || "—",
+      weight: stackWeightCell(pounds),
+      pounds,
     };
-    if (isMagicItem(record, library)) magic.push(row);
+    if (isMountOrVehicle(record, library)) mounts.push({ record, row: { ...row, name: displayName } });
+    else if (isMagicItem(record, library)) magic.push(row);
     else if (itemCategory(record, library) === "Treasure") valuables.push(row);
     else gear.push(row);
   });
@@ -2398,10 +2583,12 @@ function equipmentTables(
     const container = record.storage ?? "";
     if (container === "" || isHiddenInventoryItem(record, library)) continue;
     const rows = stowed.get(container) ?? [];
+    const pounds = stackPounds(library, [record]);
     rows.push({
       name: itemDisplayName(record, library),
       count: record.amount,
-      weight: `${Math.round(itemWeightPounds(library, record) * 10) / 10}`,
+      weight: stackWeightCell(pounds),
+      pounds,
     });
     stowed.set(container, rows);
   }
@@ -2414,6 +2601,8 @@ function equipmentTables(
     cargo[index] = rows.slice(0, CARGO_ROWS);
     if (rows.length > CARGO_ROWS) overflow.push(overflowEntry(`${container}, stowed (continued)`, rows.slice(CARGO_ROWS)));
   });
+  const vehicles = mountSlots(state, library, mounts, stowed);
+  if (vehicles.past.length > 0) overflow.push(overflowEntry("Mounts & vehicles (continued)", vehicles.past));
   // The other containers in the character's order, then any container an
   // item names that the character no longer lists, one entry each. An empty
   // container is listed too, as empty; a container with no name is not.
@@ -2423,7 +2612,75 @@ function equipmentTables(
     if (rows !== undefined) overflow.push(overflowEntry(`${container}, stowed`, rows));
     else if (container !== "") overflow.push(emptyContainerEntry(container));
   }
-  return { gear, magic, valuables, cargo, overflow };
+  return { gear, magic, valuables, cargo, vehicles: vehicles.names, overflow };
+}
+
+/**
+ * Whether a record is a mount or vehicle the character owns: the content's
+ * Mounts & Vehicles category with type Mount or Vehicle. The rest of the
+ * category (feed, tack, saddles, barding, stabling) is gear like any other.
+ */
+function isMountOrVehicle(record: CharacterState["items"][number], library: ElementLibrary): boolean {
+  if (record.adorners.length > 0) return false;
+  const element = library.byId.get(record.itemId);
+  if (element === undefined || element.identity.type !== "Item") return false;
+  if (normalizeItemCategory(itemCategory(record, library)).toLocaleLowerCase() !== "mounts & vehicles") return false;
+  const type = element.setters.find((setter) => setter.name === "type")?.value.trim().toLocaleLowerCase() ?? "";
+  return type === "mount" || type === "vehicle";
+}
+
+/** A container name the character has not given: the new-character placeholders ("#1"), or none. */
+function isPlaceholderContainer(name: string): boolean {
+  return name.trim() === "" || /^#\d+$/.test(name.trim());
+}
+
+/**
+ * The names of the equipment page's two Mounts & Vehicles slots, and the
+ * mounts and vehicles they had no room for.
+ *
+ * A slot is the character's container of that position, as it always was. A
+ * mount or vehicle whose name is a slot's container name is that container
+ * (a "Riding Horse" container holding its saddlebags' cargo), so the slot
+ * keeps its name and cargo. Each other one takes, in inventory order, a slot
+ * the character has not named (the placeholder or no name) and that holds
+ * no cargo, so a named container or stowed items are never displaced. The
+ * rest continue in the notes column.
+ */
+function mountSlots(
+  state: CharacterState,
+  library: ElementLibrary,
+  mounts: ReadonlyArray<{ record: CharacterState["items"][number]; row: EquipmentRow }>,
+  stowed: ReadonlyMap<string, readonly EquipmentRow[]>,
+): { names: string[]; past: EquipmentRow[] } {
+  const names = Array.from({ length: CARGO_CONTAINERS }, (_, index) => state.storages[index] ?? "");
+  const key = (name: string): string => name.trim().toLocaleLowerCase();
+  const matched = new Set<number>();
+  const unplaced = mounts.filter(({ record, row }) => {
+    const candidates = new Set([key(row.name), key(library.byId.get(record.itemId)?.identity.name ?? "")]);
+    const slot = names.findIndex((name, index) => !matched.has(index) && !isPlaceholderContainer(name) && candidates.has(key(name)));
+    if (slot < 0) return true;
+    matched.add(slot);
+    return false;
+  });
+  const past: EquipmentRow[] = [];
+  for (const { row } of unplaced) {
+    const slot = names.findIndex((name, index) =>
+      !matched.has(index) && isPlaceholderContainer(name) && (name === "" || (stowed.get(name)?.length ?? 0) === 0));
+    if (slot < 0) {
+      past.push(row);
+      continue;
+    }
+    matched.add(slot);
+    names[slot] = row.count !== 1 && row.count !== "" ? `${row.name} (×${row.count})` : row.name;
+  }
+  // A slot still on its placeholder with nothing stowed in it is an unused
+  // slot: it prints blank rather than the "#2" the character never chose.
+  // A placeholder that holds cargo keeps its name, which is how the cargo
+  // rows under it are found.
+  names.forEach((name, index) => {
+    if (!matched.has(index) && isPlaceholderContainer(name) && (stowed.get(name)?.length ?? 0) === 0) names[index] = "";
+  });
+  return { names, past };
 }
 
 /**
@@ -2540,10 +2797,10 @@ function itemDisplayName(item: CharacterState["items"][number], library: Element
 }
 
 function itemRow(
-  item: InventoryItemDto,
+  { item, records }: { item: InventoryItemDto; records: ReadonlyArray<CharacterState["items"][number]> },
   library: ElementLibrary,
-  stateItem: CharacterState["items"][number] | undefined,
 ): SheetRow {
+  const stateItem = records[0];
   const name = stateItem === undefined ? item.name : recordDisplayName(library, stateItem);
   const nameTokens = name.split(/\s+/).filter((token) => token !== "");
   // Equipped items bracket the first word of the name ("[Chain Mail]").
@@ -2552,17 +2809,10 @@ function itemRow(
       ? [`[${nameTokens[0]}]`]
       : [`[${nameTokens[0]}`, ...nameTokens.slice(1, -1), `${nameTokens[nameTokens.length - 1]}]`]
     : nameTokens;
-  const rawWeight = item.weight?.trim() ?? "";
-  const weight = weightNumber(item.weight);
-  // The weight column shows the stack total (amount x unit weight).
-  const weightTokens = weight > 0
-    ? [weightToken(Math.round(weight * item.amount * 100) / 100)]
-    : rawWeight === "\u2014" || item.isAttunable
-      ? ["\u2014"]
-      : [];
+  // The weight column is the drawn table's lb cell, from the same helper.
   return {
     kind: "tokens",
-    tokens: [...tokens, `${item.amount}`, ...weightTokens].filter((token) => token !== ""),
+    tokens: [...tokens, `${item.amount}`, stackWeightCell(stackPounds(library, records))].filter((token) => token !== ""),
   };
 }
 

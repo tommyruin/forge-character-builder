@@ -370,8 +370,10 @@ describe("with the item notes switch off", () => {
       canonical: "44ba7f16d78fcb106cc99e5ff9d6a9d0087c9af569e1d59ac1d9ca702e6d1171",
     },
     "cleric-7.dnd5e": {
-      plain: "66133882de6624e610c7dd132cbceebfc8aba21dc905d41c33e5247f759db04e",
-      canonical: "6d4cd8b57b805c7bba880877e9841d323ac5e95862af757adfd4b05bf12b0d1b",
+      // Re-recorded when the page's rows took the drawn table's weights: its
+      // "0 lb." pipe prints the table's dash in both now.
+      plain: "58df9dd843e9a4b1cd81ec02cd39431bed8e58faa2eaaa298321a112e1c4c2b1",
+      canonical: "eaf84a11fc4233391a00c8e0ec9fd551313e705a31e66862574edc5155e12be8",
     },
     "ranger-rogue-8.dnd5e": {
       plain: "ee05c11e9e31adab3f675524d5c4e7d3910b4dd7d34cc4a11b428ae89e8fce56",

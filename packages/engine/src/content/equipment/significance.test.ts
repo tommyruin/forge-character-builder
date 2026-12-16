@@ -71,6 +71,23 @@ describe("itemSignificance", () => {
     expect(itemSignificance(blank)).toBe("trivial");
   });
 
+  it("keeps gear that only grants a standing saving-throw benefit trivial, unless the benefit is timed", () => {
+    const gear = (id: string, description: string) => ({
+      identity: { id, name: id, type: "Item", source: "Test" },
+      setters: [{ name: "category", value: "Adventuring Gear" }],
+      rules: [],
+      supports: [],
+      descriptionXml: `<p>${description}</p>`,
+    }) as unknown as ParsedElement;
+    // A bedroll-shaped passive: true while slept in, nothing to look up.
+    expect(itemSignificance(gear("ID_TEST_SLEEPING_SACK", "Fits one sleeper. While inside the sack, you automatically succeed on saving throws against bitter frost."))).toBe("trivial");
+    expect(itemSignificance(gear("ID_TEST_FUR_WRAP", "While wrapped in the fur, you have advantage on saving throws against bitter frost."))).toBe("trivial");
+    // The same benefit switched on for a set time is an effect the player uses.
+    expect(itemSignificance(gear("ID_TEST_TONIC", "Whoever drinks the tonic has advantage on saving throws against venom for 1 hour."))).toBe("useful-gear");
+    // A use cue alongside the saving throw still counts.
+    expect(itemSignificance(gear("ID_TEST_FLARE", "As an action, light the flare; each creature nearby must succeed on a DC 12 saving throw."))).toBe("useful-gear");
+  });
+
   it("classifies an adorned record by its adorner, not its plain base", () => {
     expect(
       inventoryItemSignificance(library, {
