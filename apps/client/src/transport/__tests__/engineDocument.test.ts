@@ -8,7 +8,7 @@ import {
   type ClientWorkerPort,
   type EngineMethodHandlers,
 } from "@forge-cb/api";
-import { createEngineApi, type EngineTransportOptions } from "../engineTransport.js";
+import { createEngineApi, createUndoHistory, type EngineTransportOptions } from "../engineTransport.js";
 
 type TestStore = NonNullable<EngineTransportOptions["store"]>;
 type StoredCharacter = { id: string; xml: string; summary: Record<string, unknown> };
@@ -19,7 +19,7 @@ const escapeXml = (value: string): string =>
 const encode = (xml: string): string => Buffer.from(xml, "utf8").toString("base64");
 const decode = (base64: string): string => Buffer.from(base64, "base64").toString("utf8");
 
-function documentFor(fields: Fields): string {
+function documentFor(fields: Fields, portrait = ""): string {
   return [
     "<character>",
     "<display-properties>",
@@ -28,7 +28,7 @@ function documentFor(fields: Fields): string {
     "<class>\n</class>",
     "<background />",
     `<level>${fields.level}</level>`,
-    "<portrait><base64><![CDATA[]]></base64></portrait>",
+    `<portrait><base64><![CDATA[${portrait}]]></base64></portrait>`,
     "</display-properties>",
     "</character>",
   ].join("");
@@ -54,8 +54,10 @@ function documentEngine() {
     const fields = fieldsOf(documents.get(id) ?? documentFor({ name: id, race: "", level: 1 }));
     return { id, name: fields.name, race: fields.race, class: "", background: "", level: fields.level };
   };
-  const edit = (id: string, change: Partial<Fields>) => {
-    documents.set(id, documentFor({ ...fieldsOf(documents.get(id)!), ...change }));
+  const portraitOf = (xml: string) => xml.match(/<base64><!\[CDATA\[([^\]]*)\]\]>/)?.[1] ?? "";
+  const edit = (id: string, change: Partial<Fields>, portrait?: string) => {
+    const xml = documents.get(id)!;
+    documents.set(id, documentFor({ ...fieldsOf(xml), ...change }, portrait ?? portraitOf(xml)));
   };
 
   const handlers = {
@@ -69,6 +71,10 @@ function documentEngine() {
     exportCharacterXml: (id: string) => ({ base64: encode(documents.get(id)!) }),
     importCharacterXml: (id: string, base64: string) => {
       documents.set(id, decode(base64));
+      return detailOf(id);
+    },
+    setPortrait: (id: string, value: string) => {
+      edit(id, {}, value);
       return detailOf(id);
     },
     updateDetails: (id: string, details: { name?: string }) => {
@@ -207,5 +213,77 @@ describe("the engine document the transport holds", () => {
     await api.characters.saveCharacter("Ada");
     expect(characters.get("Ada")!.summary).toMatchObject({ id: "Ada", race: "Hill Dwarf", level: "1" });
     expect(await api.characters.list()).toEqual([characters.get("Ada")!.summary]);
+  });
+});
+
+// A synthetic stand-in for a portrait's base64: large, and different per seed.
+const syntheticPortrait = (seed: string, size: number): string =>
+  (seed + "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0123456789+/").repeat(Math.ceil(size / 48)).slice(0, size);
+
+describe("the undo history", () => {
+  const body = (index: number) => `<character><name>Zoë ${index}</name><portrait><base64>`;
+  const closing = (index: number) => `</base64></portrait><notes>Edit ${index} — ✓</notes></character>`;
+  const utf8Length = (value: string) => new TextEncoder().encode(value).byteLength;
+
+  it("holds an unchanged portrait once across fifty entries, and only the last fifty entries", () => {
+    const history = createUndoHistory(50);
+    const portrait = syntheticPortrait("A", 800_000);
+    const documents = Array.from({ length: 60 }, (_, index) => body(index) + portrait + closing(index));
+    for (const xml of documents) history.push("Ada", xml);
+
+    expect(history.depth("Ada")).toBe(50);
+    const kept = documents.slice(10);
+    const bodies = kept.reduce((total, xml) => total + utf8Length(xml) - portrait.length, 0);
+    expect(history.heldBytes("Ada")).toBe(portrait.length + bodies);
+    expect(history.heldBytes("Ada")).toBeLessThan(portrait.length * 1.1);
+    for (const xml of kept.reverse()) expect(history.pop("Ada")).toBe(xml);
+    expect(history.pop("Ada")).toBeUndefined();
+    expect(history.depth("Ada")).toBe(0);
+  });
+
+  it("holds a changed portrait as its own copy and restores each document exactly", () => {
+    const history = createUndoHistory(50);
+    const first = body(1) + syntheticPortrait("A", 1000) + closing(1);
+    const second = body(2) + syntheticPortrait("B", 1000) + closing(2);
+    const empty = `<character><portrait><base64><![CDATA[]]></base64></portrait></character>`;
+    const none = "<character><name>Ada</name></character>";
+    for (const xml of [first, second, empty, none]) history.push("Ada", xml);
+
+    expect(history.heldBytes("Ada")).toBe([first, second, empty, none].reduce((total, xml) => total + utf8Length(xml), 0));
+    expect(history.pop("Ada")).toBe(none);
+    expect(history.pop("Ada")).toBe(empty);
+    expect(history.pop("Ada")).toBe(second);
+    expect(history.pop("Ada")).toBe(first);
+  });
+
+  it("undoes to the exact document, and its portrait, across a portrait change", async () => {
+    const { engine, api } = await editedCharacter();
+    const firstPortrait = syntheticPortrait("A", 4000);
+    const secondPortrait = syntheticPortrait("B", 4000);
+    await api.characters.setPortrait("Ada", firstPortrait);
+    await api.characters.updateDetails("Ada", { name: "One" });
+    const beforePortraitChange = engine.document("Ada");
+    await api.characters.setPortrait("Ada", secondPortrait);
+    const beforeRename = engine.document("Ada");
+    await api.characters.updateDetails("Ada", { name: "Two" });
+
+    const renamed = await api.characters.undoLastChange("Ada");
+    expect(engine.document("Ada")).toBe(beforeRename);
+    expect(renamed?.portraitBase64).toBe(secondPortrait);
+    const restored = await api.characters.undoLastChange("Ada");
+    expect(engine.document("Ada")).toBe(beforePortraitChange);
+    expect(restored?.portraitBase64).toBe(firstPortrait);
+  });
+
+  it("undoes to the exact document when the character has no portrait", async () => {
+    const { engine, api } = await editedCharacter();
+    await api.characters.updateDetails("Ada", { name: "One" });
+    const before = engine.document("Ada");
+    await api.characters.updateDetails("Ada", { name: "Two" });
+
+    const restored = await api.characters.undoLastChange("Ada");
+    expect(engine.document("Ada")).toBe(before);
+    expect(restored?.portraitBase64).toBeNull();
+    expect(api.characters.undoDepth("Ada")).toBe(1);
   });
 });

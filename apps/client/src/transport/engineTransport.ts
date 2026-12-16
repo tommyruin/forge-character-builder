@@ -200,6 +200,95 @@ function portraitFromXml(xml: string): string | null {
   return (match?.[1] ? decodeXmlText(match[1]).trim() : "") || null;
 }
 
+/**
+ * One undo snapshot, held as UTF-8 bytes. A portrait's base64 is most of a
+ * document and rarely changes, so it is cut out of the document and held on
+ * its own (`portrait`), shared with the entry beneath when it is the same.
+ * Bytes rather than string slices: a sliced string keeps its whole parent
+ * document alive, which would defeat the sharing.
+ */
+type UndoEntry =
+  | { whole: Uint8Array }
+  | { head: Uint8Array; portrait: Uint8Array; tail: Uint8Array };
+
+/** The portrait's base64 region (the text between its <base64> tags), or null when it is absent or empty. */
+function portraitRegion(xml: string): { start: number; end: number } | null {
+  const match = /(<portrait\b[^>]*>[\s\S]*?<base64\b[^>]*>)([\s\S]*?)<\/base64>/i.exec(xml);
+  if (match === null || match[2]!.length === 0) return null;
+  const start = match.index + match[1]!.length;
+  return { start, end: start + match[2]!.length };
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) if (left[index] !== right[index]) return false;
+  return true;
+}
+
+/**
+ * Per-character undo history: the documents as they stood before each
+ * mutation, newest last, at most `limit` per character. A portrait unchanged
+ * from the entry beneath is held once for both. Exported so tests can read
+ * the bytes held (`heldBytes`).
+ */
+export function createUndoHistory(limit: number) {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  const stacks = new Map<string, UndoEntry[]>();
+
+  const toEntry = (xml: string, previous: UndoEntry | undefined): UndoEntry => {
+    const region = portraitRegion(xml);
+    if (region === null) return { whole: encoder.encode(xml) };
+    const encoded = encoder.encode(xml.slice(region.start, region.end));
+    const portrait = previous !== undefined && "portrait" in previous && sameBytes(previous.portrait, encoded)
+      ? previous.portrait
+      : encoded;
+    return { head: encoder.encode(xml.slice(0, region.start)), portrait, tail: encoder.encode(xml.slice(region.end)) };
+  };
+
+  const fromEntry = (entry: UndoEntry): string => {
+    if ("whole" in entry) return decoder.decode(entry.whole);
+    const bytes = new Uint8Array(entry.head.byteLength + entry.portrait.byteLength + entry.tail.byteLength);
+    bytes.set(entry.head, 0);
+    bytes.set(entry.portrait, entry.head.byteLength);
+    bytes.set(entry.tail, entry.head.byteLength + entry.portrait.byteLength);
+    return decoder.decode(bytes);
+  };
+
+  return {
+    push(id: string, xml: string): void {
+      const stack = stacks.get(id) ?? [];
+      stack.push(toEntry(xml, stack.at(-1)));
+      if (stack.length > limit) stack.shift();
+      stacks.set(id, stack);
+    },
+    /** The newest snapshot, removed from the history; undefined when there is none. */
+    pop(id: string): string | undefined {
+      const stack = stacks.get(id);
+      const entry = stack?.pop();
+      if (stack !== undefined && stack.length === 0) stacks.delete(id);
+      return entry === undefined ? undefined : fromEntry(entry);
+    },
+    depth: (id: string): number => stacks.get(id)?.length ?? 0,
+    delete(id: string): void { stacks.delete(id); },
+    clear(): void { stacks.clear(); },
+    /** The bytes one character's history holds, each shared portrait counted once. */
+    heldBytes(id: string): number {
+      const counted = new Set<Uint8Array>();
+      let total = 0;
+      for (const entry of stacks.get(id) ?? []) {
+        const parts = "whole" in entry ? [entry.whole] : [entry.head, entry.portrait, entry.tail];
+        for (const part of parts) {
+          if (counted.has(part)) continue;
+          counted.add(part);
+          total += part.byteLength;
+        }
+      }
+      return total;
+    },
+  };
+}
+
 function decodeXmlText(value: string): string {
   return value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -885,17 +974,14 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   // Undo history: the character's XML as it stood before each mutation,
   // newest last, in both autosave modes. Bounded so a long session cannot
   // grow without limit, and dropped whenever the engine copy is replaced
-  // from storage.
+  // from storage. An unchanged portrait is held once across entries.
   const UNDO_LIMIT = 50;
-  const undoStacks = new Map<string, string[]>();
+  const undoStacks = createUndoHistory(UNDO_LIMIT);
   // Told the id and the remaining depth each time an undo steps a character
   // back, so state kept beside the document (the Play tab's) can follow it.
   const undoSubscribers = new Set<(id: string, depth: number) => void>();
   const pushUndo = (id: string, xml: string): void => {
-    const stack = undoStacks.get(id) ?? [];
-    stack.push(xml);
-    if (stack.length > UNDO_LIMIT) stack.shift();
-    undoStacks.set(id, stack);
+    undoStacks.push(id, xml);
     publishUnsaved();
   };
 
@@ -1653,9 +1739,9 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       if (enabled) await flushPendingSaves();
     },
     hasUnsavedChanges: (id?: string) => (id === undefined ? dirtyIds.size > 0 : dirtyIds.has(id)),
-    canUndo: (id: string) => (undoStacks.get(id)?.length ?? 0) > 0,
+    canUndo: (id: string) => undoStacks.depth(id) > 0,
     // How many changes Undo can step back through, and a notice each time it does.
-    undoDepth: (id: string) => undoStacks.get(id)?.length ?? 0,
+    undoDepth: (id: string) => undoStacks.depth(id),
     onUndo(callback: (id: string, depth: number) => void) {
       undoSubscribers.add(callback);
       return () => { undoSubscribers.delete(callback); };
@@ -1664,10 +1750,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     // when there is nothing to undo. The result is the refreshed detail, and
     // under autosave the restored state is written like any other change.
     undoLastChange: async (id: string) => {
-      const stack = undoStacks.get(id);
-      const xml = stack?.pop();
+      const xml = undoStacks.pop(id);
       if (xml === undefined) return null;
-      if (stack !== undefined && stack.length === 0) undoStacks.delete(id);
       const engine = await ensureBooted();
       // The restored document is the engine's copy, so it is held without an export.
       await importEngineDocument(engine, id, xml);
@@ -1677,7 +1761,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
       schedulePersist(id);
       publishUnsaved();
-      for (const subscriber of undoSubscribers) subscriber(id, undoStacks.get(id)?.length ?? 0);
+      for (const subscriber of undoSubscribers) subscriber(id, undoStacks.depth(id));
       return detail;
     },
     // Fires with the unsaved ids whenever the unsaved set or an undo history
