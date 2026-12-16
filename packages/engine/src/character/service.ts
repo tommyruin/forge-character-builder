@@ -1948,13 +1948,27 @@ export class CharacterService {
     return this.inventoryDto(next, this.library);
   }
 
-  /** Removes an item (partial amounts decrement the stored amount). */
+  /**
+   * Removes `amount` units of an item (the whole stack when omitted). A partial
+   * amount only lowers the stored amount, so the record keeps its equip state,
+   * registrations and attack row; removing the whole stack drops the record
+   * and its automatic attack row.
+   */
   removeItem(id: string, identifier: string, amount?: number): InventoryDto {
     const { state, document } = this.require(id);
     if (this.library === undefined) {
       throw engineError("invalid-argument", "character service requires a content library for inventory");
     }
-    const edits = [...planRemoveItemEdits(state, document, this.library, identifier, amount), ...planItemAttackRemovalEdits(document, identifier)];
+    const item = state.items.find((i) => i.identifier === identifier);
+    if (!item) throw engineError("not-found", `inventory item '${identifier}' not found`);
+    const removeAmount = amount ?? item.amount;
+    if (!Number.isInteger(removeAmount) || removeAmount < 1 || removeAmount > item.amount) {
+      throw engineError("invalid-argument", `invalid remove amount '${amount}'`);
+    }
+    const edits =
+      removeAmount < item.amount
+        ? planSetItemAmountEdits(document, identifier, item.amount - removeAmount)
+        : [...planRemoveItemEdits(state, document, this.library, identifier), ...planItemAttackRemovalEdits(document, identifier)];
     const next = this.applyInventoryPlan(id, state, document, edits);
     return this.inventoryDto(next, this.library);
   }

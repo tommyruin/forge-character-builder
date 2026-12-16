@@ -88,6 +88,23 @@ describe("itemSignificance", () => {
     expect(itemSignificance(gear("ID_TEST_FLARE", "As an action, light the flare; each creature nearby must succeed on a DC 12 saving throw."))).toBe("useful-gear");
   });
 
+  it("reads capitalised game terms as rules cues, but not words that only contain them", () => {
+    const gear = (id: string, description: string) => ({
+      identity: { id, name: id, type: "Item", source: "Test" },
+      setters: [{ name: "category", value: "Adventuring Gear" }],
+      rules: [],
+      supports: [],
+      descriptionXml: `<p>${description}</p>`,
+    }) as unknown as ParsedElement;
+    // Newer printings capitalise the terms ("As a Bonus Action", "Advantage").
+    expect(itemSignificance(gear("ID_TEST_SPARK_BOX", "As a Bonus Action, strike the box to light a candle within reach."))).toBe("useful-gear");
+    expect(itemSignificance(gear("ID_TEST_CALM_SALTS", "Whoever sniffs the salts has Advantage on Saving Throws against fear for 1 minute."))).toBe("useful-gear");
+    // Capitalised standing benefits still need a duration.
+    expect(itemSignificance(gear("ID_TEST_WARM_CLOAK", "While worn, you have Advantage on Saving Throws against bitter frost."))).toBe("trivial");
+    // Word boundaries still keep partial words out, whatever their case.
+    expect(itemSignificance(gear("ID_TEST_CHECKERED_RUG", "A Checkered rug, Advantageous for Reactionary Transactions and Damaged floors."))).toBe("trivial");
+  });
+
   it("classifies an adorned record by its adorner, not its plain base", () => {
     expect(
       inventoryItemSignificance(library, {

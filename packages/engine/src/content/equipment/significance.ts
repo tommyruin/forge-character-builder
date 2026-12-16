@@ -45,17 +45,18 @@ const GEAR_CATEGORIES = new Set(["adventuring gear", "explosives"]);
  * Phrases that only appear when a description tells the player how to use the
  * item in play. Plain flavour ("Rations consist of dry foods ...") has none.
  * {@link rulesCueScore} weighs all of them; the classification below splits
- * them into use cues and standing ones.
+ * them into use cues and standing ones. Every cue matches case-insensitively:
+ * newer printings capitalise game terms ("As a Bonus Action", "Advantage").
  */
 const RULES_TEXT =
-  /\b(?:bonus action|action|DC|saving throws?|damage|checks?|advantage|disadvantage|hit points?|difficult terrain|restrained|attack rolls?)\b/;
+  /\b(?:bonus action|action|DC|saving throws?|damage|checks?|advantage|disadvantage|hit points?|difficult terrain|restrained|attack rolls?)\b/i;
 
 /**
  * The cues of {@link RULES_TEXT} that describe something the player does with
  * the item: an action, a DC to meet or set, damage, a check, an attack roll,
  * hit points, terrain or a condition it imposes.
  */
-const USE_CUES = /\b(?:bonus action|action|DC|damage|checks?|attack rolls?|hit points?|difficult terrain|restrained)\b/;
+const USE_CUES = /\b(?:bonus action|action|DC|damage|checks?|attack rolls?|hit points?|difficult terrain|restrained)\b/i;
 
 /**
  * The cues that, alone, describe a standing benefit: a saving throw, advantage
@@ -65,7 +66,7 @@ const USE_CUES = /\b(?:bonus action|action|DC|damage|checks?|attack rolls?|hit p
  * gear useful only alongside a {@link TIMED_EFFECT}: an antitoxin's advantage
  * "for 1 hour" is an effect the player switches on by drinking it.
  */
-const STANDING_CUES = /\b(?:saving throws?|advantage|disadvantage)\b/;
+const STANDING_CUES = /\b(?:saving throws?|advantage|disadvantage)\b/i;
 const TIMED_EFFECT = /\b(?:for|lasts?)\s+(?:up\s+to\s+)?(?:\d+|one|an?)\s+(?:rounds?|minutes?|hours?|days?)\b/i;
 
 /** Whether gear's description tells the player how to use it, not just what it is or what it always does. */

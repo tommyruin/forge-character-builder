@@ -1097,24 +1097,21 @@ export function planRemoveControlRecordEdits(document: Dnd5eDocument, identifier
   return [removeNodeEdit(document.raw, itemNodeOf(document, identifier))];
 }
 
-/** Plans removing an item (partial amounts decrement; zero removes). */
+/**
+ * Plans removing an item record whole, with the registrations it conveyed.
+ * Lowering a stack's amount is `planSetItemAmountEdits`; the record's
+ * automatic attack row is the caller's to remove (`planItemAttackRemovalEdits`).
+ */
 export function planRemoveItemEdits(
   state: CharacterState,
   document: Dnd5eDocument,
   library: ElementLibrary,
   identifier: string,
-  amount?: number,
 ): RawEdit[] {
   const item = state.items.find((i) => i.identifier === identifier);
   if (!item) throw engineError("not-found", `inventory item '${identifier}' not found`);
   const node = itemNodeOf(document, identifier);
   const raw = document.raw;
-  const removeAmount = amount ?? item.amount;
-  if (removeAmount < item.amount) {
-    const range = attrValueRange(raw, node, "amount");
-    if (range) return [{ start: range.start, end: range.end, replacement: String(item.amount - removeAmount) }];
-    return [];
-  }
   const edits: RawEdit[] = [removeNodeEdit(raw, node)];
   if (baseRegistrationPresent(library, item)) {
     const base = baseElementOf(library, item);
@@ -1603,8 +1600,9 @@ export function planSetItemStorageEdits(
   }
   if (moveAmount === item.amount) {
     // Moving the whole record onto an identical free stack consolidates the
-    // two rows; an attuned source keeps its bond, so it moves on its own.
-    if (!item.attuned) {
+    // two rows; an attuned source keeps its bond, and a source with an attack
+    // row keeps the row that names it, so either moves on its own.
+    if (!item.attuned && !state.attacks.some((row) => row.identifier === identifier)) {
       const target = mergeTargetFor(state, library, item.itemId, next === "" ? null : next, identifier);
       if (target) {
         return [
