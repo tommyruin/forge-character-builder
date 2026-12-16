@@ -17,7 +17,7 @@ import {
   type TrackerDef,
   type WireObject,
 } from "@forge-cb/api";
-import { CHARACTER_LOAD_MANIFEST, FAST_START_MANIFEST } from "@forge-cb/api";
+import { CHARACTER_LOAD_MANIFEST, FAST_START_MANIFEST, queueKindFor } from "@forge-cb/api";
 import { localStore as defaultStore } from "./localStore.js";
 import { contentStoragePath, createContentSourceId } from "./contentStorage.js";
 import { bundledPacks, packStoredPath, restoreBundledPacks } from "./packBundle.js";
@@ -124,7 +124,10 @@ function utf8ToBase64(value: string): string {
 
 function base64ToUtf8(value: string): string {
   const binary = atob(value);
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  // A plain loop: every edit decodes its document, and a portrait makes it
+  // hundreds of kilobytes, where Uint8Array.from's mapping is many times slower.
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 }
 
@@ -317,15 +320,42 @@ function contentRecordPaths(records: unknown): string[] {
     .filter((path): path is string => typeof path === "string" && path.length > 0);
 }
 
-function summaryOf(detail: WireObject, portraitBase64: string | null): AnyRecord {
+/** The library card's fields, as stored beside a character's document. */
+type CharacterSummary = {
+  id: string;
+  name: string;
+  race: string;
+  class: string;
+  background: string;
+  level: string;
+  portraitBase64: string | null;
+};
+
+/** One child's decoded, trimmed text; null when the child is absent, "" when it is empty. */
+function childText(region: string, tag: string): string | null {
+  const match = region.match(new RegExp(`<${tag}\\b[^>]*?(?:/>|>([\\s\\S]*?)</${tag}\\s*>)`, "i"));
+  if (match === null) return null;
+  return match[1] === undefined ? "" : decodeXmlText(match[1]).trim();
+}
+
+/**
+ * The library summary, read from the document's `<display-properties>`: the
+ * engine maps the character's name, species, class, background and level
+ * from those children and keeps them current, so the document a write stores
+ * also says what its card shows. Read the way the engine reads them: absent
+ * or empty text is "", and a missing or unreadable level is 1.
+ */
+function summaryFromXml(id: string, xml: string): CharacterSummary {
+  const display = xml.match(/<display-properties\b[^>]*>([\s\S]*?)<\/display-properties>/i)?.[1] ?? "";
+  const level = Number.parseInt(childText(display, "level") ?? "", 10);
   return {
-    id: detail.id,
-    name: detail.name,
-    race: detail.race ?? "",
-    class: detail.class ?? "",
-    background: detail.background ?? "",
-    level: String(detail.level ?? ""),
-    portraitBase64: portraitBase64 ?? null,
+    id,
+    name: childText(display, "name") ?? "",
+    race: childText(display, "race") ?? "",
+    class: childText(display, "class") ?? "",
+    background: childText(display, "background") ?? "",
+    level: String(Number.isNaN(level) ? 1 : level),
+    portraitBase64: portraitFromXml(display),
   };
 }
 
@@ -364,7 +394,7 @@ function unsupported(method: string): never {
  * its contract result. A worker built before a method existed has no function
  * for it, so the call fails as unavailable rather than as a TypeError.
  */
-function invoke<M extends EngineMethodName>(client: EngineClient, method: M, ...args: MethodArgs<M>): Promise<MethodResult<M>> {
+function invokeMethod<M extends EngineMethodName>(client: EngineClient, method: M, ...args: MethodArgs<M>): Promise<MethodResult<M>> {
   const operation: unknown = client[method];
   if (typeof operation !== "function") unsupported(method);
   // EngineClient maps every method name to its own signature; for a generic M
@@ -465,6 +495,16 @@ export interface EngineTransportOptions {
 
 export function createEngineApi(options: EngineTransportOptions = {}) {
   const store = options.store ?? defaultStore;
+  // Counts the requests that can change what the engine holds. Each one is
+  // counted as it is posted, before the worker can run it, so a document
+  // exported while the count stood still is the engine's copy (see
+  // engineDocuments below).
+  let engineWrites = 0;
+  /** Every engine call goes through here, so no write can go uncounted. */
+  const invoke = <M extends EngineMethodName>(engine: EngineClient, method: M, ...args: MethodArgs<M>): Promise<MethodResult<M>> => {
+    if (queueKindFor(method) !== "read-only") engineWrites += 1;
+    return invokeMethod(engine, method, ...args);
+  };
   let client: EngineClient | null = options.client ?? null;
   let loadedId: string | null = null;
   let characterLoadPromise: Promise<CharacterDetail> | null = null;
@@ -823,52 +863,41 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     if (dirtyIds.delete(id)) publishUnsaved();
   };
 
-  // The document as it stood after the character's latest autosaved edit,
-  // exported as soon as the edit lands, so a write needs no worker round trip
-  // (a page being unloaded cannot wait for one). An entry speaks for the
-  // engine only while its generation is the character's current one; any path
-  // that changes the engine copy without marking it dirty drops the entry.
-  // The summary is the newest one known; after an edit that returns no
-  // detail it may lag until the next full write refreshes it.
-  const heldXml = new Map<string, { generation: number; xml: string; summary: AnyRecord | null }>();
-  const knownSummaries = new Map<string, AnyRecord>();
-  const currentHeldXml = (id: string): { xml: string; summary: AnyRecord | null } | null => {
-    const held = heldXml.get(id);
-    return held !== undefined && held.generation === dirtyGeneration.get(id) ? held : null;
+  // The engine document: a character's document as the engine holds it,
+  // taken from each export (the one after every edit above all) and from each
+  // document the transport imports. It speaks for the engine only while no
+  // write has been posted since: a write posted after an export may overtake
+  // it in the worker's queue, so that export's answer is not trusted either.
+  // It is held whether or not anything is unsaved, so it is both what a write
+  // stores without a worker round trip (a page being unloaded cannot wait for
+  // one) and the undo snapshot of the next edit.
+  const engineDocuments = new Map<string, { writes: number; xml: string }>();
+  const engineDocument = (id: string): string | null => {
+    const held = engineDocuments.get(id);
+    return held !== undefined && held.writes === engineWrites ? held.xml : null;
   };
-  const captureLatestXml = (id: string, detail?: CharacterDetail): void => {
-    heldXml.delete(id);
-    const generation = dirtyGeneration.get(id);
-    if (generation === undefined) return;
-    if (detail !== undefined) knownSummaries.set(id, summaryOf(detail, portraitBase64));
-    const summary = knownSummaries.get(id) ?? null;
-    void invoke(getClient(), "exportCharacterXml", id).then(
-      (exported) => {
-        if (dirtyGeneration.get(id) !== generation) return;
-        heldXml.set(id, { generation, xml: base64ToUtf8(exported.base64), summary });
-      },
-      // The debounced write exports again; nothing is lost.
-      () => undefined,
-    );
+  const holdEngineDocument = (id: string, writes: number, xml: string): void => {
+    if (writes === engineWrites) engineDocuments.set(id, { writes, xml });
   };
-  const holdKnownXml = (id: string, xml: string, detail: CharacterDetail): void => {
-    const generation = dirtyGeneration.get(id);
-    if (generation === undefined) return;
-    const summary = summaryOf(detail, portraitBase64);
-    knownSummaries.set(id, summary);
-    heldXml.set(id, { generation, xml, summary });
+  /** Exports the character's document, and holds it if no write was posted meanwhile. */
+  const exportEngineDocument = async (engine: EngineClient, id: string): Promise<string> => {
+    const exported = invoke(engine, "exportCharacterXml", id);
+    const writes = engineWrites;
+    const xml = base64ToUtf8((await exported).base64);
+    holdEngineDocument(id, writes, xml);
+    return xml;
   };
-  // The engine copy is about to change without an edit being marked: a held
-  // document, and any export still on its way to becoming one, stop counting.
-  // A dirty character stays dirty under a fresh generation.
-  const invalidateHeldXml = (id: string): void => {
-    heldXml.delete(id);
-    if (dirtyGeneration.has(id)) dirtyGeneration.set(id, ++mutationSequence);
+  /** Replaces the engine's copy with `xml`, which, imported, is the engine document. */
+  const importEngineDocument = async (engine: EngineClient, id: string, xml: string): Promise<void> => {
+    const imported = invoke(engine, "importCharacterXml", id, utf8ToBase64(xml));
+    const writes = engineWrites;
+    await imported;
+    holdEngineDocument(id, writes, xml);
   };
 
   const forgetDirty = (id: string): void => {
     dirtyGeneration.delete(id);
-    heldXml.delete(id);
+    engineDocuments.delete(id);
     if (dirtyIds.delete(id)) publishUnsaved();
   };
 
@@ -890,31 +919,40 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     publishUnsaved();
   };
 
-  const persist = async (id: string, detail?: CharacterDetail): Promise<CharacterDetail> => {
-    const generation = dirtyGeneration.get(id);
-    const held = currentHeldXml(id);
-    const engine = await ensureBooted();
-    const xml = held !== null ? held.xml : base64ToUtf8((await invoke(engine, "exportCharacterXml", id)).base64);
-    const resolved = detail ?? withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
-    portraitBase64 = resolved.portraitBase64 ?? portraitBase64 ?? portraitFromXml(xml);
-    const summary = summaryOf(resolved, portraitBase64);
-    await store.putCharacter({ id, xml, summary });
-    knownSummaries.set(id, summary);
+  // Writes are numbered as they start. One that had to wait for an export
+  // stands down if a later one started meanwhile: the later write stores a
+  // document at least as new, which this one must not overwrite.
+  let writeSequence = 0;
+  const latestWrite = new Map<string, number>();
+  const writeDocument = async (id: string, xml: string, generation: number | undefined): Promise<void> => {
+    latestWrite.set(id, ++writeSequence);
+    await store.putCharacter({ id, xml, summary: summaryFromXml(id, xml) });
     markCleanIfCurrent(id, generation);
-    return withPortrait(resolved, portraitBase64);
+  };
+
+  // Stores the engine's copy: the held document when it is current, else a
+  // fresh export.
+  const persist = async (id: string): Promise<void> => {
+    const generation = dirtyGeneration.get(id);
+    const held = engineDocument(id);
+    if (held !== null) return writeDocument(id, held, generation);
+    const started = latestWrite.get(id);
+    const xml = await exportEngineDocument(await ensureBooted(), id);
+    if (latestWrite.get(id) !== started) return;
+    await writeDocument(id, xml, generation);
   };
 
   // Debounced persistence: the deployed app's mutations return before the IndexedDB
-  // write lands, so a choice never waits on the export + store round trip. The
+  // write lands, so a choice never waits on the store round trip. The
   // last write within the window wins; flushPendingSaves drains the queue at
   // content reloads, character switches, and cloud syncs.
   const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const persistInFlight = new Map<string, Promise<unknown>>();
 
-  async function runPersist(id: string, detail?: CharacterDetail): Promise<void> {
+  async function runPersist(id: string): Promise<void> {
     const pending = (async () => {
       try {
-        await persist(id, detail);
+        await persist(id);
       } catch (error) {
         // Durability is best-effort on the hot path; the next mutation or a
         // flush retries the write.
@@ -930,7 +968,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   // A user-requested save: same in-flight bookkeeping as runPersist, but a
   // failure reaches the caller so the Save button can report it.
   async function persistOrThrow(id: string): Promise<void> {
-    const pending = persist(id).then(() => undefined);
+    const pending = persist(id);
     persistInFlight.set(id, pending);
     try {
       await pending;
@@ -939,18 +977,31 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     }
   }
 
-  function schedulePersist(id: string, detail?: CharacterDetail, knownXml?: string): void {
-    markDirty(id);
-    // With autosave off the edit stays in the engine until the user saves;
-    // timers already running were scheduled under autosave and still land.
+  // Starts (or restarts) the debounced write. With autosave off the edit
+  // stays in the engine until the user saves; timers already running were
+  // scheduled under autosave and still land.
+  function armAutosave(id: string): void {
     if (!autosaveEnabled) return;
-    if (knownXml !== undefined && detail !== undefined) holdKnownXml(id, knownXml, detail);
-    else captureLatestXml(id, detail);
     clearTimeout(debounceTimers.get(id));
     debounceTimers.set(id, setTimeout(() => {
       debounceTimers.delete(id);
-      void runPersist(id, detail);
+      void runPersist(id);
     }, 600));
+  }
+
+  function schedulePersist(id: string): void {
+    markDirty(id);
+    armAutosave(id);
+  }
+
+  // An edit the engine has just made: marked unsaved at once, and finished
+  // only when its document is exported and held, so everything the UI then
+  // shows can be written without the worker. A failed export leaves nothing
+  // held; the write exports again.
+  async function recordEdit(engine: EngineClient, id: string): Promise<void> {
+    markDirty(id);
+    await exportEngineDocument(engine, id).catch(() => undefined);
+    armAutosave(id);
   }
 
   // Writes every character with unsaved changes, whether or not autosave is
@@ -968,10 +1019,14 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   }
 
   // The page is being hidden or unloaded, and the browser will not wait for a
-  // promise. Under autosave every pending write starts now: a character whose
-  // latest document is held is written straight to storage, without waiting
-  // on the worker; any other goes through the export as usual. With autosave
-  // off nothing is written; the beforeunload prompt guards those edits.
+  // promise. Under autosave every pending write starts now. An edit resolves
+  // only once its document is held, so each write goes straight to storage
+  // without the worker; an earlier write still waiting on an export stands
+  // down for it. Only a character whose document is not held (an edit still
+  // under way, or an export that failed) goes through an export, after any
+  // write in flight. With autosave off nothing is written; the beforeunload
+  // prompt guards those edits. What remains is the browser's limit: it may
+  // still drop an IndexedDB write that it kills mid-commit.
   function flushOnPageHide(): Promise<void> {
     if (!autosaveEnabled) return Promise.resolve();
     const ids = new Set([...debounceTimers.keys(), ...dirtyIds]);
@@ -979,17 +1034,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     for (const id of ids) {
       clearTimeout(debounceTimers.get(id));
       debounceTimers.delete(id);
-      const inFlight = persistInFlight.get(id);
-      const held = currentHeldXml(id);
-      // An earlier write still in flight lands first, so an older document
-      // never overwrites this one.
-      if (held === null || held.summary === null || inFlight !== undefined) {
-        writes.push(Promise.resolve(inFlight).then(() => runPersist(id)));
+      const held = engineDocument(id);
+      if (held === null) {
+        writes.push(Promise.resolve(persistInFlight.get(id)).then(() => runPersist(id)));
         continue;
       }
-      const generation = dirtyGeneration.get(id);
-      const pending = store.putCharacter({ id, xml: held.xml, summary: held.summary }).then(
-        () => markCleanIfCurrent(id, generation),
+      const pending = writeDocument(id, held, dirtyGeneration.get(id)).catch(
         (error: unknown) => console.warn("page-hide save failed", error),
       );
       persistInFlight.set(id, pending);
@@ -1092,10 +1142,11 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       updateCharacter({ id, active: true, percentage: null, message: "Loading character…", error: null });
       try {
         await invoke(engine, "createCharacter", id);
-        await invoke(engine, "importCharacterXml", id, utf8ToBase64(record.xml));
+        await importEngineDocument(engine, id, record.xml);
         undoStacks.delete(id);
-        invalidateHeldXml(id);
-        if (record.summary) knownSummaries.set(id, record.summary);
+        // A dirty character stays dirty under a fresh generation, so a write
+        // already under way cannot report the replaced copy as saved.
+        if (dirtyGeneration.has(id)) dirtyGeneration.set(id, ++mutationSequence);
         loadedId = id;
         portraitBase64 = record.summary?.portraitBase64 ?? portraitFromXml(record.xml);
         const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
@@ -1118,6 +1169,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
 
   // A mutation resolves to the refreshed character detail when the engine
   // returns one, else to the method's own result (a progression, the attacks).
+  // The undo snapshot is the held engine document. When none is held, an
+  // export is awaited before the mutation is posted, never sent alongside it:
+  // the worker runs a queued write ahead of queued reads, so a busy worker
+  // would export the edited document instead. The snapshot is checked again
+  // just before the post, in case another edit was posted while it was
+  // exported.
   const mutateDetail = async <M extends EngineMethodName>(
     id: string,
     method: M,
@@ -1125,44 +1182,34 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   ): Promise<MethodResult<M> | CharacterDetail> => {
     const engine = await ensureBooted();
     await ensureLoaded(id, { detail: false });
-    // The pre-mutation export is posted ahead of the mutation and only awaited
-    // afterwards, so the snapshot costs no extra round trip on the choice path.
-    const before = invoke(engine, "exportCharacterXml", id).catch(() => null);
+    let before = engineDocument(id);
+    for (let attempt = 0; before === null && attempt < 3; attempt += 1) {
+      try {
+        await exportEngineDocument(engine, id);
+      } catch {
+        break;
+      }
+      before = engineDocument(id);
+    }
     const result = await invoke(engine, method, ...args);
     loadedId = id;
-    const snapshot = await before;
-    if (snapshot !== null) pushUndo(id, base64ToUtf8(snapshot.base64));
-    if (isCharacterDetail(result)) {
-      const detail = withPortrait(result, portraitBase64);
-      schedulePersist(id, detail);
-      return detail;
-    }
-    schedulePersist(id);
-    return result;
+    if (before !== null) pushUndo(id, before);
+    await recordEdit(engine, id);
+    return isCharacterDetail(result) ? withPortrait(result, portraitBase64) : result;
   };
 
   // Durability-critical mutations (delevels, attack edits, companion renames)
   // finish their IndexedDB write before resolving so the change cannot remain
   // only in worker memory when the flow immediately navigates or exports.
+  // Manual save covers these too: the user asked for nothing to be written
+  // until they save, and the flows that navigate or export read the engine.
   const mutateDetailAndPersist = async <M extends EngineMethodName>(
     id: string,
     method: M,
     args: MethodArgs<M>,
   ): Promise<MethodResult<M> | CharacterDetail> => {
-    // Manual save covers these too: the user asked for nothing to be written
-    // until they save, and the flows that navigate or export read the engine.
-    if (!autosaveEnabled) return mutateDetail(id, method, args);
-    const engine = await ensureBooted();
-    await ensureLoaded(id, { detail: false });
-    // This edit is written below without marking the character dirty, so a
-    // document held from an earlier edit no longer speaks for the engine.
-    invalidateHeldXml(id);
-    const result = await invoke(engine, method, ...args);
-    loadedId = id;
-    if (isCharacterDetail(result)) {
-      return persist(id, withPortrait(result, portraitBase64));
-    }
-    await persist(id);
+    const result = await mutateDetail(id, method, args);
+    if (autosaveEnabled) await saveCharacter(id);
     return result;
   };
 
@@ -1553,11 +1600,27 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       return { status: "succeeded", removed, elementCountAfterReload: reloaded.elementCountAfterReload, diagnostics: [] };
     },
     acknowledgeDuplicates: (request: AnyRecord) => store.acknowledgeContentDuplicates(request.sourceIds, request.fingerprint),
-    resolveDuplicates: async (request: { action?: string; keepSourceId?: string; removeSourceIds?: string[]; sourceIds?: string[] }) => {
-      let removed = [];
-      if (request.action === "remove" || request.removeSourceIds) removed = await store.removeContentSources(request.removeSourceIds ?? request.sourceIds ?? []);
-      const reloaded = removed.length ? await reloadContent(contentRecordPaths(removed)) : null;
-      return { status: "succeeded", removedSourceIds: request.removeSourceIds ?? request.sourceIds ?? [], elementCountAfterReload: reloaded?.elementCountAfterReload, diagnostics: [] };
+    /**
+     * Keeps one of a group of duplicate sources and removes the others. The
+     * result names the sources that were stored and are now removed (one
+     * without files still counts); nothing is removed when the source to keep
+     * is not in the group or is not stored, since no copy would then remain.
+     */
+    resolveDuplicates: async (request: { keepSourceId: string; sourceIds: string[] }) => {
+      const sourceIds = Array.isArray(request.sourceIds) ? request.sourceIds.map(String) : [];
+      const keepSourceId = String(request.keepSourceId ?? "");
+      if (keepSourceId === "" || !sourceIds.includes(keepSourceId)) {
+        throw new Error("resolveDuplicates needs the source to keep to be one of the duplicate sources.");
+      }
+      const stored = new Set(((await store.listContentSources()) as AnyRecord[]).map((source) => String(source.id)));
+      if (!stored.has(keepSourceId)) {
+        throw new Error("resolveDuplicates cannot keep a source that is not stored: no copy would remain.");
+      }
+      const removedSourceIds = [...new Set(sourceIds)].filter((sourceId) => sourceId !== keepSourceId && stored.has(sourceId));
+      const removed = removedSourceIds.length ? await store.removeContentSources(removedSourceIds) : [];
+      const stalePaths = contentRecordPaths(removed);
+      const reloaded = stalePaths.length ? await reloadContent(stalePaths) : null;
+      return { status: "succeeded", removedSourceIds, elementCountAfterReload: reloaded?.elementCountAfterReload, diagnostics: [] };
     },
   };
 
@@ -1622,11 +1685,13 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       if (xml === undefined) return null;
       if (stack !== undefined && stack.length === 0) undoStacks.delete(id);
       const engine = await ensureBooted();
-      await invoke(engine, "importCharacterXml", id, utf8ToBase64(xml));
-      loadedId = id;
-      const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
       // The restored document is the engine's copy, so it is held without an export.
-      schedulePersist(id, detail, xml);
+      await importEngineDocument(engine, id, xml);
+      loadedId = id;
+      // The portrait is the restored document's, as an undone portrait change needs.
+      portraitBase64 = summaryFromXml(id, xml).portraitBase64;
+      const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
+      schedulePersist(id);
       publishUnsaved();
       for (const subscriber of undoSubscribers) subscriber(id, undoStacks.get(id)?.length ?? 0);
       return detail;
@@ -1652,7 +1717,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       portraitBase64 = null;
       dirtyIds.clear();
       dirtyGeneration.clear();
-      heldXml.clear();
+      engineDocuments.clear();
       undoStacks.clear();
       publishUnsaved();
     },
@@ -1676,7 +1741,9 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         await invoke(engine, "setRulesetMode", characterId, { mode: rulesetMode });
       }
       portraitBase64 = null;
-      return persist(characterId, withPortrait(await invoke(engine, "getCharacter", characterId), null));
+      const created = withPortrait(await invoke(engine, "getCharacter", characterId), null);
+      await persist(characterId);
+      return created;
     },
     get: async (id: string) => ensureLoaded(id),
     sources: (id: string) => invoke(getClient(), "getCharacterSources", id),
@@ -1713,7 +1780,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     progression: (id: string) => invoke(getClient(), "getProgression", id),
     statistics: async (id: string) => invoke(getClient(), "getStatistics", id),
     spellcasting: (id: string) => invoke(getClient(), "getSpellcasting", id),
-    setPrepared: async (id: string, casterId: string, spellId: string, prepared: boolean) => { await ensureLoaded(id); const result = await invoke(getClient(), "setPrepared", id, casterId, { spellId, prepared }); schedulePersist(id); return result; },
+    setPrepared: async (id: string, casterId: string, spellId: string, prepared: boolean) => { await ensureLoaded(id); const result = await invoke(getClient(), "setPrepared", id, casterId, { spellId, prepared }); await recordEdit(getClient(), id); return result; },
     spellBrowse: (id: string, ruleId: string) => invoke(getClient(), "getSpellBrowse", id, ruleId),
     // The caster that casts the spell travels with it; without one the request is the plain grant.
     addSpell: (id: string, spellId: string, caster?: string | null) =>
@@ -1760,10 +1827,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         },
       ]),
     deleteCustomDraft: (id: string, draftId: string) => mutateDetail(id, "deleteCustomDraft", [id, { draftId }]),
-    promoteCustomDraft: (id: string, draftId: string, source: string) => {
-      invalidateHeldXml(id);
-      return invoke(getClient(), "promoteCustomDraft", id, { draftId, source });
-    },
+    promoteCustomDraft: (id: string, draftId: string, source: string) =>
+      invoke(getClient(), "promoteCustomDraft", id, { draftId, source }),
     choiceIdentityImpact: (id: string, draft: CustomEntryDraft) => invoke(getClient(), "getChoiceIdentityImpact", id, { draft }),
     previewCustomItem: (id: string, draft: CustomEntryDraft) => invoke(getClient(), "previewCustomItem", id, { draft }),
     previewCustomSpell: (id: string, draft: CustomEntryDraft, caster?: string) =>
@@ -1893,8 +1958,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         await invoke(engine, "createCharacter", id);
         await invoke(engine, "importCharacterXml", id, utf8ToBase64(xml));
         portraitBase64 = portraitFromXml(xml);
-        const detail = withPortrait(await invoke(engine, "getCharacter", id), portraitBase64);
-        await persist(id, detail);
+        await persist(id);
         committed = true;
         loadedId = id;
         updateCharacter({ active: false, percentage: 100, message: "Character ready", error: null });

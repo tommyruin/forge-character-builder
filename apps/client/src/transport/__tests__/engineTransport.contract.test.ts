@@ -364,13 +364,13 @@ describe("typed FCB nested adapter", () => {
     });
 
     it("keeps a character dirty when it is edited while a save is in flight", async () => {
-      const { api, client, store } = await manualSaveApi();
+      const { api, store } = await manualSaveApi();
       await api.characters.updateDetails("Ada", { name: "Ada" });
       let release: () => void = () => undefined;
       const gate = new Promise<void>((resolve) => { release = resolve; });
-      (client.exportCharacterXml as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      // The save stores the document the edit left held; the store is what holds it up.
+      (store.putCharacter as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
         await gate;
-        return { base64: "PGNoYXJhY3Rlcj48L2NoYXJhY3Rlcj4=" };
       });
       const saving = api.characters.saveCharacter("Ada");
       await Promise.resolve();
@@ -417,10 +417,12 @@ describe("typed FCB nested adapter", () => {
 
       const importMock = client.importCharacterXml as unknown as ReturnType<typeof vi.fn>;
       importMock.mockClear();
+      // Each edit's own export is the next edit's snapshot: the first edit's is
+      // the document from before it (created before the counting export).
       expect(await api.characters.undoLastChange("Ada")).toMatchObject({ id: "Ada" });
-      expect(decodeArg(importMock.mock.calls.at(-1)![1])).toBe("<character>2</character>");
-      await api.characters.undoLastChange("Ada");
       expect(decodeArg(importMock.mock.calls.at(-1)![1])).toBe("<character>1</character>");
+      await api.characters.undoLastChange("Ada");
+      expect(decodeArg(importMock.mock.calls.at(-1)![1])).toBe("<character></character>");
       expect(api.characters.canUndo("Ada")).toBe(false);
       expect(await api.characters.undoLastChange("Ada")).toBeNull();
       expect(api.characters.hasUnsavedChanges("Ada")).toBe(true);
@@ -677,6 +679,15 @@ describe("typed FCB nested adapter", () => {
     const api = createEngineApi({ client, store });
     await api.characters.create("Ada");
     (store.putCharacter as ReturnType<typeof vi.fn>).mockClear();
+    // The summary is read from the document, so the fake engine keeps the portrait in it.
+    let portrait = "";
+    (client.setPortrait as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (_id: string, value: string) => {
+      portrait = value;
+      return { id: "Ada", name: "Ada" };
+    });
+    (client.exportCharacterXml as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+      base64: Buffer.from(`<character><display-properties><name>Ada</name><portrait><base64><![CDATA[${portrait}]]></base64></portrait></display-properties></character>`, "utf8").toString("base64"),
+    }));
 
     await api.characters.setPortrait("Ada", "AA==");
 
@@ -961,11 +972,59 @@ describe("typed FCB nested adapter", () => {
       contentFile("second.xml"),
     ], null, { sourceId: "remove-me" });
     await api.content.upload([contentFile("keep.xml")], null, { sourceId: "keep" });
+    await api.content.upload([contentFile("copy.xml")], null, { sourceId: "copy" });
     await api.content.removeSource("remove-me");
-    expect([...liveFiles.keys()]).toEqual(["imports/keep/keep.xml"]);
+    expect([...liveFiles.keys()].sort()).toEqual(["imports/copy/copy.xml", "imports/keep/keep.xml"]);
 
-    await api.content.resolveDuplicates({ action: "remove", removeSourceIds: ["keep"] });
-    expect([...liveFiles.keys()]).toEqual([]);
+    await api.content.resolveDuplicates({ keepSourceId: "keep", sourceIds: ["keep", "copy"] });
+    expect([...liveFiles.keys()]).toEqual(["imports/keep/keep.xml"]);
+  });
+
+  it("keeps one duplicate source and removes the others from the store and the live engine", async () => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const api = createEngineApi({ client, store });
+    for (const sourceId of ["a", "b", "c"]) {
+      await api.content.upload([contentFile(`${sourceId}.xml`)], null, { sourceId });
+    }
+    const boots = (client.boot as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    const result = await api.content.resolveDuplicates({ keepSourceId: "a", sourceIds: ["a", "b", "c"] });
+
+    expect(result).toMatchObject({ status: "succeeded", removedSourceIds: ["b", "c"] });
+    expect(store.removeContentSources).toHaveBeenCalledWith(["b", "c"]);
+    expect((await store.listContentSources()).map((source: Record<string, unknown>) => source.id)).toEqual(["a"]);
+    // The live engine is rebuilt from what the store still holds.
+    expect((client.boot as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(boots + 1);
+    expect([...liveFiles.keys()]).toEqual(["imports/a/a.xml"]);
+  });
+
+  it("reports only the duplicate sources that were stored, a source with no files included", async () => {
+    const { client, store } = statefulContentHarness();
+    const api = createEngineApi({ client, store });
+    await api.content.upload([contentFile("a.xml")], null, { sourceId: "a" });
+    const sources = [{ id: "a" }, { id: "empty" }];
+    store.listContentSources = vi.fn(async () => sources);
+
+    const result = await api.content.resolveDuplicates({ keepSourceId: "a", sourceIds: ["a", "empty", "gone"] });
+
+    expect(result.removedSourceIds).toEqual(["empty"]);
+    expect(store.removeContentSources).toHaveBeenCalledWith(["empty"]);
+  });
+
+  it.each([
+    ["is not one of the duplicates", { keepSourceId: "z", sourceIds: ["a", "b"] }],
+    ["is not stored, so no copy would remain", { keepSourceId: "x", sourceIds: ["x", "a", "b"] }],
+  ])("removes nothing when the source to keep %s", async (_case, request) => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const api = createEngineApi({ client, store });
+    await api.content.upload([contentFile("a.xml")], null, { sourceId: "a" });
+    await api.content.upload([contentFile("b.xml")], null, { sourceId: "b" });
+
+    await expect(api.content.resolveDuplicates(request)).rejects.toThrow(Error);
+
+    expect(store.removeContentSources).not.toHaveBeenCalled();
+    expect((await store.listContentSources()).map((source: Record<string, unknown>) => source.id)).toEqual(["a", "b"]);
+    expect([...liveFiles.keys()].sort()).toEqual(["imports/a/a.xml", "imports/b/b.xml"]);
   });
 
   it("removes stale prior paths when replacing a tracked source", async () => {
@@ -1454,18 +1513,18 @@ describe("writes started when the page is hidden", () => {
     mock(store.putCharacter).mockClear();
     mock(client.exportCharacterXml).mockClear();
     const flushing = api.characters.flushOnPageHide();
-    // The undo restored the document exported before the edit (version 2).
-    expect(mock(store.putCharacter).mock.calls[0]![0]).toMatchObject({ xml: "<character>2</character>" });
+    // The undo restored the document held before the edit: the one created (version 1).
+    expect(mock(store.putCharacter).mock.calls[0]![0]).toMatchObject({ xml: "<character>1</character>" });
     expect(client.exportCharacterXml).not.toHaveBeenCalled();
     await flushing;
   });
 
-  it("falls back to an export when the latest document is not held yet", async () => {
+  it("falls back to an export when the latest document is not held", async () => {
     const { api, client, store, latest } = await editedApi();
     await api.characters.updateDetails("Ada", { name: "Ada" });
     await settle();
-    // The newer edit's own export never lands.
-    mock(client.exportCharacterXml).mockImplementationOnce(() => new Promise(() => undefined));
+    // The newer edit's own export fails, so nothing is held for it.
+    mock(client.exportCharacterXml).mockRejectedValueOnce(new Error("export failed"));
     await api.characters.setPrepared("Ada", "Wizard", "ID_FIRE_BOLT", true);
     mock(store.putCharacter).mockClear();
     const flushing = api.characters.flushOnPageHide();
@@ -1480,7 +1539,8 @@ describe("writes started when the page is hidden", () => {
     await api.characters.updateDetails("Ada", { name: "Ada" });
     await settle();
     const held = latest();
-    await api.characters.promoteCustomDraft("Ada", "draft-1", "Homebrew");
+    // A content rebuild is an engine write that is no edit of the character.
+    await api.content.reload();
     mock(store.putCharacter).mockClear();
     mock(client.exportCharacterXml).mockClear();
     await api.characters.flushOnPageHide();
