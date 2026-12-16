@@ -1,10 +1,31 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import DriveSyncPanel, {
   backupContentsCopy,
   restoreSummaryCopy,
 } from '../cloud/DriveSyncPanel.jsx';
+
+// The real module-level service reads VITE_GOOGLE_CLIENT_ID, so whether Drive
+// counts as configured would otherwise depend on the build environment. Each
+// test picks its own client id; the service itself is the real one.
+const drive = vi.hoisted(() => ({ service: null }));
+
+vi.mock('../../cloud/driveSyncService.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  drive.create = (clientId) => actual.createDriveSyncService({ clientId });
+  drive.service = drive.create('');
+  return {
+    ...actual,
+    get driveSyncService() {
+      return drive.service;
+    },
+  };
+});
+
+afterEach(() => {
+  drive.service = drive.create('');
+});
 
 const summary = (overrides = {}) => ({
   charactersAdded: 0,
@@ -20,6 +41,7 @@ const summary = (overrides = {}) => ({
 
 describe('Backup on this device', () => {
   it('shows the backup section when Google Drive is not configured', () => {
+    drive.service = drive.create('');
     const markup = renderToStaticMarkup(createElement(DriveSyncPanel, {}));
     expect(markup).toContain('Google Drive is unavailable in this build.');
     expect(markup).toContain('Backup on this device');
@@ -30,6 +52,14 @@ describe('Backup on this device', () => {
     expect(markup).toMatch(/role="switch" aria-checked="true"[^>]*class="fcb-switch is-compact is-on"/);
     expect(markup).toContain('accept=".zip,application/zip"');
     expect(markup).not.toContain('Connect Google Drive');
+  });
+
+  it('offers to connect Google Drive when a client id is configured', () => {
+    drive.service = drive.create('test-client.apps.googleusercontent.com');
+    const markup = renderToStaticMarkup(createElement(DriveSyncPanel, {}));
+    expect(markup).not.toContain('Google Drive is unavailable in this build.');
+    expect(markup).toContain('Connect Google Drive');
+    expect(markup).toContain('Backup on this device');
   });
 
   it('describes what a backup holds before restoring it', () => {
