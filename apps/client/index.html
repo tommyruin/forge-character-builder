@@ -18,7 +18,7 @@
       }
       try {
         const theme = localStorage.getItem('theme');
-        document.documentElement.dataset.theme = ['dark', 'light', 'retro'].includes(theme)
+        document.documentElement.dataset.theme = __FCB_THEMES__.includes(theme)
           ? theme
           : '%VITE_FCB_DEFAULT_THEME%';
       } catch {

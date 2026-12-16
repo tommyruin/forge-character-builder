@@ -180,6 +180,20 @@
   --fcb-selected-text: var(--fcb-primary-light);
   --fcb-selected-fill: color-mix(in srgb, var(--dmf-primary) 18%, transparent);
   --fcb-control-radius: var(--dmf-control-radius, 8px);
+  /* The top bar's menus (theme, Tools). A host shell that defines the shared
+     DM Forge menu tokens (surface border, panel radius, focus ring, primary
+     text, compact control height, UI font) gets the portal's theme menu; the
+     default shell leaves them out and keeps the builder's own look. */
+  --fcb-menu-border: var(--dmf-surface-border, var(--fcb-border));
+  --fcb-menu-radius: var(--dmf-panel-radius, var(--fcb-radius));
+  --fcb-menu-gap: var(--dmf-space-4, 4px);
+  --fcb-menu-item-height: var(--dmf-control-height-compact, 32px);
+  --fcb-menu-item-padding: var(--dmf-space-8, 8px);
+  --fcb-menu-font: var(--dmf-font-ui, var(--dmf-font-body));
+  --fcb-menu-focus-ring: var(--dmf-focus-ring, var(--fcb-primary));
+  --fcb-menu-selected-text: var(--dmf-primary-text, var(--fcb-selected-text));
+  --fcb-menu-divider: var(--dmf-surface-border, var(--fcb-border-soft));
+  --fcb-menu-switch-border: var(--dmf-border-strong, var(--fcb-border));
   --fcb-red: var(--dmf-danger);
   --fcb-green: var(--dmf-success);
   /* Status palette. Derived from the theme's own danger/success/warning hues so
@@ -733,14 +747,14 @@ button:disabled {
 .fcb-topbar-menu {
   position: absolute;
   z-index: 60;
-  top: calc(100% + 4px);
+  top: calc(100% + var(--fcb-menu-gap));
   right: 0;
   display: flex;
   min-width: 10rem;
   flex-direction: column;
-  padding: 4px;
-  border: 1px solid var(--fcb-border);
-  border-radius: var(--fcb-radius);
+  padding: var(--fcb-menu-gap);
+  border: 1px solid var(--fcb-menu-border);
+  border-radius: var(--fcb-menu-radius);
   background: var(--fcb-surface);
   box-shadow: var(--fcb-shadow);
 }
@@ -753,17 +767,18 @@ button:disabled {
 
 .fcb-topbar-menu-item {
   display: flex;
-  min-height: 32px;
+  min-height: var(--fcb-menu-item-height);
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 8px;
+  gap: var(--fcb-menu-item-padding);
+  padding: 0 var(--fcb-menu-item-padding);
+  /* Transparent until .is-current draws the selected tile's border. */
   border: 1px solid transparent;
   border-radius: var(--fcb-control-radius);
   background: transparent;
   color: var(--fcb-text);
   cursor: pointer;
-  font-family: var(--dmf-font-body);
+  font-family: var(--fcb-menu-font);
   font-size: var(--dmf-type-control, 14px);
   text-align: start;
   text-decoration: none;
@@ -776,12 +791,12 @@ button:disabled {
 }
 
 .fcb-topbar-menu-item:focus-visible {
-  outline: 2px solid var(--fcb-primary);
+  outline: 2px solid var(--fcb-menu-focus-ring);
   outline-offset: -2px;
 }
 
 .fcb-topbar-menu-item[aria-checked="true"] {
-  color: var(--fcb-selected-text);
+  color: var(--fcb-menu-selected-text);
   font-weight: 600;
 }
 
@@ -796,8 +811,8 @@ button:disabled {
 
 .fcb-topbar-menu-divider {
   height: 1px;
-  margin: 4px 2px;
-  background: var(--fcb-border-soft);
+  margin: var(--fcb-menu-gap) 2px;
+  background: var(--fcb-menu-divider);
 }
 
 .fcb-topbar-menu-label {
@@ -10273,7 +10288,30 @@ html.fcb-busy-cursor * {
   backdrop-filter: none;
 }
 
-.fcb-menu-switch {
+/* The theme menu's "Reduce effects" switch: decorative (the whole item is the
+   control), so it is the portal's small pill rather than the 24 px-target
+   .fcb-switch.is-compact. */
+.fcb-switch.fcb-menu-switch {
   display: inline-block;
+  width: 32px;
+  height: 18px;
+  border-color: var(--fcb-menu-switch-border);
+  background: transparent;
   pointer-events: none;
+}
+
+.fcb-switch.fcb-menu-switch.is-on {
+  border-color: var(--fcb-primary);
+  background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
+}
+
+.fcb-switch.fcb-menu-switch .fcb-switch-knob {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+}
+
+.fcb-switch.fcb-menu-switch.is-on .fcb-switch-knob {
+  transform: translateX(14px);
 }

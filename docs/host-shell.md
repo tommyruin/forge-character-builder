@@ -55,6 +55,15 @@ A host that leaves these out gets none of these controls.
 The theme control reads `theme.AVAILABLE_THEMES` and shows "Theme: Retro"
 style labels (each name capitalised), with a menu of the themes in that order.
 
+The directory also supplies `theme.js`, a JSX-free module exporting
+`AVAILABLE_THEMES` and `DEFAULT_THEME` (the same values as `shell.theme`; the
+default shell's `index.jsx` imports them from it). The build imports it in Node
+and writes `AVAILABLE_THEMES` into the inline pre-boot script of `index.html`
+(the `__FCB_THEMES__` placeholder), which applies the stored theme before any
+module loads; `DEFAULT_THEME` is the default for `VITE_FCB_DEFAULT_THEME`. A
+shell directory without `theme.js`, or whose `DEFAULT_THEME` is not in its list,
+fails the build.
+
 The directory also supplies `styles.css`, imported as `@shell/styles.css`
 before the client's own stylesheet. It must define the `--dmf-*` design tokens
 listed in `src/shell/default/styles.css` for all three themes (including
@@ -63,6 +72,14 @@ listed in `src/shell/default/styles.css` for all three themes (including
 56 px, 8 px and 11/12/14 px when a host omits the last ones), plus the
 `.dmf-logo*`, `.dmf-versioned-brand*`, `.dmf-version-stamp` and `.dmf-sr-only`
 rules its own `Logo` and `VersionStamp` rely on.
+
+The top bar's menus (theme and Tools) also read a few optional tokens:
+`--dmf-surface-border` (menu border and divider), `--dmf-panel-radius`,
+`--dmf-control-height-compact` (item height), `--dmf-font-ui`,
+`--dmf-focus-ring`, `--dmf-primary-text` (the checked theme) and
+`--dmf-border-strong` (the "Reduce effects" switch). A host that defines them
+gets a menu matching its own; the default shell leaves them out and the menus
+fall back to the builder's tokens.
 
 ## Build-time variables
 
@@ -75,7 +92,7 @@ rules its own `Logo` and `VersionStamp` rely on.
 | `VITE_FCB_APP_TITLE` | `Forge Character Builder` | `<title>` and `application-name`. |
 | `VITE_FCB_APP_DESCRIPTION` | generic | `<meta name="description">`. |
 | `VITE_FCB_THEME_COLOR` | `#0b0f17` | `<meta name="theme-color">`. |
-| `VITE_FCB_DEFAULT_THEME` | `dark` | Theme applied before any stored preference exists. |
+| `VITE_FCB_DEFAULT_THEME` | the shell's `DEFAULT_THEME` (`dark`) | Theme applied before any stored preference exists; must be one of the shell's themes. |
 
 Tests always resolve `@shell` to the default shell, so they describe the
 repository's own behaviour regardless of the host.

@@ -6,12 +6,26 @@
  * object imported from the `@shell` alias. The alias resolves to
  * `src/shell/default/` unless the build sets `FCB_HOST_SHELL_DIR` to a
  * directory exporting the same shape from index.jsx, which is how a host site brands the
- * builder without forking it. See docs/host-shell.md.
+ * builder without forking it. The directory also holds a JSX-free theme.js
+ * (see ShellThemeModule) and styles.css. See docs/host-shell.md.
  */
 
 import type { ComponentType, ReactNode } from "react";
 
 export type ThemeName = "dark" | "light" | "retro";
+
+/**
+ * `theme.js` beside index.jsx: a JSX-free module the build imports in Node.
+ * Its AVAILABLE_THEMES replaces the `__FCB_THEMES__` placeholder in
+ * index.html, so the pre-boot script accepts exactly the shell's themes, and
+ * its DEFAULT_THEME is the default for `VITE_FCB_DEFAULT_THEME`. A shell
+ * directory without it fails the build. `shell.theme` should carry the same
+ * two values.
+ */
+export interface ShellThemeModule {
+  readonly AVAILABLE_THEMES: readonly ThemeName[];
+  readonly DEFAULT_THEME: ThemeName;
+}
 
 export interface ShellTheme {
   readonly AVAILABLE_THEMES: readonly ThemeName[];

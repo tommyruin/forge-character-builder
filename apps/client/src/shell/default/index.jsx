@@ -5,13 +5,11 @@
  */
 
 import mark from "./mark.svg";
+import { AVAILABLE_THEMES, DEFAULT_THEME } from "./theme.js";
 
 export const APP_NAME = "Forge Character Builder";
 
-export const AVAILABLE_THEMES = ["dark", "light", "retro"];
-export const DEFAULT_THEME = AVAILABLE_THEMES.includes(import.meta.env?.VITE_FCB_DEFAULT_THEME)
-  ? import.meta.env.VITE_FCB_DEFAULT_THEME
-  : "dark";
+export { AVAILABLE_THEMES, DEFAULT_THEME };
 
 const THEME_STORAGE_KEY = "theme";
 

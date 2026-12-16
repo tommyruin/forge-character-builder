@@ -8,6 +8,7 @@ import { corpusContentManifestPlugin } from "./config/contentManifest.mjs";
 import { pdfStandardFontsPlugin } from "./config/pdfStandardFonts.mjs";
 import { precompressedAssets } from "./config/precompressedAssets.js";
 import { assetOverlayPlugin } from "./config/assetOverlay.mjs";
+import { hostShellThemesPlugin, loadHostShellTheme } from "./config/hostShellThemes.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const contentProfile = process.env.VITE_FCB_CONTENT_PROFILE ?? "public-base";
@@ -76,6 +77,8 @@ function packageRootOf(dir: string): string {
 }
 
 const hostShellDir = resolveHostShellDir();
+// The shell's JSX-free theme.js: its list fills index.html's pre-boot script.
+const hostShellTheme = await loadHostShellTheme(hostShellDir);
 const clientPackage = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as { version: string };
 const basePath = process.env.PUBLIC_BASE_PATH || "/";
 const hostProxyOrigin = process.env.FCB_HOST_PROXY_ORIGIN;
@@ -88,7 +91,12 @@ process.env.VITE_FCB_VERSION = clientPackage.version;
 process.env.VITE_FCB_APP_TITLE ??= "Forge Character Builder";
 process.env.VITE_FCB_APP_DESCRIPTION ??= "Build and manage D&D 5e characters locally in your browser.";
 process.env.VITE_FCB_THEME_COLOR ??= "#0b0f17";
-process.env.VITE_FCB_DEFAULT_THEME ??= "dark";
+process.env.VITE_FCB_DEFAULT_THEME ??= hostShellTheme.DEFAULT_THEME;
+if (!hostShellTheme.AVAILABLE_THEMES.includes(process.env.VITE_FCB_DEFAULT_THEME)) {
+  throw new Error(
+    `VITE_FCB_DEFAULT_THEME "${process.env.VITE_FCB_DEFAULT_THEME}" is not one of the host shell's themes: ${hostShellTheme.AVAILABLE_THEMES.join(", ")}`,
+  );
+}
 
 export default defineConfig({
   base: basePath,
@@ -125,6 +133,7 @@ export default defineConfig({
     }),
     react(),
     assetOverlayPlugin(),
+    hostShellThemesPlugin(hostShellTheme.AVAILABLE_THEMES),
   ],
   resolve: {
     dedupe: ["react", "react-dom"],
