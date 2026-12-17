@@ -1,0 +1,209 @@
+name: Triage issues
+
+# A first look at every new issue, posted as one public comment. Anyone can
+# start it by opening an issue, so it is capped: new issues only, a reply from
+# the reporter on an issue that waits on them, at most 3 passes per issue and
+# at most 15 runs a day across the repository.
+#
+# Report text is untrusted. The investigate job runs the agent with read-only
+# tokens, and its only output is triage.json. The apply job, plain Node with
+# no agent, checks that file and does all the posting.
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  gate:
+    name: Check the caps
+    # Pull requests, bots and @claude requests are left out. A comment
+    # re-triages only an open issue that needs information or is possibly
+    # fixed (RETRIAGE_LABELS in scripts/triage/apply-triage.mjs), and only
+    # when the reporter wrote it.
+    if: >-
+      github.event.issue.user.type != 'Bot' &&
+      !github.event.issue.pull_request &&
+      (github.event_name == 'issues' || (
+        github.event.issue.state == 'open' &&
+        (contains(github.event.issue.labels.*.name, 'needs-info') ||
+         contains(github.event.issue.labels.*.name, 'possibly-fixed')) &&
+        !contains(github.event.comment.body, '@claude') &&
+        github.event.comment.user.type != 'Bot' &&
+        github.event.comment.user.login == github.event.issue.user.login
+      ))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: read
+    outputs:
+      issue: ${{ steps.issue.outputs.number }}
+      proceed: ${{ steps.caps.outputs.proceed }}
+    steps:
+      - name: Resolve the issue number
+        id: issue
+        env:
+          ISSUE_INPUT: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ISSUE_INPUT" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Expected an issue number; received ${ISSUE_INPUT}." >&2
+            exit 1
+          fi
+          echo "number=$ISSUE_INPUT" >> "$GITHUB_OUTPUT"
+
+      # Earlier passes are counted by the marker apply-triage.mjs writes
+      # (TRIAGE_MARKER), on comments by the workflow's own bot only. Runs are
+      # counted without the skipped ones (comments that start nothing) and
+      # without this run.
+      - name: Check the token and the caps
+        id: caps
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.issue.outputs.number }}
+          RUN_ID: ${{ github.run_id }}
+          MARKER: "<!-- fcb-triage -->"
+          PER_ISSUE_LIMIT: 3
+          DAILY_LIMIT: 15
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo '::notice::CLAUDE_CODE_OAUTH_TOKEN is not set. No triage run.'
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          passes=$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\")))] | length" \
+            | awk '{ total += $1 } END { print total + 0 }')
+          if [ "$passes" -ge "$PER_ISSUE_LIMIT" ]; then
+            echo "::notice::Issue #$ISSUE has had $passes triage passes (limit $PER_ISSUE_LIMIT). No triage run."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          runs=$(gh run list --repo "$REPO" --workflow issue-triage.yml --created ">=$since" \
+            --limit 200 --json databaseId,conclusion \
+            --jq "[.[] | select(.databaseId != $RUN_ID and .conclusion != \"skipped\")] | length")
+          if [ "$runs" -ge "$DAILY_LIMIT" ]; then
+            echo "::notice::$runs triage runs started in the last 24 hours (limit $DAILY_LIMIT). No triage run."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+  investigate:
+    name: Investigate
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Per job, so a skipped run never replaces a pending one.
+    concurrency:
+      group: issue-triage-${{ needs.gate.outputs.issue }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      issue: ${{ needs.gate.outputs.issue }}
+      ran: ${{ steps.started.outputs.ran }}
+    steps:
+      - name: Start
+        id: started
+        run: echo "ran=true" >> "$GITHUB_OUTPUT"
+
+      # Full history, so the agent's git log and git show can find a recent
+      # fix.
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Load the triage prompt
+        id: prompt
+        run: |
+          set -euo pipefail
+          delimiter="PROMPT_$(openssl rand -hex 16)"
+          {
+            echo "text<<$delimiter"
+            cat .github/triage/prompt.md
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+      # The token is read-only (the job's permissions), and github_token stops
+      # the action from fetching its write-capable app token. Anyone may open
+      # an issue, so allowed_non_write_users lets the action answer people
+      # without write access; that is safe only because this job can't write.
+      - name: Investigate the issue
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_non_write_users: "*"
+          prompt: |
+            ${{ steps.prompt.outputs.text }}
+
+            ## This run
+
+            Issue: #${{ needs.gate.outputs.issue }} in ${{ github.repository }}.
+            Write the result to `triage.json` in the working directory.
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 40
+            --allowedTools "Read,Grep,Glob,Write,Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search issues:*)"
+            --disallowedTools "Edit,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+
+      - name: Keep the triage result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: triage-${{ needs.gate.outputs.issue }}
+          path: triage.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  apply:
+    name: Apply the triage
+    needs: investigate
+    if: ${{ !cancelled() && needs.investigate.outputs.ran == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-triage-apply-${{ needs.investigate.outputs.issue }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: .nvmrc
+
+      # A missing file means the agent wrote nothing: the script then labels
+      # the issue triage-failed and posts nothing.
+      - name: Fetch the triage result
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: triage-${{ needs.investigate.outputs.issue }}
+          path: triage-result
+
+      - name: Check and post the triage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.investigate.outputs.issue }}
+        run: node scripts/triage/apply-triage.mjs --issue "$ISSUE" --triage triage-result/triage.json

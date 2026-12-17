@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forge Character Builder issue triage",
+  "description": "What the triage agent writes to triage.json. scripts/triage/apply-triage.mjs checks it against this schema before it posts anything.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "labels", "findings", "reporterReply"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["needs-info", "triaged", "duplicate", "not-a-bug", "possibly-fixed"]
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9:-]{0,49}$"
+      }
+    },
+    "duplicateOf": {
+      "description": "Only with status duplicate (checked by apply-triage.mjs).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "fixedIn": {
+      "description": "Only with status possibly-fixed; version is required when where is released (both checked by apply-triage.mjs).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["where", "evidence"],
+      "properties": {
+        "where": {
+          "type": "string",
+          "enum": ["released", "unreleased"]
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "findings": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6000
+    },
+    "reporterReply": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    }
+  }
+}

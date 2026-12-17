@@ -85,6 +85,31 @@
       "path": "README.md",
       "pattern": "buymeacoffee\\.com/tommyruin3w",
       "reason": "the project's own support link, shown in the app, the README and the GitHub funding file"
+    },
+    {
+      "path": ".github/workflows/issue-triage.yml",
+      "pattern": "claude",
+      "reason": "the issue triage workflow: the GitHub Action, its model and the @claude trigger it leaves to claude-fix.yml"
+    },
+    {
+      "path": ".github/workflows/claude-fix.yml",
+      "pattern": "claude",
+      "reason": "the fix-attempt workflow: its own name, the GitHub Action, its model and its trigger phrase"
+    },
+    {
+      "path": ".github/triage/prompt.md",
+      "pattern": "dmforge\\.net",
+      "reason": "the hosted builder's site, one of the two links a triage comment may carry"
+    },
+    {
+      "path": "scripts/triage/apply-triage.mjs",
+      "pattern": "dmforge\\.net",
+      "reason": "the link allowlist for triage comments"
+    },
+    {
+      "path": "scripts/__tests__/triage-apply.test.mjs",
+      "pattern": "claude|dmforge\\.net",
+      "reason": "tests that pin the triage workflows and the link allowlist"
     }
   ]
 }

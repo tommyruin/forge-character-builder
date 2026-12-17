@@ -75,7 +75,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["packages/*/src/**/*.test.ts"],
+    files: ["packages/*/src/**/*.test.ts", "scripts/**/*.test.mjs"],
     plugins: {
       vitest,
     },
