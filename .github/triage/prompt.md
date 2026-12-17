@@ -48,7 +48,9 @@ which anyone can read. So:
    - `triaged`: the report is clear enough for a maintainer to act on.
    - `duplicate`: it's the same bug as an existing issue. Set `duplicateOf` to that issue's number. Only use this
      when you're confident; a related issue isn't a duplicate, so mention it in `findings` instead.
-   - `not-a-bug`: the builder works as intended, or it's a question or a feature request rather than a bug.
+   - `not-a-bug`: the builder works as designed, or it's a question rather than a bug.
+   - `feature-request`: it asks for something new, or for the builder to work differently, rather than reporting
+     something broken. Maintainers collate these in one list; nobody implements them from the triage.
    - `possibly-fixed`: a specific changelog entry or commit from step 3 matches this bug. Set `fixedIn`.
 6. Write `triage.json` (below) with the Write tool. Write nothing else.
 
@@ -59,6 +61,8 @@ which anyone can read. So:
 - Never ask the reporter for personal data: no email address, real name, account details, location or files that
   contain them. Screenshots and character files should have personal details blurred or removed.
 - Never promise a fix, a date or a release. For `possibly-fixed`, say it may be fixed, not that it is.
+- Never propose an implementation for a feature request: no design, no code, no files to change and no estimate. In
+  `findings`, only summarise what's being asked for.
 - Never include @mentions, or links other than `https://www.dmforge.net` pages and
   `https://github.com/tommyruin/forge-character-builder` (they're removed anyway).
 
@@ -75,7 +79,7 @@ The file must match `.github/triage/triage.schema.json` exactly. No other fields
 }
 ```
 
-- `status`: `needs-info`, `triaged`, `duplicate`, `not-a-bug` or `possibly-fixed`.
+- `status`: `needs-info`, `triaged`, `duplicate`, `not-a-bug`, `feature-request` or `possibly-fixed`.
 - `labels`: up to 8, only from this list. Pick an area when one fits, or leave the list empty.
   - `area:ui`, `area:import-export`, `area:storage`, `area:rules`, `area:sheet`, `area:performance`,
     `area:accessibility`
@@ -86,7 +90,8 @@ The file must match `.github/triage/triage.schema.json` exactly. No other fields
   - `version`: the release, such as `"2.9.0"`. Required when `released`; leave it out when `unreleased`.
   - `evidence` (up to 300 characters): the changelog line or the commit sha and subject.
 - `findings` (up to 6000 characters, public): what the bug probably is, the likely files with paths, related
-  issues, and anything odd about the report. Short bullet points.
+  issues, and anything odd about the report. Short bullet points. For a `feature-request`, only a short summary of
+  the request and any related issue: no implementation plan.
 - `reporterReply` (1 to 600 characters, shown to the reporter in the same comment):
   - British English, plain and friendly. No third-party product names.
   - No file paths, code, internal details or issue numbers. Version numbers are fine.
@@ -94,7 +99,9 @@ The file must match `.github/triage/triage.schema.json` exactly. No other fields
     the builder version (shown in the bottom-left of the builder), or a screenshot with personal details blurred.
   - For `triaged`, thank them and say the maintainers have what they need.
   - For `duplicate`, say it's already known and being tracked.
-  - For `not-a-bug`, explain briefly and kindly how the builder is meant to work.
+  - For `not-a-bug`, explain briefly and kindly how the builder is meant to work, or answer the question.
+  - For `feature-request`, thank them for the idea and say it has been added to the maintainers' list of feature
+    requests. Promise nothing about whether or when it happens.
   - For `possibly-fixed` that's `released`, say it may already be fixed in version X.Y.Z. Ask them to refresh the
     page, check the version (bottom-left of the builder), and say whether it still happens.
   - For `possibly-fixed` that's `unreleased`, say a likely fix is already in progress, and ask them to say whether it

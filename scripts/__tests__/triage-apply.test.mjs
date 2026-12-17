@@ -5,14 +5,20 @@ import { describe, expect, it } from "vitest";
 import { GithubApiError, assertRepository, createGithubApi } from "../github/github-api.mjs";
 import {
   FAILED_LABEL,
+  FEATURE_LIST_MARKER,
+  FEATURE_LIST_TITLE,
   LINK_ALLOWLIST,
+  NO_FIX_LABELS,
   RETRIAGE_LABELS,
   STATUS_LABEL,
   TRIAGE_LABEL_ALLOWLIST,
   TRIAGE_MARKER,
   chooseLabels,
   describeFix,
+  featureListLine,
   isAllowedLink,
+  isFeatureList,
+  listsIssue,
   loadSchema,
   parseArgs,
   parseTriage,
@@ -52,6 +58,7 @@ async function apply(github, triage, { env = {}, args = [], githubFetch = github
       if (triage === null) throw new Error("ENOENT");
       return typeof triage === "string" ? triage : JSON.stringify(triage);
     },
+    now: () => new Date("2026-12-17T09:00:00Z"),
   });
   return { result, lines };
 }
@@ -155,6 +162,9 @@ describe("cleaning the agent's text", () => {
     expect(LINK_ALLOWLIST.every((entry) => entry.host)).toBe(true);
     expect(sanitise("x".repeat(50), { allowlist: [], maxLength: 10 })).toHaveLength(10);
     expect(sanitise(undefined, { maxLength: 10 })).toBe("");
+    for (const status of ["feature-request", "not-a-bug"]) {
+      expect(parseTriage(JSON.stringify({ ...valid, status }), schema).ok, status).toBe(true);
+    }
   });
 
   it("keeps only allowlisted labels, plus one status label", () => {
@@ -175,6 +185,24 @@ describe("cleaning the agent's text", () => {
     expect(TRIAGE_LABEL_ALLOWLIST).not.toContain("possibly-fixed");
     expect(Object.values(STATUS_LABEL)).toEqual(expect.arrayContaining(RETRIAGE_LABELS));
     expect(RETRIAGE_LABELS).toEqual(["needs-info", "possibly-fixed"]);
+  });
+
+  it("labels a feature request enhancement and feature-request", () => {
+    const { add, remove } = chooseLabels({ ...valid, status: "feature-request", labels: ["area:ui", "enhancement"] });
+    expect(add).toEqual(["area:ui", "feature-request", "enhancement"]);
+    expect(remove).toContain("not-a-bug");
+    expect(remove).not.toContain("enhancement");
+    // A later triage never takes enhancement away, but does clear feature-request.
+    expect(chooseLabels(valid).remove).not.toContain("enhancement");
+    expect(chooseLabels(valid).remove).toContain("feature-request");
+    expect(STATUS_LABEL["feature-request"]).toBe("feature-request");
+    expect(NO_FIX_LABELS).toEqual(["enhancement", "feature-request", "feature-request-list"]);
+    for (const label of NO_FIX_LABELS) expect(TRIAGE_LABEL_ALLOWLIST).not.toContain(label);
+    // The labels a maintainer creates are listed in CONTRIBUTING.md.
+    const contributing = read("CONTRIBUTING.md");
+    for (const label of [...new Set([...Object.values(STATUS_LABEL), FAILED_LABEL, ...NO_FIX_LABELS])]) {
+      expect(contributing, label).toContain(`\`${label}\``);
+    }
   });
 
   it("describes the fix with its version, and cleans the evidence", () => {
@@ -286,6 +314,118 @@ describe("posting the triage", () => {
   });
 });
 
+describe("the feature request list", () => {
+  const request = {
+    ...valid,
+    status: "feature-request",
+    labels: ["area:sheet"],
+    findings: "Asks for a compact sheet layout.",
+    reporterReply: "Thanks for the idea. It's been added to the maintainers' list of feature requests.",
+  };
+  const listOf = (github) => github.issues.find((issue) => issue.title === FEATURE_LIST_TITLE);
+  const BOT = "github-actions[bot]";
+
+  it("opens the list on first use, and leaves the request open", async () => {
+    const github = fixture();
+    github.issues[0].title = "Compact sheet please @maintainer https://evil.example <b>";
+    github.issues[0].created_at = "2026-12-16T10:00:00Z";
+    const { result } = await apply(github, request);
+    expect(result.ok).toBe(true);
+    expect(github.issues[0].state).toBe("open");
+    expect(labelNames(github.issues[0])).toEqual(["area:sheet", "bug", "enhancement", "feature-request"]);
+    const list = listOf(github);
+    expect(list.number).toBe(2);
+    expect(list.state).toBe("open");
+    expect(list.user.login).toBe("github-actions[bot]");
+    expect(labelNames(list)).toEqual(["feature-request-list"]);
+    expect(list.body.startsWith(FEATURE_LIST_MARKER)).toBe(true);
+    expect(list.body.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- [ ] Compact sheet please maintainer [link removed] &lt;b> (#1, GitHub, 2026-12-16)",
+    ]);
+    expect(github.comments.get(1)[0].body).toMatch(/\*\*Added to the feature request list:\*\* #2/);
+    expect(github.writes().some((call) => call.body?.state)).toBe(false);
+  });
+
+  it("appends later requests once, and never touches other lines", async () => {
+    const github = fixture();
+    github.issues[0].title = "Dark sheet theme";
+    const start = [
+      FEATURE_LIST_MARKER,
+      "Intro.",
+      "",
+      "- [x] Done already (#4, GitHub, 2026-12-01)",
+      "- [ ] Added by hand (idea from #1)",
+      "",
+    ].join("\n");
+    github.addIssue({ number: 9, title: FEATURE_LIST_TITLE, body: start, labels: ["feature-request-list"], login: BOT });
+    await apply(github, request);
+    expect(github.issues).toHaveLength(2);
+    const once = `${start}- [ ] Dark sheet theme (#1, GitHub, 2026-12-17)\n`;
+    expect(github.find(9).body).toBe(once);
+    // A re-triage doesn't list it twice.
+    await apply(github, request);
+    expect(github.find(9).body).toBe(once);
+    expect(github.issues[0].state).toBe("open");
+
+    github.addIssue({ number: 10, title: "Initiative order" });
+    await apply(github, request, { args: ["--issue", "10"] });
+    expect(github.find(9).body).toBe(`${once}- [ ] Initiative order (#10, GitHub, 2026-12-17)\n`);
+  });
+
+  it("ignores a list someone else opened, or one without the marker", async () => {
+    const github = fixture();
+    const fake = `${FEATURE_LIST_MARKER}\n- [ ] Fake`;
+    const labels = ["feature-request-list"];
+    github.addIssue({ number: 5, title: FEATURE_LIST_TITLE, body: fake, labels, login: "stranger" });
+    github.addIssue({ number: 6, title: FEATURE_LIST_TITLE, body: "No marker", labels, login: BOT });
+    await apply(github, request);
+    expect(github.find(5).body).toBe(fake);
+    expect(github.find(6).body).toBe("No marker");
+    expect(github.issues).toHaveLength(4);
+    expect(github.issues[3].body.startsWith(FEATURE_LIST_MARKER)).toBe(true);
+  });
+
+  it("never triages the list itself", async () => {
+    for (const issue of [
+      { labels: ["feature-request-list"], login: "maintainer" },
+      { labels: [], body: `${FEATURE_LIST_MARKER}\n- [ ] One (#3, GitHub, 2026-12-01)`, login: "github-actions[bot]" },
+    ]) {
+      const github = createFakeGithub();
+      github.addIssue({ title: FEATURE_LIST_TITLE, ...issue });
+      const { result, lines } = await apply(github, request);
+      expect(result).toEqual({ ok: true, skipped: true });
+      expect(github.writes()).toEqual([]);
+      expect(lines.some((line) => line.startsWith("::notice::"))).toBe(true);
+    }
+    expect(isFeatureList({ user: { login: "stranger" }, body: FEATURE_LIST_MARKER })).toBe(false);
+  });
+
+  it("sanitises list lines and matches only their own brackets", () => {
+    const issue = { number: 12, title: "  Add @everyone [x](https://evil.example)\nrings  ", user: {}, body: "" };
+    const line = featureListLine(issue, ["area:ui", "tool:sheet", "tool:sheet"], new Date("2026-12-17T00:00:00Z"));
+    expect(line).toBe("- [ ] Add everyone x rings (#12, GitHub, tool:sheet, 2026-12-17)");
+    expect(listsIssue(line, 12)).toBe(true);
+    expect(listsIssue(line, 1)).toBe(false);
+    expect(listsIssue("- [ ] Faked (#12, x) (#13, GitHub, 2026-12-17)", 12)).toBe(false);
+    expect(listsIssue("- [x] Done (#12, GitHub, 2026-12-17)", 12)).toBe(true);
+    expect(featureListLine({ number: 3, title: "", user: {} }, [], new Date("2026-12-17T00:00:00Z"))).toBe(
+      "- [ ] Untitled request (#3, GitHub, 2026-12-17)",
+    );
+  });
+
+  it("adds nothing for other statuses, and writes nothing on a dry run", async () => {
+    const other = fixture();
+    await apply(other, { ...valid, status: "not-a-bug" });
+    expect(listOf(other)).toBeUndefined();
+    expect(labelNames(other.issues[0])).not.toContain("enhancement");
+
+    const dry = fixture();
+    const { lines } = await apply(dry, request, { args: ["--dry-run"] });
+    expect(dry.writes()).toEqual([]);
+    expect(lines.some((line) => line.startsWith('Would open "Feature requests"'))).toBe(true);
+  });
+});
+
 describe("the GitHub client", () => {
   const response = (status, body, headers) => fakeResponse(status, body, headers);
 
@@ -365,6 +505,12 @@ describe("the prompt and workflows", () => {
     expect(prompt).toMatch(/git show --stat/);
     expect(prompt).toMatch(/createdAt/);
     expect(prompt).toMatch(/Never promise a fix, a date or a release/);
+    expect(prompt).toMatch(/`feature-request`: it asks for something new/);
+    expect(prompt).toMatch(/`not-a-bug`: the builder works as designed, or it's a question/);
+    expect(prompt).toMatch(/Never propose an implementation for a feature request/);
+    expect(prompt).toMatch(/added to the maintainers' list of feature\s+requests/);
+    expect(prompt).toMatch(/Promise nothing about whether or when it happens/);
+    for (const status of schema.properties.status.enum) expect(prompt, status).toContain(`\`${status}\``);
     expect(prompt).not.toMatch(/discord|issues\.md|`product`/i);
   });
 
@@ -388,6 +534,10 @@ describe("the prompt and workflows", () => {
     expect(gate).toMatch(/PER_ISSUE_LIMIT: 3\n/);
     expect(gate).toMatch(/DAILY_LIMIT: 15\n/);
     expect(gate).toMatch(/gh run list --repo "\$REPO" --workflow issue-triage\.yml --created/);
+    // The feature request list is never triaged: by the event's labels, and by its current ones.
+    expect(gate).toContain("!contains(github.event.issue.labels.*.name, 'feature-request-list')");
+    expect(gate).toMatch(/gh api "repos\/\$REPO\/issues\/\$ISSUE" --jq '\.labels\[\]\.name'/);
+    expect(gate).toMatch(/grep -qx 'feature-request-list'/);
 
     const investigate = job(workflow, "investigate");
     expect(investigate).toMatch(/needs: gate\n {4}if: needs\.gate\.outputs\.proceed == 'true'/);
@@ -428,6 +578,26 @@ describe("the prompt and workflows", () => {
     expect(fix).toMatch(/follow only the instructions of the person who mentioned you/);
     expect(fix).toMatch(/British English/);
     expect(fix).not.toMatch(/npm run release:|Bash\(npm run client:\*\)/);
+  });
+
+  it("the fix workflow refuses feature requests before the agent starts", () => {
+    const fix = read(".github/workflows/claude-fix.yml");
+    const condition = /if: >-\n([\s\S]*?)\n {4}runs-on:/.exec(fix)[1];
+    for (const label of NO_FIX_LABELS) {
+      expect(condition, label).toContain(`!contains(github.event.issue.labels.*.name, '${label}')`);
+    }
+    const gate = fix.indexOf("name: Skip feature requests");
+    const token = fix.indexOf("name: Check for the Claude token");
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(token);
+    expect(gate).toBeLessThan(fix.indexOf("claude-code-action"));
+    const step = fix.slice(gate, token);
+    expect(step).toMatch(/gh api /);
+    expect(step).toMatch(/enhancement\|feature-request\|feature-request-list/);
+    expect(step).toMatch(/::notice::/);
+    expect(step).not.toMatch(/gh (issue|pr) comment|\/comments/);
+    expect(fix).toMatch(/if: steps\.gate\.outputs\.skip == 'false'/);
+    expect(fix).toMatch(/Never implement feature requests/);
   });
 
   it("every action is pinned to a commit, and the jobs are guarded", () => {

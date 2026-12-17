@@ -8,7 +8,7 @@
   "properties": {
     "status": {
       "type": "string",
-      "enum": ["needs-info", "triaged", "duplicate", "not-a-bug", "possibly-fixed"]
+      "enum": ["needs-info", "triaged", "duplicate", "not-a-bug", "feature-request", "possibly-fixed"]
     },
     "labels": {
       "type": "array",

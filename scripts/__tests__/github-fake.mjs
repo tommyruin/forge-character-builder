@@ -23,8 +23,17 @@ export function createFakeGithub() {
     labels = [],
     state = "open",
     login = "synthetic-reporter",
+    created_at,
   } = {}) {
-    const issue = { number, title, body, state, user: { login }, labels: labels.map((name) => ({ name })) };
+    const issue = {
+      number,
+      title,
+      body,
+      state,
+      user: { login },
+      labels: labels.map((name) => ({ name })),
+      ...(created_at ? { created_at } : {}),
+    };
     issues.push(issue);
     comments.set(number, []);
     return issue;
@@ -42,6 +51,31 @@ export function createFakeGithub() {
     const base = `/repos/${REPOSITORY}`;
     let match;
 
+    if (route === `GET ${base}/issues`) {
+      const label = parsed.searchParams.get("labels");
+      const state = parsed.searchParams.get("state") ?? "open";
+      const list = issues.filter(
+        (issue) =>
+          (!label || issue.labels.some((candidate) => candidate.name === label)) &&
+          (state === "all" || issue.state === state),
+      );
+      return json(200, structuredClone(list));
+    }
+    if (route === `POST ${base}/issues`) {
+      const issue = addIssue({
+        title: body.title,
+        body: body.body,
+        labels: body.labels ?? [],
+        login: "github-actions[bot]",
+      });
+      return json(201, structuredClone(issue));
+    }
+    if ((match = new RegExp(`^PATCH ${base}/issues/(\\d+)$`).exec(route))) {
+      const issue = find(match[1]);
+      if (!issue) return json(404, { message: "Not Found" });
+      Object.assign(issue, body);
+      return json(200, structuredClone(issue));
+    }
     if ((match = new RegExp(`^GET ${base}/issues/(\\d+)$`).exec(route))) {
       const issue = find(match[1]);
       return issue ? json(200, structuredClone(issue)) : json(404, { message: "Not Found" });

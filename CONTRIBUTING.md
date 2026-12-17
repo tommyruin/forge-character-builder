@@ -118,12 +118,27 @@ newer version already fixes it. If it asks you something, or says the problem
 may be fixed, answer on the issue and it takes another look (at most three per
 issue).
 
+If the issue asks for something new rather than reporting a bug, the first
+look labels it `feature-request` and `enhancement`, thanks you, and adds one
+line for it to the open **Feature requests** issue (labelled
+`feature-request-list`), opening that issue the first time. Your issue stays
+open. Feature requests are collated for the maintainers to consider, never
+implemented automatically, and being on the list isn't a promise that it will
+happen. If the builder already works the way it's meant to, or the issue is a
+question, it's labelled `not-a-bug` and the reply explains how it works.
+
 The first look is only a starting point. A maintainer reads every issue and
 decides what happens next; the assistant can't close issues or change code.
 Everything in the comment is public, so leave personal details out of reports
 and screenshots, and report security problems as `SECURITY.md` describes. A
 maintainer may also ask the assistant for a fix attempt, which arrives as a
-draft pull request that a maintainer reviews like any other.
+draft pull request that a maintainer reviews like any other. Issues labelled
+`enhancement`, `feature-request` or `feature-request-list` never get one.
+
+The triage uses these labels: `needs-info`, `triaged`, `duplicate`,
+`not-a-bug`, `feature-request`, `possibly-fixed` and `triage-failed` for the
+status, `enhancement` alongside `feature-request`, `feature-request-list` for
+the tracking issue, and the `area:` labels named in `.github/triage/prompt.md`.
 
 ## Releases
 
