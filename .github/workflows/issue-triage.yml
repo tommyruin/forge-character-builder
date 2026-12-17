@@ -22,10 +22,12 @@ jobs:
     # Pull requests, bots and @claude requests are left out. A comment
     # re-triages only an open issue that needs information or is possibly
     # fixed (RETRIAGE_LABELS in scripts/triage/apply-triage.mjs), and only
-    # when the reporter wrote it.
+    # when the reporter wrote it. The feature request list, the triage's own
+    # tracking issue, is never triaged.
     if: >-
       github.event.issue.user.type != 'Bot' &&
       !github.event.issue.pull_request &&
+      !contains(github.event.issue.labels.*.name, 'feature-request-list') &&
       (github.event_name == 'issues' || (
         github.event.issue.state == 'open' &&
         (contains(github.event.issue.labels.*.name, 'needs-info') ||
@@ -58,7 +60,8 @@ jobs:
       # Earlier passes are counted by the marker apply-triage.mjs writes
       # (TRIAGE_MARKER), on comments by the workflow's own bot only. Runs are
       # counted without the skipped ones (comments that start nothing) and
-      # without this run.
+      # without this run. The event's labels may be stale, so the feature
+      # request list is checked again by its current labels.
       - name: Check the token and the caps
         id: caps
         env:
@@ -74,6 +77,12 @@ jobs:
           set -euo pipefail
           if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             echo '::notice::CLAUDE_CODE_OAUTH_TOKEN is not set. No triage run.'
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          labels="$(gh api "repos/$REPO/issues/$ISSUE" --jq '.labels[].name')"
+          if grep -qx 'feature-request-list' <<< "$labels"; then
+            echo "::notice::#$ISSUE is the feature request list. It is never triaged."
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
