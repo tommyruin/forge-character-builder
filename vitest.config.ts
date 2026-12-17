@@ -55,7 +55,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/*/src/**/*.test.ts"],
+    include: ["packages/*/src/**/*.test.ts", "scripts/**/*.test.mjs"],
     exclude: ["**/node_modules/**", "**/dist/**", ...(corpusAbsent ? corpusBackedTests() : [])],
     environment: "node",
     maxWorkers: workers,

@@ -107,6 +107,24 @@ to users holding a stored snapshot unless the version is bumped. If
 - Tests construct characters through the engine API rather than loading
   pre-made character files.
 
+## Issue triage
+
+When you open an issue, an automated assistant gives it a first look. It reads
+the report and the code, searches for an existing issue about the same thing,
+and checks the changelog and recent commits for a fix you may not have yet. It
+then labels the issue and posts one public comment: short notes on the likely
+cause and a reply to you, which may ask for a missing detail or suggest that a
+newer version already fixes it. If it asks you something, or says the problem
+may be fixed, answer on the issue and it takes another look (at most three per
+issue).
+
+The first look is only a starting point. A maintainer reads every issue and
+decides what happens next; the assistant can't close issues or change code.
+Everything in the comment is public, so leave personal details out of reports
+and screenshots, and report security problems as `SECURITY.md` describes. A
+maintainer may also ask the assistant for a fix attempt, which arrives as a
+draft pull request that a maintainer reviews like any other.
+
 ## Releases
 
 `npm run release -- patch|minor|major` bumps every manifest, stamps
