@@ -741,11 +741,11 @@ const resultNote = (record, prefix, suffix) => {
   return note ? prefix + note + suffix : '';
 };
 
-function RollList({ records }) {
+function RollList({ records, itemTestId = 'play-log-entry' }) {
   return (
     <ol className="fcb-play-log">
       {records.map((record) => (
-        <li key={record.id} className={record.play.undone ? 'is-undone' : ''} data-testid="play-log-entry">
+        <li key={record.id} className={record.play.undone ? 'is-undone' : ''} data-testid={itemTestId}>
           <strong>{record.total}</strong>
           <span>
             {record.label}
@@ -1045,7 +1045,11 @@ export default function PlayTab() {
         placeholder={
           <section className="fcb-play-recent">
             <h2 className="fcb-panel-title">Recent rolls</h2>
-            {snapshot.log.length ? <RollList records={snapshot.log.slice(-6).reverse()} /> : <Empty>No rolls yet</Empty>}
+            {snapshot.log.length ? (
+              <RollList records={snapshot.log.slice(-6).reverse()} itemTestId="play-recent-entry" />
+            ) : (
+              <Empty>No rolls yet</Empty>
+            )}
           </section>
         }
         hideEmptyOnMobile
