@@ -149,6 +149,8 @@
   --fcb-tab-inset: var(--dmf-space-16);
   --fcb-panel-pad: var(--dmf-space-16);
   --fcb-section-gap: var(--dmf-space-16);
+  --fcb-mobile-nav-h: 72px;
+  --fcb-play-rollbar-h: 3.25rem;
   /* Height of a tab-local sub-tab bar (Equipment | Inventory, MANAGE sections). 0 by
      default; .fcb-has-subtabs raises it so every sticky offset below the bar shifts
      down by the stuck bar's height. */
@@ -8475,7 +8477,7 @@ button:disabled {
   position: fixed;
   right: 18px;
   bottom: 64px; /* clears the background-content boot pill */
-  z-index: 95;
+  z-index: 38; /* above sticky chrome (30–35), below drawers (40) and modals (50) */
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -9657,17 +9659,24 @@ button:disabled {
   top: calc(100% + 4px);
   right: var(--fcb-gutter);
   z-index: 40;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   width: min(36rem, calc(100% - 2 * var(--fcb-gutter)));
   max-height: min(55dvh, 30rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  gap: 12px;
-  padding: 14px;
+  overflow: hidden;
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
   box-shadow: var(--fcb-shadow);
+}
+
+.fcb-play-popover-body {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .fcb-play-popover-row {
@@ -10104,12 +10113,12 @@ button:disabled {
   }
 
   .fcb-workspace:has(.fcb-play) .fcb-toast-stack {
-    bottom: calc(72px + 3.25rem + var(--dmf-safe-area-bottom, 0px));
+    bottom: calc(var(--fcb-mobile-nav-h) + var(--fcb-play-rollbar-h) + var(--dmf-safe-area-bottom, 0px));
   }
 
   .fcb-workspace-main:has(.fcb-editor-pane--play) {
     padding-bottom: 0;
-    scroll-padding-bottom: 3.25rem;
+    scroll-padding-bottom: var(--fcb-play-rollbar-h);
   }
 
   .fcb-play-primary {

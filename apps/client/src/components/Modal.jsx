@@ -1,6 +1,7 @@
 // Centered explanation/confirmation dialog. Renders nothing when closed; Escape or the
 // backdrop dismisses. Keep children to short explanatory content + action rows.
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { moveDialogFocus } from './dialogFocus';
 
@@ -60,7 +61,7 @@ export default function Modal({
 
   const widthClass = size === 'wide' ? 'max-w-3xl' : 'max-w-md';
 
-  return (
+  const content = (
     <div
       className="fcb-scrim-overlay fixed inset-0 z-50 flex items-center justify-center p-6"
       data-testid="fcb-modal"
@@ -88,4 +89,8 @@ export default function Modal({
       </div>
     </div>
   );
+
+  // Portal out of container-query stacking contexts (such as .fcb-editor-pane)
+  // so modals always layer above sticky chrome and passive workspace toasts.
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

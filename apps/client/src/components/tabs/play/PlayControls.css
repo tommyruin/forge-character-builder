@@ -64,8 +64,11 @@
 
   .fcb-play .fcb-play-popover {
     position: fixed;
-    inset: auto var(--fcb-gutter) calc(72px + var(--dmf-safe-area-bottom, 0px)) auto;
+    inset: auto var(--fcb-gutter) calc(var(--fcb-mobile-nav-h) + var(--dmf-safe-area-bottom, 0px)) auto;
     max-height: min(30rem, 65dvh);
+  }
+
+  .fcb-play .fcb-play-popover-body {
     gap: 10px;
   }
 
@@ -74,10 +77,7 @@
   }
 
   .fcb-play .fcb-play-popover .fcb-play-popover-title {
-    position: sticky;
-    top: -14px;
-    z-index: 1;
-    margin: -14px -14px 0;
+    flex: none;
     padding: 8px 14px;
     justify-content: space-between;
     align-items: center;
@@ -90,9 +90,11 @@
   }
 }
 
-/* A previous notification must not intercept a tap on a dialog above the workspace. */
-.fcb-workspace:has(.fcb-play .fcb-play-popover, .fcb-play .fcb-scrim-overlay) .fcb-toast-stack {
-  visibility: hidden;
+/* Lift the pane stacking context above passive toasts (z-index: 38) while
+   the Play popover is open, instead of hiding notifications. */
+.fcb-editor-pane:has(.fcb-play-popover) {
+  position: relative;
+  z-index: 40;
 }
 
 .fcb-play .fcb-play-status-chip .fcb-play-save-counts {

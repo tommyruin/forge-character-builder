@@ -294,6 +294,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
               <Icon name="close" />
             </button>
           </div>
+          <div className="fcb-play-popover-body">
           {down && (
             <div className="fcb-play-popover-row" role="group" aria-label="Death saves">
               {[['successes', 'Successes'], ['failures', 'Failures']].map(([key, label]) => (
@@ -389,6 +390,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
                 </button>
               );
             })}
+          </div>
           </div>
         </div>
       )}
