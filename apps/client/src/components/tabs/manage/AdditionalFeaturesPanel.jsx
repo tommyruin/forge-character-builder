@@ -110,13 +110,13 @@ export function FeatureList({
     );
   }
   return (
-    <ul className="space-y-2">
+    <ul className="fcb-divided-list">
       {features.map((entry) => {
         const grantedBy = entry.grantedBy ?? [];
         return (
           <li
             key={entry.key}
-            className={`fcb-card flex flex-wrap items-center gap-3 p-3${
+            className={`flex flex-wrap items-center gap-3 py-3 px-1${
               inspected === entry.elementId ? ' fcb-row-inspected' : ''
             }`}
           >
@@ -273,7 +273,7 @@ export default function AdditionalFeaturesPanel() {
               <div className="fcb-panel-actions">
                 <button
                   type="button"
-                  className="fcb-button"
+                  className="fcb-button fcb-add-action"
                   disabled={busy}
                   onClick={() => setCustomOpen(true)}
                   title="Make a feature of your own (a boon, a trait, a gift) without writing XML"

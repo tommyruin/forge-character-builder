@@ -39,7 +39,7 @@ const RANDOMIZE_FIELDS = {
 };
 
 const RANDOMIZE_TITLES = {
-  details: 'Randomize character details',
+  details: 'Randomize character name',
   appearance: 'Randomize appearance',
   alignment: 'Randomize alignment',
   all: 'Randomize all',
@@ -61,7 +61,7 @@ const showInternalControls = isExplicitDevelopmentMode(import.meta.env);
 // MANAGE tab: the character-details surfaces. Alignment and Deity are engine
 // selection rules and live here; the free-text fields map to Character
 // properties saved to .dnd5e.
-export default function ManageTab() {
+export default function ManageTab({ draftState }) {
   const {
     id,
     detail,
@@ -77,7 +77,7 @@ export default function ManageTab() {
     resetPrimaryScroll,
   } = useWorkspace();
   const [subTab, setSubTab] = useState('character');
-  const [draft, setDraft] = useState({});
+  const [draft, setDraft] = draftState;
   const [inspected, setInspected] = useState(null);
   const [randomize, setRandomize] = useState(null); // { scope, suggestion, alignment }
   const [randomizeBusy, setRandomizeBusy] = useState(false);
@@ -113,14 +113,27 @@ export default function ManageTab() {
   );
 
   const form = { ...baseForm, ...draft };
-  const dirty = Object.keys(draft).length > 0;
+  const changes = Object.keys(draft).length;
+  const invalidXP = draft.experience !== undefined &&
+    (!Number.isSafeInteger(draft.experience) || draft.experience < 0);
 
   const set = (key, value) => {
-    setDraft((values) => ({ ...values, [key]: value }));
+    setDraft((values) => {
+      const next = { ...values, [key]: value };
+      if (value === (baseForm[key] ?? '')) delete next[key];
+      return next;
+    });
   };
 
-  const save = () =>
-    run(() => api.characters.updateDetails(id, form)).then(() => setDraft({}));
+  const save = async () => {
+    if (busy || !changes || invalidXP) return;
+    try {
+      await run(() => api.characters.updateDetails(id, draft));
+      setDraft({});
+    } catch {
+      // The workspace displays the error. Keep the edits for retry.
+    }
+  };
 
   const patchHomebrew = async () => {
     try {
@@ -187,7 +200,7 @@ export default function ManageTab() {
       }
       setRandomize(data);
     } catch (e) {
-      notify(`Randomize failed: ${e.message}`);
+      notify(`Could not roll. ${e.message}`);
     } finally {
       setRandomizeBusy(false);
     }
@@ -199,7 +212,7 @@ export default function ManageTab() {
     try {
       setRandomize(await loadRandomize(randomize.scope));
     } catch (e) {
-      notify(`Randomize failed: ${e.message}`);
+      notify(`Could not roll. ${e.message}`);
     } finally {
       setRandomizeBusy(false);
     }
@@ -223,12 +236,13 @@ export default function ManageTab() {
     setRandomize(null);
     try {
       if (rows.length) {
-        const payload = { ...form };
-        rows.forEach(({ key }) => {
-          payload[key] = suggestion[key];
-        });
+        const payload = Object.fromEntries(rows.map(({ key }) => [key, suggestion[key]]));
         await run(() => api.characters.updateDetails(id, payload));
-        setDraft({});
+        setDraft((values) => {
+          const next = { ...values };
+          for (const { key } of rows) delete next[key];
+          return next;
+        });
       }
       if (alignment) {
         await run(() =>
@@ -247,16 +261,17 @@ export default function ManageTab() {
     }
   };
 
-  const randomizeButton = (scope, testId, label = 'Randomize') => (
+  const randomizeButton = (scope, testId) => (
     <button
-      className="fcb-button"
+      type="button"
+      className="fcb-randomise"
+      title={RANDOMIZE_TITLES[scope]}
       onClick={() => openRandomize(scope)}
       disabled={busy || randomizeBusy}
       aria-label={RANDOMIZE_TITLES[scope]}
       data-testid={testId}
     >
       <Icon name="randomize" />
-      {label}
     </button>
   );
 
@@ -265,13 +280,15 @@ export default function ManageTab() {
       {label}
       <input
         type={type}
+        min={type === 'number' ? 0 : undefined}
+        aria-invalid={type === 'number' ? invalidXP : undefined}
         className="fcb-input normal-case"
         value={form[key] ?? ''}
         onChange={(e) =>
           set(
             key,
-            type === 'number'
-              ? parseInt(e.target.value, 10) || 0
+            type === 'number' && e.target.value !== ''
+              ? e.target.valueAsNumber
               : e.target.value,
           )
         }
@@ -280,18 +297,25 @@ export default function ManageTab() {
     </label>
   );
 
-  const textArea = (key, label, rows = 10) => (
-    <label className="fcb-field-label">
-      {label}
-      <textarea
-        rows={rows}
-        className="fcb-textarea normal-case"
-        value={form[key] ?? ''}
-        onChange={(e) => set(key, e.target.value)}
-        disabled={busy}
-      />
-    </label>
-  );
+  const textArea = (key, label, rows = 10) => {
+    const words = form[key]?.match(/\S+/g)?.length ?? 0;
+    return (
+      <label className="fcb-field-label">
+        <span className="fcb-writing-label">
+          {label}
+          <span aria-hidden="true">{words.toLocaleString()} {words === 1 ? 'word' : 'words'}</span>
+        </span>
+        <textarea
+          aria-label={label}
+          rows={rows}
+          className="fcb-textarea normal-case"
+          value={form[key] ?? ''}
+          onChange={(e) => set(key, e.target.value)}
+          disabled={busy}
+        />
+      </label>
+    );
+  };
 
   return (
     <WorkspaceTabLayout
@@ -366,6 +390,16 @@ export default function ManageTab() {
         </section>
       )}
 
+      {changes > 0 && ['character', 'notes', 'allies', 'backstory'].includes(subTab) && (
+        <div className="fcb-manage-character-save">
+          <span role="status">{invalidXP ? 'Enter whole XP of 0 or more' : `${changes} unsaved ${changes === 1 ? 'change' : 'changes'}`}</span>
+          <button type="button" onClick={save} disabled={busy || invalidXP}
+            className="fcb-button fcb-button-primary" aria-label="Save details">
+            <Icon name="save" /> Save
+          </button>
+        </div>
+      )}
+
       {subTab === 'character' && (
         <div className="fcb-two-panel-grid">
           <div
@@ -374,17 +408,15 @@ export default function ManageTab() {
           >
             <section className="fcb-panel">
               <header className="fcb-panel-header">
-                <div>
-                  <h2 className="fcb-panel-title">Character details</h2>
-                </div>
+                <h2 className="fcb-panel-title">Character details</h2>
                 {randomizeButton('details', 'randomize-details')}
               </header>
               <div className="fcb-panel-body">
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="fcb-manage-fields">
                   {field('name', 'Character name')}
                   {field('playerName', 'Player name')}
                   {field('gender', 'Gender')}
-                  {field('experience', 'Current Experience', 'number')}
+                  {field('experience', 'Experience (XP)', 'number')}
                 </div>
               </div>
             </section>
@@ -429,7 +461,7 @@ export default function ManageTab() {
                 {randomizeButton('appearance', 'randomize-appearance')}
               </header>
               <div className="fcb-panel-body">
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="fcb-manage-fields fcb-appearance-fields">
                   {field('age', 'Age')}
                   {field('height', 'Height')}
                   {field('weight', 'Weight')}
@@ -465,21 +497,25 @@ export default function ManageTab() {
                 </div>
               </div>
             </section>
-
-            <div className="fcb-manage-character-save mt-6">
-              <button
-                onClick={save}
-                disabled={busy || !dirty}
-                className="fcb-button fcb-button-primary"
-              >
-                Save details
-              </button>
-            </div>
           </div>
           <DescriptionPanel
             {...descriptionPanelProps}
             elementId={inspected}
-            placeholder="Select an alignment or deity to inspect."
+            hideEmptyOnMobile
+            placeholder={
+              <section className="fcb-character-overview">
+                <h2 className="fcb-panel-title">{form.name || 'Unnamed character'}</h2>
+                <p>Level {detail.level} {[detail.class, detail.race, detail.background].filter(Boolean).join(' · ')}</p>
+                <dl>
+                  {detail.abilities?.map((ability) => (
+                    <div key={ability.name}>
+                      <dt title={ability.name}>{ability.abbreviation}</dt>
+                      <dd>{ability.finalScore ?? ability.baseScore + ability.additionalScore}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            }
             returnLabel="Back to campaign choices"
             detailsLabel="Campaign choice details"
           />
@@ -539,23 +575,6 @@ export default function ManageTab() {
               setCachedResource={setCachedResource}
             />
           )}
-
-          {subTab !== 'attacks' &&
-            subTab !== 'optional-rules' &&
-            subTab !== 'features' &&
-            subTab !== 'sources' &&
-            subTab !== 'resources' &&
-            subTab !== 'sheet' && (
-            <div className="mt-6">
-              <button
-                onClick={save}
-                disabled={busy || !dirty}
-                className="fcb-button fcb-button-primary"
-              >
-                Save details
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -567,8 +586,7 @@ export default function ManageTab() {
         {randomize && (
           <div data-testid="randomize-preview">
             <p className="text-sm text-[var(--fcb-text-muted)]">
-              Applying replaces the values below and saves immediately —
-              anything already entered in these fields is overwritten.
+              Apply saves only the suggestions shown here.
             </p>
             {(randomizeRows.length > 0 || randomize.alignment) && (
               <table className="mt-3 w-full text-sm">
@@ -646,7 +664,7 @@ export default function ManageTab() {
                 disabled={randomizeBusy}
                 data-testid="randomize-reroll"
               >
-                Reroll
+                <Icon name="randomize" /> Reroll
               </button>
               <button
                 className="fcb-button"
@@ -798,14 +816,14 @@ function AttacksManager({
   return (
     <section className="fcb-panel">
       <header className="fcb-panel-header">
-        <div>
-          <h2 className="fcb-panel-title">Attacks</h2>
-          <p className="fcb-panel-subtitle">
-            The first four visible attacks fill the sheet rows.
-          </p>
-        </div>
+        <h2 className="fcb-panel-title">
+          Attacks{' '}
+          <span className="fcb-section-count" title="The first four visible attacks fill the sheet rows.">
+            <Icon name="notes" /> {Math.min(4, attacks?.filter((attack) => attack.isDisplayed).length ?? 0)} / 4
+          </span>
+        </h2>
         <button
-          className="fcb-button fcb-button-primary"
+          className="fcb-button fcb-add-action"
           disabled={busy || !options}
           onClick={() => openEditor(null)}
         >
@@ -845,12 +863,10 @@ function AttacksManager({
         )}
         {attacks?.length === 0 ? (
           <p className="fcb-empty-copy">
-            No attacks yet. Equip a weapon to add its attack here, or choose
-            Attack to add an owned weapon, an unarmed strike, a spell, or a
-            custom row.
+            Choose Attack to add an owned weapon, an unarmed strike or a spell.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="fcb-divided-list">
             {attacks?.map((attack, index) => {
               const deleteBlocked =
                 attack.isAutomatic && attack.isCurrentlyEquipped;
@@ -858,7 +874,7 @@ function AttacksManager({
                 <article
                   key={attack.id}
                   aria-label={`${attack.name}: ${attackKindLabel(attack)} attack`}
-                  className="relative rounded-[var(--fcb-radius)] border border-[var(--fcb-border-soft)] bg-[var(--fcb-surface-2)] p-4"
+                  className="relative py-4"
                 >
                   <div>
                     <div className="min-w-0">

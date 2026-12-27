@@ -8,6 +8,34 @@
  * performs rather than adding a near-duplicate glyph.
  */
 const PATHS = {
+  shield: <path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5z" />,
+  book: <path d="M12 5Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 1v15" />,
+  swords: <path d="M3 3l5 1 11 12-3 3L4 8zM14 20l6-6m-2 4 3 3M15 10l5-3 1-4-5 1-4 4M9 15l-4 4m-2 2 2-2m-2-5 7 7" />,
+  speech: <path d="M3 4h18v12H9l-6 5zM8 9h8m-8 3h5" />,
+  diamond: <path d="M12 3 20 12 12 21 4 12Z" />,
+  characters: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10" cy="10" r="6.75" />
+      <path d="m15 15 6 6" />
+    </>
+  ),
+  folder: <path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6ZM3 10h18" />,
+  spell: <path d="m10 3 2.2 6.8L19 12l-6.8 2.2L10 21l-2.2-6.8L1 12l6.8-2.2L10 3ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4" />,
+  item: <path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5m-4.5-7.5 9 5" />,
+  feat: (
+    <>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8 14 6 22l6-3 6 3-2-8M10 9l1.5 1.5L14.5 7" />
+    </>
+  ),
+  array: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
+  points: <path d="M4 5h16M4 12h16M4 19h16M9 3v4m6 3v4m-8 3v4" />,
   add: <path d="M12 5v14M5 12h14" />,
   remove: <path d="M5 12h14" />,
   delete: <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />,
@@ -26,6 +54,8 @@ const PATHS = {
     </>
   ),
   heal: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />,
+  'short-rest': <path d="M3 6h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V6ZM17 7h1a3.5 3.5 0 0 1 0 7h-1M3 21h16" />,
+  'long-rest': <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11ZM17 3v6m-3-3h6" />,
   history: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -59,8 +89,16 @@ const PATHS = {
   ),
   randomize: (
     <>
-      <rect x="4" y="4" width="16" height="16" rx="3" />
-      <path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" />
+      <g transform="rotate(-16 12 12)">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="16" cy="8" r="1.4" />
+          <circle cx="12" cy="12" r="1.4" />
+          <circle cx="8" cy="16" r="1.4" />
+          <circle cx="16" cy="16" r="1.4" />
+        </g>
+      </g>
     </>
   ),
   learn: (
@@ -99,6 +137,7 @@ const PATHS = {
       <path d="M20 20v-4.5h-4.5" />
     </>
   ),
+  next: <path d="M4 12h16m-6-6 6 6-6 6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
   'move-up': (
     <>

@@ -1,0 +1,128 @@
+.fcb-quick-dice,
+.fcb-custom-roll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fcb-quick-dice .fcb-button {
+  min-width: 44px;
+  max-width: 100%;
+  padding-inline: 8px;
+  justify-content: center;
+}
+
+.fcb-quick-dice .fcb-button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fcb-custom-roll .fcb-input {
+  min-width: 6rem;
+  flex: 1;
+}
+
+.fcb-play .fcb-play-status {
+  height: 28px;
+}
+
+.fcb-play .fcb-play-status-chip {
+  height: 26px;
+}
+
+.fcb-play-status-chip .fcb-play-status-end,
+.fcb-play-status-chip button.fcb-link-button {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+.fcb-play-status-chip .fcb-play-status-end {
+  margin-right: -6px;
+}
+
+.fcb-play .fcb-play-death-track .fcb-resource-pip {
+  width: 24px;
+  height: 24px;
+}
+
+.fcb-play .fcb-play-death-track {
+  gap: 4px;
+}
+
+@media (max-width: 820px) {
+  .fcb-quick-dice .fcb-button,
+  .fcb-custom-roll .fcb-input,
+  .fcb-custom-roll .fcb-button {
+    min-height: 44px;
+  }
+
+  .fcb-custom-roll .fcb-input {
+    font-size: 1rem;
+  }
+
+  .fcb-play .fcb-play-popover {
+    position: fixed;
+    inset: auto var(--fcb-gutter) calc(72px + var(--dmf-safe-area-bottom, 0px)) auto;
+    max-height: min(30rem, 65dvh);
+    gap: 10px;
+  }
+
+  .fcb-play .fcb-play-popover-row {
+    gap: 8px;
+  }
+
+  .fcb-play .fcb-play-popover .fcb-play-popover-title {
+    position: sticky;
+    top: -14px;
+    z-index: 1;
+    margin: -14px -14px 0;
+    padding: 8px 14px;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--fcb-surface);
+    border-bottom: 1px solid var(--fcb-border);
+  }
+
+  .fcb-play .fcb-play-rollbar {
+    gap: 4px;
+  }
+}
+
+/* A previous notification must not intercept a tap on a dialog above the workspace. */
+.fcb-workspace:has(.fcb-play .fcb-play-popover, .fcb-play .fcb-scrim-overlay) .fcb-toast-stack {
+  visibility: hidden;
+}
+
+.fcb-play .fcb-play-status-chip .fcb-play-save-counts {
+  border-left: 1px solid var(--fcb-danger-border);
+  padding-left: 6px;
+  color: var(--fcb-text);
+  text-decoration: none;
+}
+
+.fcb-play .fcb-play-status-chip .fcb-play-save-counts:hover {
+  text-decoration: underline;
+}
+
+.fcb-quick-dice[role="group"] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.fcb-play-result-total {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 499px) {
+  .fcb-quick-dice[role="group"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fcb-quick-dice[role="group"] :last-child {
+    grid-column: span 2;
+  }
+}

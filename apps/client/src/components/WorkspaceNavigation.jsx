@@ -80,7 +80,8 @@ export function DesktopWorkspaceNavigation({ activeTab, onSelect, badges = {} })
           onClick={() => onSelect(key)}
           type="button"
         >
-          {label.toUpperCase()}
+          <WorkspaceIcon name={key} />
+          {label}
           {badges[key] && <OpenChoicesDot />}
         </button>
       ))}

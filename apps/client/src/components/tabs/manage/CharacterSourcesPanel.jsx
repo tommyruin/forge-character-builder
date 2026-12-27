@@ -99,7 +99,7 @@ export function SourceGroupList({
   if (!visibleGroups.length) return null;
 
   return (
-    <div className="space-y-3" data-testid="source-group-list">
+    <div className="fcb-divided-list" data-testid="source-group-list">
       {visibleGroups.map(({ group, sources }) => {
         const visibleGroup = { ...group, sources };
         const state = getSourceGroupState(visibleGroup, restrictedSourceIds);
@@ -109,12 +109,12 @@ export function SourceGroupList({
         const contentId = sourceGroupContentId(group.name);
         return (
           <section
-            className="fcb-card fcb-source-group overflow-hidden"
+            className="fcb-source-group"
             key={group.name}
             data-testid={`source-group-${group.name}`}
             data-collapsed={collapsed}
           >
-            <header className="fcb-source-group-header flex flex-wrap items-center justify-between gap-3 border-b border-[var(--fcb-border-soft)] px-4 py-3">
+            <header className="fcb-source-group-header flex flex-wrap items-center justify-between gap-3">
               <div className="fcb-source-group-heading min-w-0">
                 <div className="fcb-source-group-title-row">
                   <h3 id={`${contentId}-title`} className="m-0 font-semibold">
@@ -164,14 +164,14 @@ export function SourceGroupList({
               id={contentId}
               aria-labelledby={`${contentId}-title`}
               hidden={collapsed}
-              className="divide-y divide-[var(--fcb-border-soft)]"
+              className="fcb-divided-list"
             >
               {sources.map((source) => {
                 const enabled = isSourceEnabled(source, restrictedSourceIds);
                 const releaseDate = formatSourceReleaseDate(source.releaseDate);
                 return (
                   <label
-                    className="flex min-w-0 cursor-pointer items-start gap-3 px-4 py-3 text-sm has-[:disabled]:cursor-default"
+                    className="flex min-w-0 cursor-pointer items-start gap-3 py-1.5 text-sm has-[:disabled]:cursor-default"
                     key={source.id}
                     data-testid={`source-row-${source.id}`}
                   >
@@ -525,7 +525,7 @@ export default function CharacterSourcesPanel() {
             </p>
           </div>
           <span className="fcb-muted-copy fcb-sources-count text-xs">
-            {groupCount} groups · {sourceCount} sources
+            {groupCount} {groupCount === 1 ? "group" : "groups"} · {sourceCount} {sourceCount === 1 ? "source" : "sources"}
           </span>
         </header>
         <div className="fcb-panel-body fcb-sources-controls">

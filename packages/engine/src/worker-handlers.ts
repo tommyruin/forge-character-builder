@@ -309,8 +309,28 @@ function contentQuery(library: ElementLibrary, query: ContentElementsQueryDto, c
   for (const element of scoped) {
     typeCounts[element.identity.type] = (typeCounts[element.identity.type] ?? 0) + 1;
   }
-  const all = (type === undefined ? scoped : scoped.filter((element) => element.identity.type === type))
-    .sort(compareContentElements(sort));
+  const all = type === undefined ? scoped : scoped.filter((element) => element.identity.type === type);
+  const alphabetical = compareContentElements(sort);
+  // Rank a general library lookup before slicing it into pages. Explicit
+  // sorts and equipment catalogues keep their established ordering.
+  if (query.sort === undefined && !equipmentOnly && character === undefined) {
+    const ranks = new Map<ParsedElement, number>();
+    for (const entry of all) {
+      const { name, id, source } = entry.identity;
+      // Generated adjustment items use their parent book as the source.
+      // Keep them searchable, after the actual rules, even on an empty search.
+      const internal = entry.compendiumHidden || source?.toLowerCase() === "internal"
+        || id.startsWith("ID_INTERNAL_") || id.includes("_INTERNAL_ITEM_");
+      const label = text ? name.toLocaleLowerCase() : "";
+      const rank = !text ? 0
+        : label === text || id.toLocaleLowerCase() === text ? 0
+        : label.startsWith(text) ? 1 : label.includes(text) ? 2 : 3;
+      ranks.set(entry, rank + (internal ? 4 : 0));
+    }
+    all.sort((a, b) => ranks.get(a)! - ranks.get(b)! || alphabetical(a, b));
+  } else {
+    all.sort(alphabetical);
+  }
   const elements = all.slice(offset, offset + requestedLimit).map((element) => contentElementDto(library, element, character));
   return { elements, items: elements, total: all.length, offset, limit: requestedLimit, typeCounts };
 }

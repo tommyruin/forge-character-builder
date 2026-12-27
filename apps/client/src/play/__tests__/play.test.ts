@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PlayActionSpec, PlaySheetDto, RollSpec } from "@forge-cb/api";
 import { critState, d20Expression, diceExpression, parseRoll, roll, rollError, seededRng, type DiceRng } from "../dice";
-import { performAction, rollSpecNow, undoAction, type PlayEngine } from "../performAction";
-import { createPlayStore, playLogKey, playStateKey, type PlayStorage } from "../playStore";
+import { adjustPlayState, performAction, previewDice, rollCustomDice, rollSpecNow, undoAction, type PlayEngine } from "../performAction";
+import { createPlayStore, forgetPlayData, playLogKey, playStateKey, playStoreFor, type PlayStorage } from "../playStore";
 import {
   applyRest,
   clampToSheet,
@@ -156,6 +156,7 @@ describe("dice", () => {
     expect(rollError("two dice")).toMatch(/is not dice/);
     expect(rollError("2d6+")).not.toBeNull();
     expect(() => parseRoll("3d6kh4")).toThrow();
+    expect(rollError("1d6+9007199254740991")).toMatch(/too large/);
   });
 });
 
@@ -249,6 +250,42 @@ describe("performing an action", () => {
     expect(snapshot.undo).toBeNull();
   });
 
+  it("undoes manual damage without reverting an earlier item, even after a custom roll", async () => {
+    const ctx = context();
+    ctx.store.update((state) => damage(state, ctx.sheet, 10));
+    const tonicUse = await performAction(tonic, {}, ctx);
+    adjustPlayState(ctx.store, "damage", (state) => damage(state, ctx.sheet, 5));
+    const undo = ctx.store.getSnapshot().undo!;
+    expect(undo.label).toBe("damage");
+    expect(ctx.store.revert(tonicUse.actionId)).toBeNull();
+    expect(currentHp(ctx.store.getSnapshot().state, ctx.sheet)).toBe(14);
+    const roll = rollCustomDice("2d6 + 3", ctx.store, fixedRng(3, 4));
+    expect(roll).toMatchObject({
+      total: 10, expr: "2d6+3", label: "Dice", play: { rollKind: "custom", actionId: null, characterId: "c1" },
+    });
+    expect(await undoAction(undo.actionId, ctx)).toBe(true);
+    expect(currentHp(ctx.store.getSnapshot().state, ctx.sheet)).toBe(19);
+    expect(ctx.store.getSnapshot().log).toEqual([...tonicUse.records, roll]);
+    expect(ctx.engine.undone).toBe(0);
+  });
+
+  it("gives death saves an Undo without discarding the damage that brought HP to zero", async () => {
+    const ctx = context(undefined, undefined, fixedRng(20));
+    adjustPlayState(ctx.store, "damage", (state) => damage(state, ctx.sheet, 20));
+    const save = rollSpecNow(ctx.sheet.deathSave, undefined, ctx);
+    expect(ctx.store.getSnapshot().state.hp).toBe(1);
+    expect(await undoAction(save.play.actionId!, ctx)).toBe(true);
+    expect(ctx.store.getSnapshot().state.hp).toBe(0);
+    expect(ctx.store.getSnapshot().log[0]!.play.undone).toBe(true);
+  });
+
+  it("drops an outdated Undo after a sheet change clamps HP", () => {
+    const ctx = context();
+    adjustPlayState(ctx.store, "damage", (state) => damage(state, ctx.sheet, 3));
+    ctx.store.update((state) => clampToSheet(state, sheet({ hp: { max: 12 } })));
+    expect(ctx.store.getSnapshot().undo).toBeNull();
+  });
+
   it("leaves the document alone when something else changed it since", async () => {
     const ctx = context();
     const result = await performAction(tonic, {}, ctx);
@@ -276,6 +313,7 @@ describe("performing an action", () => {
       effects: [{ kind: "concentration", label: "Ember Bolt" }],
       options: { slots: [{ pool: "spell", level: 1 }, { pool: "spell", level: 2 }], spellLevel: 1, perSlotLevel: "1d6" },
     });
+    expect(previewDice(spell, spell.rolls[0]!, { slot: { pool: "spell", level: 2 } }, ctx.store.getSnapshot().state)).toBe("2d6+1d6");
     const result = await performAction(spell, { slot: { pool: "spell", level: 2 } }, ctx);
     expect(result.records[0]).toMatchObject({ expr: "2d6+1d6", total: 6 });
     expect(result.records[0]!.play).toMatchObject({ detail: "fire damage", dc: 13 });
@@ -284,6 +322,8 @@ describe("performing an action", () => {
     expect(state.concentration).toBe("Ember Bolt");
     expect(ctx.engine.calls).toEqual([]);
     await expect(performAction(spell, { slot: { pool: "spell", level: 2 } }, ctx)).rejects.toThrow(/No level 2 slots left/);
+    const slotless = await performAction(spell, { freeCast: "long:spell:bolt" }, ctx);
+    expect(slotless.records[0]!.expr).toBe("2d6");
   });
 
   it("rolls to hit and damage as separate steps, charging ammunition once", async () => {
@@ -457,6 +497,18 @@ describe("performing an action", () => {
     expect(ctx.store.getSnapshot().state.tempHp).toBe(7);
   });
 
+  it("keeps a recast concentration spell active at its new level", async () => {
+    const ctx = context();
+    const aura = action({
+      id: "spell:aura", kind: "spell", label: "Glow", sustained: true,
+      effects: [{ kind: "concentration", label: "Glow" }], options: { spellLevel: 1 },
+    });
+    for (const level of [1, 2]) await performAction(aura, { part: "cast", slot: { pool: "spell", level } }, ctx);
+    expect(ctx.store.getSnapshot().state).toMatchObject({
+      concentration: "Glow", active: [{ id: "spell:aura", label: "Glow", level: 2 }],
+    });
+  });
+
   it("ends the spell being concentrated on when another takes its place or hit points reach 0", async () => {
     const ctx = context();
     const aura = (id: string, label: string) =>
@@ -497,6 +549,50 @@ describe("performing an action", () => {
 });
 
 describe("play store", () => {
+  it("starts a reused id with fresh HP, rolls and Undo even if the old sheet flushes on unmount", async () => {
+    const storage = memoryStorage();
+    const characterId = "reused";
+    const store = playStoreFor(characterId, storage);
+    await store.hydrate();
+    store.update((state) => ({ ...state, hp: 1, conditions: ["Prone"] }));
+    await performAction(tonic, {}, { characterId, sheet: sheet(), store, engine: fakeEngine(), rng: fixedRng(1) });
+    expect(store.getSnapshot().undo).not.toBeNull();
+    expect(store.getSnapshot().log).toHaveLength(1);
+
+    await forgetPlayData(characterId, storage);
+    await store.flush();
+    expect(storage.data.size).toBe(0);
+    const next = playStoreFor(characterId, storage);
+    await next.hydrate();
+    expect(next.getSnapshot()).toEqual({ ready: true, state: defaultPlayState(), log: [], undo: null });
+    next.update((state) => ({ ...state, tempHp: 9 }));
+    await next.flush();
+    store.update((state) => ({ ...state, tempHp: 1 }));
+    await store.flush();
+    expect(storage.data.get(playStateKey(characterId))).toMatchObject({ tempHp: 9 });
+    await forgetPlayData(characterId, storage);
+  });
+
+  it("deletes play data only after a write in flight has finished", async () => {
+    const storage = memoryStorage();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const store = playStoreFor("saving", {
+      ...storage,
+      async put(key, value) {
+        await gate;
+        return storage.put(key, value);
+      },
+    });
+    store.update((state) => ({ ...state, hp: 3 }));
+    const saving = store.flush();
+    const deleting = forgetPlayData("saving", storage);
+    await Promise.resolve();
+    release();
+    await Promise.all([saving, deleting]);
+    expect(storage.data.size).toBe(0);
+  });
+
   it("writes state and log under their own keys and reads them back", async () => {
     const storage = memoryStorage();
     const store = createPlayStore("c9", storage);

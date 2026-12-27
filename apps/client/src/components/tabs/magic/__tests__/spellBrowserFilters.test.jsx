@@ -64,6 +64,24 @@ describe('spell browser filters', () => {
     expect(byLabel('Filter by school')).toBeNull();
   });
 
+  it('counts filtered spells and clears the search and school with the filters closed', async () => {
+    characters.spellBrowse.mockResolvedValue(choiceA);
+    await mount(<Browser rule={{ identifier: 'A' }} />);
+    await settle();
+    const toggle = $('.fcb-filter-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await click(toggle);
+    await choose(byLabel('Filter by school'), 'Evocation');
+    await type(byLabel('Filter spells'), '  fire  ');
+    await click(toggle);
+    expect($('.fcb-content-summary [role="status"]').textContent).toBe('5 of 10 spells');
+    await click(byLabel('Clear filters'));
+    expect(rows()).toHaveLength(10);
+    expect(byLabel('Filter spells').value).toBe('');
+    expect(byLabel('Filter by school').value).toBe('');
+    expect(byLabel('Clear filters')).toBeNull();
+  });
+
   it('keeps the text filter on screen while it narrows a level of 8 spells or fewer', async () => {
     characters.spellBrowse.mockResolvedValue(choiceA);
     await mount(<Browser rule={{ identifier: 'A' }} />);

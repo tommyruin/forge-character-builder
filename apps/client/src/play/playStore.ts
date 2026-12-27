@@ -94,7 +94,11 @@ export interface PlayStore {
   flush(): Promise<void>;
 }
 
-export function createPlayStore(characterId: string, storage: PlayStorage): PlayStore {
+interface ManagedPlayStore extends PlayStore {
+  dispose(): Promise<void>;
+}
+
+export function createPlayStore(characterId: string, storage: PlayStorage): ManagedPlayStore {
   let snapshot: PlaySnapshot = { ready: false, state: defaultPlayState(), log: [], undo: null };
   const listeners = new Set<() => void>();
   const rollListeners = new Set<(record: RollRecord) => void>();
@@ -102,6 +106,8 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
   let stateDirty = false;
   let logDirty = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+  const pendingWrites = new Set<Promise<unknown>>();
 
   const publish = (next: PlaySnapshot): void => {
     snapshot = next;
@@ -109,6 +115,7 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
   };
 
   const flush = async (): Promise<void> => {
+    if (disposed) return;
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
@@ -122,11 +129,13 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
       logDirty = false;
       writes.push(storage.put(playLogKey(characterId), snapshot.log));
     }
-    await Promise.all(writes).catch(() => undefined);
+    for (const write of writes) pendingWrites.add(write);
+    await Promise.allSettled(writes);
+    for (const write of writes) pendingWrites.delete(write);
   };
 
   const schedule = (): void => {
-    if (timer !== null) return;
+    if (disposed || timer !== null) return;
     timer = setTimeout(() => {
       timer = null;
       void flush();
@@ -160,7 +169,8 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
       const next = change(snapshot.state);
       if (next === snapshot.state) return;
       stateDirty = true;
-      publish({ ...snapshot, state: next });
+      // Sheet reconciliation can invalidate the prior Undo snapshot (a new HP or slot cap).
+      publish({ ...snapshot, state: next, undo: null });
       schedule();
     },
     commit(next, records, undo) {
@@ -197,7 +207,7 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
     clearLog() {
       if (snapshot.log.length === 0) return;
       logDirty = true;
-      publish({ ...snapshot, log: [], undo: null });
+      publish({ ...snapshot, log: [] });
       schedule();
     },
     subscribeRolls(listener) {
@@ -205,10 +215,16 @@ export function createPlayStore(characterId: string, storage: PlayStorage): Play
       return () => rollListeners.delete(listener);
     },
     flush,
+    async dispose() {
+      // A late unmount or a completed action must never save over a reused id.
+      disposed = true;
+      if (timer !== null) clearTimeout(timer);
+      await Promise.allSettled(pendingWrites);
+    },
   };
 }
 
-const stores = new Map<string, PlayStore>();
+const stores = new Map<string, ManagedPlayStore>();
 
 /** The shared store of a character (one per character for the life of the page). */
 export function playStoreFor(characterId: string, storage: PlayStorage): PlayStore {
@@ -225,7 +241,9 @@ export const flushPlayStores = (): Promise<void> =>
   Promise.all([...stores.values()].map((store) => store.flush())).then(() => undefined);
 
 /** Drops a deleted character's store and stored play data. */
-export async function forgetPlayData(characterId: string, storage: PlayStorage): Promise<void> {
+export async function forgetPlayData(characterId: string, storage: Pick<PlayStorage, "delete">): Promise<void> {
+  const previous = stores.get(characterId);
   stores.delete(characterId);
-  await Promise.all([storage.delete(playStateKey(characterId)), storage.delete(playLogKey(characterId))]).catch(() => undefined);
+  await previous?.dispose();
+  await Promise.allSettled([storage.delete(playStateKey(characterId)), storage.delete(playLogKey(characterId))]);
 }

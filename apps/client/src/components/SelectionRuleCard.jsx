@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api';
+import useSelectionOptions from '../hooks/useSelectionOptions';
 import {
   InformationButton,
   InspectableItemButton,
@@ -13,6 +13,8 @@ import {
 } from './selectionRulePresentation';
 import { selectedElementLabel } from './selectionRuleLabels';
 import Icon from './Icon';
+import ChoiceEmblem from './ChoiceEmblem';
+import { categoryEmblem, choiceEmblem } from './choiceArtwork';
 import { sourceLabel } from './sourceLabel';
 
 // Inspect control for an already-made pick, shown inside the card trigger (a real
@@ -28,7 +30,7 @@ function SelectedElementInfoButton({ elementId, label, onInspect }) {
     <span
       role="button"
       tabIndex={0}
-      className="fcb-icon-button"
+      className="fcb-icon-button fcb-inline-icon"
       title="Read description"
       aria-label={`About ${label}`}
       onClick={activate}
@@ -49,6 +51,7 @@ function SelectedElementInfoButton({ elementId, label, onInspect }) {
  *   characterId: string,
  *   rule: any,
  *   disabled?: boolean,
+ *   initiallyOpen?: boolean,
  *   onSelect: (elementId: string, slot?: number) => unknown,
  *   onClear?: (slot?: number) => unknown,
  *   onInspect?: (elementId: string, source?: unknown) => void,
@@ -67,19 +70,18 @@ export default function SelectionRuleCard({
   sectionKey,
   sectionLabel,
   showRuleType = true,
+  initiallyOpen = false,
 }) {
   const workspace = useWorkspace();
-  const [options, setOptions] = useState(null);
-  const [optionsSlot, setOptionsSlot] = useState(null);
-  const [open, setOpen] = useState(false);
-  // Which pick slot's option list is showing (1-based). For single-pick rules the whole card
-  // is one slot; for number>1 rules (a real ASI is number=2) each slot picks independently.
-  const [activeSlot, setActiveSlot] = useState(null);
-  const [filter, setFilter] = useState('');
-  const [error, setError] = useState(null);
-
   const { count, isMulti, displayTitle, isPlaceholderTitle, metaParts } =
     getSelectionRulePresentation(rule, { sectionLabel, showRuleType });
+  const [open, setOpen] = useState(initiallyOpen);
+  const [activeSlot, setActiveSlot] = useState(null);
+  const [filter, setFilter] = useState('');
+  const { options, error, retry } = useSelectionOptions(
+    characterId, rule.identifier, isMulti ? activeSlot : null,
+    open && (!isMulti || activeSlot != null),
+  );
   const selectedIds = rule.selectedElementIds ?? [];
   const selectedCount = selectedIds.filter(Boolean).length;
   const suppressIncompleteReminder =
@@ -96,7 +98,7 @@ export default function SelectionRuleCard({
   // A placeholder title is the instruction "Choose one", which the answer
   // replaces: once something is picked the card leads with the pick. A real
   // rule name stays — it says which choice this is, and the rail may not.
-  const showTitle = !isPlaceholderTitle || !selectedSummary;
+  const showTitle = isMulti || !isPlaceholderTitle || !selectedSummary;
   // Whatever the card leads with is also what the icon-only controls name.
   const controlLabel = showTitle ? displayTitle : selectedSummary;
 
@@ -111,47 +113,52 @@ export default function SelectionRuleCard({
   const previousLabel = rule.previousElementName ?? rule.previousElementId
     ?? previousLabelFor(pendingEntry);
 
-  const ensureOptions = async (slot = 1) => {
-    const requestedSlot = isMulti ? slot : null;
-    if (options && optionsSlot === requestedSlot) return;
-    try {
-      const key = `selection-options:${characterId}:${rule.identifier}:${requestedSlot ?? 'single'}`;
-      const load = () => api.characters.selectionOptions(characterId, rule.identifier, requestedSlot);
-      const next = await (workspace?.getCachedResource ? workspace.getCachedResource(key, load) : load());
-      setOptions(next);
-      setOptionsSlot(requestedSlot);
-    } catch (e) {
-      setError(e.message);
-    }
+  const toggle = () => {
+    setOpen(!open);
+    setActiveSlot(null);
+    setFilter('');
   };
 
-  const toggle = async () => {
-    if (open) {
-      setOpen(false);
-      setActiveSlot(null);
-      return;
-    }
-    setOpen(true);
-    if (!isMulti) setActiveSlot(1); // single-pick: options show immediately
-    if (!isMulti) await ensureOptions(1);
-  };
-
-  const openSlot = async (slot) => {
+  const openSlot = (slot) => {
     setActiveSlot((current) => (current === slot ? null : slot));
     setFilter('');
-    await ensureOptions(slot);
   };
 
-  const filtered = options?.filter((o) => o.name.toLowerCase().includes(filter.toLowerCase()));
+  const needle = filter.trim().toLowerCase();
+  const filtered = !needle ? options : options?.filter((option) =>
+    [option.name, option.detail, sourceLabel(option.source)].some((text) =>
+      String(text ?? '').toLowerCase().includes(needle),
+    ),
+  );
 
-  const selectOption = (option, slot) => {
-    onSelect(option.id, slot);
-    if (isMulti) setActiveSlot(null); // collapse the slot's picker after choosing
+  const selectOption = async (option, slot) => {
+    const trigger = document.activeElement?.closest('.fcb-rule-card')?.querySelector('.fcb-rule-trigger');
+    try {
+      await onSelect(option.id, slot);
+      if (isMulti) setActiveSlot((current) => current === slot ? null : current);
+      else if (sectionKey) {
+        setOpen(false);
+        // Collapsing a tall list otherwise leaves a phone halfway down
+        // the rules text, with both the choice and Next out of sight.
+        if (trigger instanceof HTMLElement && trigger.isConnected && trigger.closest('.fcb-rule-card')?.contains(document.activeElement)) {
+          trigger.focus({ preventScroll: true });
+          if (trigger.getBoundingClientRect().top < 0) trigger.scrollIntoView({ block: 'center' });
+        }
+      }
+      setFilter('');
+    } catch {
+      // The workspace reports the failed edit. Keep the picker open for a retry.
+    }
   };
 
-  const clearSlot = (slot) => {
-    onClear?.(slot);
-    if (isMulti) setActiveSlot(null);
+  const clearSlot = async (slot) => {
+    try {
+      await onClear?.(slot);
+      if (isMulti) setActiveSlot((current) => current === slot ? null : current);
+      else if (isPlaceholderTitle) setOpen(true);
+    } catch {
+      // The workspace reports the failed edit and retains the existing selection.
+    }
   };
 
   const optionName = (elementId, slotIndex) =>
@@ -159,21 +166,41 @@ export default function SelectionRuleCard({
       elementId,
       slotIndex,
       options,
-      selectedElementNames: selectedNames,
+      selectedElementNames: rule.selectedElementNames ?? [],
     });
+
+  const category = !isMulti && categoryEmblem(rule.type);
+  // When no visible choice has suitable artwork, show the category once.
+  const motifs = category && open ? filtered?.map((option) => choiceEmblem(rule.type, option)) : null;
+  const illustrated = motifs?.some(Boolean);
+  const sharedEmblem = category && open && filtered?.length > 0 && !illustrated;
+  // A single shared source belongs above the grid. Keep it in each button's
+  // accessible name, and show individual labels for mixed books and editions.
+  const firstSource = sourceLabel(filtered?.[0]?.source);
+  const commonSource = !isMulti && open && showTitle && firstSource &&
+    filtered.every((option) => sourceLabel(option.source) === firstSource)
+    ? firstSource : null;
 
   const renderOptionGrid = (slot) => (
     <>
-      {options.length > 8 && (
-        <input
-          className="fcb-input mb-3"
-          placeholder="Filter…"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+      {(options.length > 8 || filter !== '') && (
+        <label className="fcb-option-search">
+          <Icon name="search" />
+          <input
+            className="fcb-input"
+            type="search"
+            aria-label={`Filter ${isPlaceholderTitle ? sectionLabel : displayTitle} options`}
+            placeholder="Filter by name, detail or source…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </label>
       )}
-      <div className="fcb-option-grid md:grid-cols-2">
-        {filtered.map((option) => (
+      <div
+        className="fcb-option-grid md:grid-cols-2"
+        data-gallery={(illustrated && options.length <= 16) || undefined}
+      >
+        {filtered.map((option, index) => (
           <div
             key={option.id}
             className={`fcb-option-row ${selectedIds[slot - 1] === option.id ? 'is-selected' : ''}`}
@@ -183,11 +210,19 @@ export default function SelectionRuleCard({
               onInspect={onInspect}
               onActivate={() => selectOption(option, slot)}
               activationDisabled={disabled}
+              aria-pressed={selectedIds[slot - 1] === option.id}
               className="fcb-option-main"
             >
-              <div className="fcb-option-title">{option.name}</div>
-              {option.detail && <div className="fcb-option-subtitle">{option.detail}</div>}
-              {sourceLabel(option.source) && <div className="fcb-option-subtitle">{sourceLabel(option.source)}</div>}
+              {illustrated && <ChoiceEmblem motif={motifs[index] ?? category} />}
+              <div className="fcb-option-copy">
+                <div className="fcb-option-title">{option.name}</div>
+                {option.detail && <div className="fcb-option-subtitle">{option.detail}</div>}
+                {sourceLabel(option.source) && (
+                  <div className={commonSource ? 'sr-only' : 'fcb-option-subtitle'}>
+                    {sourceLabel(option.source)}
+                  </div>
+                )}
+              </div>
             </InspectableItemButton>
             {option.canInspect && onInspect && (
               <InformationButton
@@ -208,32 +243,47 @@ export default function SelectionRuleCard({
   );
 
   return (
-    <div className="fcb-rule-card">
+    <div
+      className="fcb-rule-card"
+      data-primary-picker={(!isMulti && isPlaceholderTitle && !rule.hasSelection) || undefined}
+    >
       <button
         onClick={toggle}
         className="fcb-rule-trigger"
         aria-expanded={open}
       >
+        {sharedEmblem && <ChoiceEmblem motif={category} />}
         <div className="fcb-rule-trigger-main">
-          {showTitle && <div className="fcb-rule-title">{displayTitle}</div>}
-          {metaParts.length > 0 && (
-            <div className="fcb-rule-subtitle">{metaParts.join(' · ')}</div>
+          {showTitle && (
+            <div className="fcb-rule-title">
+              {displayTitle}
+              {commonSource && <span className="fcb-common-source">{commonSource}</span>}
+            </div>
           )}
-          {selectedSummary && (
-            <div className="fcb-rule-selected flex items-center gap-2" title={selectedNames.join(', ')}>
-              <span>{selectedSummary}</span>
-              {!isMulti && (
-                <SelectedElementInfoButton
-                  elementId={selectedIds[0]}
-                  label={selectedNames[0] ?? selectedSummary}
-                  onInspect={onInspect}
-                />
+          {metaParts.length > 0 && (
+            <div className="fcb-rule-subtitle flex gap-2">
+              {metaParts.join(' · ')}
+              {isMulti && selectedSummary && (
+                <span className="min-w-0 flex-1 truncate" title={selectedNames.join(', ')}>
+                  · {selectedSummary}
+                </span>
               )}
-              {!isMulti && onClear && (
+            </div>
+          )}
+          {!isMulti && selectedSummary && (
+            <div className="fcb-rule-selected flex items-center" title={selectedNames.join(', ')}>
+              <span>{selectedSummary}</span>
+              <SelectedElementInfoButton
+                elementId={selectedIds[0]}
+                label={selectedNames[0] ?? selectedSummary}
+                onInspect={onInspect}
+              />
+              {onClear && (
                 <span
                   role="button"
                   tabIndex={disabled ? -1 : 0}
-                  className="fcb-button fcb-button-danger px-2 py-0.5 text-xs"
+                  aria-disabled={disabled}
+                  className="fcb-icon-button fcb-inline-icon fcb-button-danger"
                   onClick={(event) => {
                     event.stopPropagation();
                     if (!disabled) clearSlot(1);
@@ -267,10 +317,12 @@ export default function SelectionRuleCard({
             <span className={`fcb-status-badge ${selectedCount >= count ? 'fcb-status-complete' : 'fcb-status-needed'}`}>
               {selectedCount}/{count} selected
             </span>
-          ) : rule.hasSelection ? (
+          ) : !isMulti && rule.hasSelection ? (
             <span className="fcb-status-badge fcb-status-complete" aria-label="Selected" title="Selected">✓</span>
           ) : !suppressIncompleteReminder ? (
-            <span className="fcb-status-badge fcb-status-needed">Choose</span>
+            <span className="fcb-status-badge fcb-status-needed">
+              {open && options ? `${filtered.length} ${filtered.length === 1 ? 'option' : 'options'}` : 'Choose'}
+            </span>
           ) : null}
           <span className="fcb-muted-copy" aria-hidden="true">{open ? '−' : '+'}</span>
         </div>
@@ -281,20 +333,24 @@ export default function SelectionRuleCard({
           {needsRepick && previousLabel && (
             <p className="fcb-warning-note mb-3 text-xs">Previously: {previousLabel}</p>
           )}
-          {error && <p className="fcb-alert">{error}</p>}
+          {error && (
+            <div role="alert" className="fcb-alert">
+              {error} <button type="button" className="fcb-button" onClick={retry}>Retry</button>
+            </div>
+          )}
           {shouldShowSelectionOptionsLoading({ isMulti, options, error }) && (
             <p className="fcb-empty-copy">Loading options…</p>
           )}
           {options && !isMulti && renderOptionGrid(1)}
           {isMulti && (
-            <div className="fcb-rule-slots space-y-2">
+            <div className="fcb-rule-slots fcb-divided-list">
               {Array.from({ length: count }, (_, i) => i + 1).map((slot) => {
                 const filledId = selectedIds[slot - 1];
                 const slotOpen = activeSlot === slot;
                 return (
-                  <div key={slot} className="fcb-rule-slot rounded border border-[var(--fcb-border)]">
+                  <div key={slot} className="fcb-rule-slot">
                     <button
-                      className="fcb-rule-slot-trigger flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
+                      className="fcb-rule-slot-trigger flex w-full items-center justify-between gap-2 py-1 text-left"
                       aria-expanded={slotOpen}
                       onClick={() => openSlot(slot)}
                     >
@@ -304,7 +360,7 @@ export default function SelectionRuleCard({
                           {filledId ? optionName(filledId, slot - 1) : 'Choose…'}
                         </span>
                       </span>
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center">
                         {filledId && (
                           <SelectedElementInfoButton
                             elementId={filledId}
@@ -316,7 +372,8 @@ export default function SelectionRuleCard({
                           <span
                             role="button"
                             tabIndex={disabled ? -1 : 0}
-                            className="fcb-button fcb-button-danger px-2 py-0.5 text-xs"
+                            aria-disabled={disabled}
+                            className="fcb-icon-button fcb-inline-icon fcb-button-danger"
                             aria-label={`Clear ${displayTitle} pick ${slot}`}
                             onClick={(event) => {
                               event.stopPropagation();
@@ -341,7 +398,7 @@ export default function SelectionRuleCard({
                       </span>
                     </button>
                     {slotOpen && (
-                      <div className="px-3 pb-3">
+                      <div className="pt-1 pb-3">
                         {!options && !error && <p className="fcb-empty-copy">Loading options…</p>}
                         {options && renderOptionGrid(slot)}
                       </div>

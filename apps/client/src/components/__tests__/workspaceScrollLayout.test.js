@@ -65,7 +65,7 @@ describe('desktop workspace scroll ownership', () => {
 
   it('makes the sheet viewer the direct scroll owner instead of wrapping it', () => {
     expect(sheetSource).toMatch(
-      /\{ready && bytes && \(\s*<PdfCanvasViewer[\s\S]*scrollRef=\{registerPrimaryScroll\}/,
+      /\{state.bytes && \(\s*<PdfCanvasViewer[\s\S]*scrollRef=\{attachViewer\}/,
     );
     expect(sheetSource).not.toContain('<div data-testid="sheet-canvas">');
   });

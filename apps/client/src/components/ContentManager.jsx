@@ -12,6 +12,7 @@ import {
   resolveFilesSource,
   resolveFolderSource,
   resolveWebSource,
+  summariseRulesImport,
 } from '../contentImport';
 import { driveSyncService } from '../cloud/driveSyncService';
 import { loadServerCatalog, resolveWebOrServerSource } from '../serverContent';
@@ -26,12 +27,15 @@ import { convertFindingInPack, isPackFilePath } from './homebrew/packHealth';
 import usePackImport from './homebrew/usePackImport';
 import { collectionStoragePath } from './homebrew/xmlBuilder';
 import ContentImportControls from './ContentImportControls';
+import ContentImportReview from './ContentImportReview';
 import DescriptionPanel from './DescriptionPanel';
 import FilterSelect from './FilterSelect';
+import RulesVersion from './RulesVersion';
 import { InformationButton } from './InspectableItemControls';
 import LocalPerformanceCacheControl from './LocalPerformanceCacheControl';
 import MatchingPathsDisclosure from './MatchingPathsDisclosure';
 import Icon from './Icon';
+import { moveDialogFocus } from './dialogFocus';
 import {
   describeContentRecord,
   filterUploadedFiles,
@@ -44,6 +48,12 @@ const ACTIVE_IMPORT_STATUSES = new Set(['queued', 'running']);
 // Type-filter sentinel: browse every element type at once. The engine already
 // treats an omitted `type` as unfiltered, so this never reaches the wire.
 export const ALL_TYPES = '*';
+const QUICK_TYPES = [
+  ['Spell', 'Spells', 'spell'],
+  ['Item', 'Items', 'item'],
+  ['Feat', 'Feats', 'feat'],
+];
+const PAGE_SIZE = 25;
 
 export function contentSourceOption(source) {
   // The builder's own rules can still be filtered to, under a name that is not a book's.
@@ -128,32 +138,27 @@ export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature
 }
 
 function UploadFileResults({ files }) {
-  const visible = files.slice(0, 100);
-  const remaining = files.length - visible.length;
+  const rejected = files.filter((file) => !file.accepted);
+  const accepted = files.filter((file) => file.accepted);
+  const rows = (
+    <ul className="fcb-upload-list">
+      {[...rejected, ...accepted].map((file, index) => (
+        <li
+          key={`${file.fileName}-${index}`}
+          className={file.accepted ? 'is-accepted' : 'is-rejected'}
+        >
+          {file.accepted ? 'Accepted' : 'Rejected'}: {file.fileName}
+          {file.error && <span> — {file.error}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+  if (files.length <= 5) return rows;
   return (
-    <>
-      <ul className="fcb-upload-list">
-        {visible.map((file, index) => (
-          <li
-            key={`${file.fileName}-${index}`}
-            className={file.accepted ? 'is-accepted' : 'is-rejected'}
-          >
-            {file.accepted ? 'Accepted' : 'Rejected'}: {file.fileName}
-            {file.error && (
-              <span className="text-[var(--fcb-text-faint)]">
-                {' '}
-                — {file.error}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {remaining > 0 && (
-        <p className="fcb-import-help mt-2">
-          {remaining} more accepted files are stored on this device.
-        </p>
-      )}
-    </>
+    <details open={rejected.length > 0}>
+      <summary>{accepted.length} accepted · {rejected.length} rejected</summary>
+      {rows}
+    </details>
   );
 }
 
@@ -198,15 +203,6 @@ function DuplicateImportPrompt({ duplicate, onImportAnother, onUseExisting }) {
   );
 }
 
-const DRAWER_FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
-
 function ContentFilesDrawer({
   open,
   onClose,
@@ -240,6 +236,7 @@ function ContentFilesDrawer({
   canRemoveFiles,
   removingPath,
   removeUploaded,
+  review,
   pendingDuplicate,
   useExistingDuplicate,
   importDuplicateAnyway,
@@ -265,30 +262,14 @@ function ContentFilesDrawer({
     closeButtonRef.current?.focus();
 
     const onKeyDown = (event) => {
+      const active = document.activeElement;
+      if (event.defaultPrevented || (active !== document.body && !drawerRef.current?.contains(active))) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
         return;
       }
-      if (event.key !== 'Tab') return;
-
-      const focusable = Array.from(
-        drawerRef.current?.querySelectorAll(DRAWER_FOCUSABLE) ?? [],
-      ).filter((element) => !element.hasAttribute('hidden'));
-      if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      moveDialogFocus(drawerRef.current, event);
     };
 
     document.addEventListener('keydown', onKeyDown);
@@ -345,7 +326,8 @@ function ContentFilesDrawer({
           </button>
         </header>
 
-        <div className="fcb-file-drawer-body">
+        {review && <div className="fcb-file-drawer-body">{review}</div>}
+        <div className="fcb-file-drawer-body" hidden={Boolean(review)}>
           {error && (
             <p className="fcb-alert" role="alert">
               {error}
@@ -414,7 +396,7 @@ function ContentFilesDrawer({
             >
               {importJob && (
                 <div
-                  className="fcb-card p-3 text-sm"
+                  className="text-sm"
                   role="status"
                   aria-live="polite"
                 >
@@ -451,7 +433,7 @@ function ContentFilesDrawer({
 
               {uploadResult && !importJob && (
                 <div
-                  className="fcb-card p-3 text-sm"
+                  className="text-sm"
                   role="status"
                   aria-live="polite"
                 >
@@ -591,7 +573,13 @@ export default function ContentManager({
     setUploadResult(result);
   }, []);
   const [sources, setSources] = useState(/** @type {import('@forge-cb/api').WireList} */ ([]));
-  const [browseType, setBrowseType] = useState('');
+  const [browseType, setBrowseType] = useState(ALL_TYPES);
+  const [edition, setEdition] = useState('all');
+  const [browseError, setBrowseError] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const previewDialog = useRef(null);
+  const [inDialog, setInDialog] = useState(false);
+  const resultsRef = useRef(null);
   const [sourceFilter, setSourceFilter] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(null);
@@ -599,7 +587,7 @@ export default function ContentManager({
   // them ignoring the type filter itself). Falls back to the library-wide
   // counts until the first scoped page arrives.
   const [scopedTypeCounts, setScopedTypeCounts] = useState(null);
-  const [selectedElementId, setSelectedElementId] = useState(null);
+  const [selectedElementId, setPreviewId] = useState(null);
   const [skip, setSkip] = useState(0);
   const [uploadedFiles, setUploadedFiles] = useState(null);
   const [removingPath, setRemovingPath] = useState(null);
@@ -614,6 +602,7 @@ export default function ContentManager({
   const [fileManagerOpen, setFileManagerOpen] = useState(false);
   const [fileFilter, setFileFilter] = useState('');
   const [duplicateGroups, setDuplicateGroups] = useState([]);
+  const [pendingReview, setPendingReview] = useState(null);
   const [pendingDuplicate, setPendingDuplicate] = useState(null);
   // A spell being made for a pack that granted it without defining it: the warning it answers,
   // and the collection of the builder that wrote it (null when the file is not one of those).
@@ -627,17 +616,47 @@ export default function ContentManager({
   const importAbortController = useRef(null);
   const manageFilesButton = useRef(null);
   const observedLibraryRevision = useRef(libraryRevision);
-  const deferredSearch = useDeferredValue(search);
+
   const deferredFileFilter = useDeferredValue(fileFilter);
   // In-browser engine only: the remote backend has no per-file remove.
   const canRemoveFiles = typeof api.content.remove === 'function';
   const canManageSources = typeof api.content.replaceSource === 'function';
 
-  // Default the browse view to the first element type once content loads; the user
-  // can still override via the type nav. Derived (not effect-set) so the initial
-  // load doesn't trigger a cascading setState-in-effect.
-  const effectiveBrowseType =
-    browseType || Object.keys(status?.elementTypes ?? {})[0] || '';
+  // A new library can remove the source or type the user was browsing.
+  const effectiveBrowseType = status
+    ? (Object.hasOwn(status.elementTypes ?? {}, browseType) ? browseType : ALL_TYPES)
+    : '';
+  const effectiveSource = sources.some((source) => contentSourceOption(source).value === sourceFilter)
+    ? sourceFilter : '';
+  const hasFilters = search || effectiveSource || edition !== 'all' || effectiveBrowseType !== ALL_TYPES;
+  const changeFilter = (setValue, value) => {
+    setValue(value);
+    setSkip(0);
+    setPreviewId(null);
+    setPage(null);
+    setBrowseError(null);
+  };
+  const resetFilters = () => {
+    changeFilter(setSearch, '');
+    setEdition('all');
+    setBrowseType(ALL_TYPES);
+    setSourceFilter('');
+  };
+  const movePage = (offset) => {
+    setSkip(offset);
+    setPage(null);
+    setPreviewId(null);
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ block: 'start' });
+  };
+  const setSelectedElementId = (id) => {
+    setPreviewId(id);
+    // The same container breakpoint that hides the desktop preview.
+    if (resultsRef.current.closest('.fcb-content-grid').clientWidth <= 1080) {
+      setInDialog(true);
+      previewDialog.current.showModal();
+    }
+  };
   const visibleFiles = useMemo(
     () => filterUploadedFiles(uploadedFiles ?? [], deferredFileFilter),
     [deferredFileFilter, uploadedFiles],
@@ -658,11 +677,16 @@ export default function ContentManager({
       alive = false;
     };
   }, [canManageSources, importUiOpen]);
-  const closeFileManager = useCallback(() => {
+  const dismissFileManager = useCallback(() => {
+    importAbortController.current?.abort();
+    setPendingReview(null);
     setFileManagerOpen(false);
+  }, []);
+  const closeFileManager = useCallback(() => {
+    dismissFileManager();
     onDuplicateReviewHandled?.();
     onDismissNeed?.();
-  }, [onDuplicateReviewHandled, onDismissNeed]);
+  }, [dismissFileManager, onDuplicateReviewHandled, onDismissNeed]);
 
   // A pack file shared from the Homebrew page opens as a pack, editable, wherever it is added.
   const packImport = usePackImport({
@@ -827,15 +851,17 @@ export default function ContentManager({
   useEffect(() => {
     if (observedLibraryRevision.current === libraryRevision) return;
     observedLibraryRevision.current = libraryRevision;
+    setPage(null);
+    setSkip(0);
+    setScopedTypeCounts(null);
+    setPreviewId(null);
+    previewDialog.current?.close();
     refreshContentAfterImport();
   }, [libraryRevision, refreshContentAfterImport]);
 
   useEffect(
-    () =>
-      registerSectionDeactivate?.(() => {
-        setFileManagerOpen(false);
-      }),
-    [registerSectionDeactivate],
+    () => registerSectionDeactivate?.(dismissFileManager),
+    [registerSectionDeactivate, dismissFileManager],
   );
 
   useEffect(() => {
@@ -938,7 +964,7 @@ export default function ContentManager({
     void retry?.();
   };
 
-  const runTrackedImport = async (resolveSource, options = {}) => {
+  const runTrackedImport = async (resolveSource) => {
     if (!canManageSources) return;
     const controller = new AbortController();
     importAbortController.current = controller;
@@ -951,9 +977,43 @@ export default function ContentManager({
         signal: controller.signal,
         onProgress: setImportProgress,
       });
+      setImportProgress({ stage: 'preview', message: 'Checking rules…' });
+      const summary = await summariseRulesImport(resolved.files, controller.signal);
+      if (!controller.signal.aborted) {
+        setPendingReview({
+          resolved,
+          summary,
+          replacing: importSources.find((source) => source.id === resolved.source.id),
+        });
+        setImportProgress(null);
+      }
+    } catch (caught) {
+      if (caught.name === 'AbortError') {
+        setImportProgress({
+          stage: 'cancelled',
+          message: 'Import cancelled. Existing content was not changed.',
+        });
+      } else {
+        setImportProgress(null);
+        setError(caught.message);
+      }
+    } finally {
+      if (importAbortController.current === controller) {
+        importAbortController.current = null;
+        setUploading(false);
+      }
+    }
+  };
+
+  const installReviewedImport = async (resolved, options = {}) => {
+    const fileCount = `${resolved.files.length} ${resolved.files.length === 1 ? 'file' : 'files'}`;
+    setPendingReview(null);
+    setUploading(true);
+    setError(null);
+    try {
       setImportProgress({
         stage: 'ingest',
-        message: `Adding ${resolved.files.length} files to the rules library…`,
+        message: `Adding ${fileCount} to the rules library…`,
       });
       await beforeLibraryMutation?.();
       const result = await api.content.replaceSource(
@@ -965,7 +1025,7 @@ export default function ContentManager({
         setPendingDuplicate({
           duplicate: result.duplicate,
           retry: () =>
-            runTrackedImport(async () => resolved, { allowDuplicate: true }),
+            installReviewedImport(resolved, { allowDuplicate: true }),
         });
         setImportProgress(null);
         return;
@@ -993,23 +1053,13 @@ export default function ContentManager({
       refreshContentAfterImport();
       setImportProgress({
         stage: 'complete',
-        message: `Imported ${resolved.files.length} files from ${resolved.source.label}.`,
+        message: `Imported ${fileCount} from ${resolved.source.label}.`,
       });
       await onLibraryChanged?.({ source: 'content' });
     } catch (caught) {
-      if (caught.name === 'AbortError') {
-        setImportProgress({
-          stage: 'cancelled',
-          message: 'Import cancelled. Existing content was not changed.',
-        });
-      } else {
-        setImportProgress(null);
-        setError(caught.message);
-      }
+      setImportProgress(null);
+      setError(caught.message);
     } finally {
-      if (importAbortController.current === controller) {
-        importAbortController.current = null;
-      }
       setUploading(false);
       onLibraryMutationFinished?.();
     }
@@ -1249,69 +1299,66 @@ export default function ContentManager({
     if (!effectiveBrowseType) return undefined;
     const controller = new AbortController();
     const handle = window.setTimeout(() => {
-      const params = { skip, take: 100 };
+      /** @type {import('../transport/engineTransport').ContentElementsParams} */
+      const params = { skip, take: PAGE_SIZE };
+      if (edition !== 'all') params.ruleset = edition;
       if (effectiveBrowseType !== ALL_TYPES) params.type = effectiveBrowseType;
-      if (sourceFilter) params.source = sourceFilter;
-      if (deferredSearch.trim()) params.search = deferredSearch.trim();
+      if (effectiveSource) params.source = effectiveSource;
+      if (search.trim()) params.search = search.trim();
       api.content
         .elements(params, { signal: controller.signal })
         .then((next) => {
+          if (controller.signal.aborted) return;
+          setBrowseError(null);
           setPage(next);
           if (next.typeCounts) setScopedTypeCounts(next.typeCounts);
-          setSelectedElementId((current) =>
-            retainVisibleSelection(current, next.items),
-          );
+          // The side panel can preview the top hit without taking focus.
+          // In the single-column layout the info button opens a dialog instead.
+          const wide = resultsRef.current?.closest('.fcb-content-grid')?.clientWidth > 1080;
+          const first = wide ? next.items[0]?.id : null;
+          setPreviewId((current) => retainVisibleSelection(current, next.items) ?? first ?? null);
         })
         .catch((e) => {
-          if (e.name !== 'AbortError') setError(e.message);
+          if (!controller.signal.aborted && e.name !== 'AbortError') {
+            setBrowseError('Could not load the results.');
+          }
         });
-    }, 180);
+    }, search ? 150 : 0);
 
     return () => {
       controller.abort();
       window.clearTimeout(handle);
     };
-  }, [effectiveBrowseType, deferredSearch, skip, sourceFilter]);
+  }, [effectiveBrowseType, search, skip, effectiveSource, edition, libraryRevision, retry]);
 
   // The dropdown always lists every library type (so the current pick can't
   // vanish under a narrow source), but the counts follow the active scope.
-  const elementTypes = Object.entries(status?.elementTypes ?? {}).map(
+  const elementTypes = Object.entries(status?.elementTypes ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(
     ([type, count]) => [
       type,
       scopedTypeCounts ? (scopedTypeCounts[type] ?? 0) : count,
     ],
   );
-  const totalElementCount = scopedTypeCounts
-    ? Object.values(scopedTypeCounts).reduce((sum, count) => sum + count, 0)
-    : (status?.elementCount ??
-      elementTypes.reduce((sum, [, count]) => sum + count, 0));
-  const browseTypeLabel =
-    effectiveBrowseType === ALL_TYPES ? 'All types' : effectiveBrowseType;
+  const totalElementCount = elementTypes.reduce((sum, [, count]) => sum + count, 0).toLocaleString();
 
   return (
     <div>
       <div className="fcb-page-heading fcb-content-heading">
         <div>
           <h1>Content library</h1>
-          <p>
-            Browse parsed rules content and preview rich descriptions served by
-            the engine.
-          </p>
         </div>
         <div className="fcb-content-heading-actions">
-          {status && (
-            <span className="fcb-stat-pill">
-              <strong>{status.elementCount}</strong> elements
-            </span>
-          )}
           <button
             ref={manageFilesButton}
             type="button"
             className="fcb-button fcb-button-primary"
             data-testid="cm-manage-files"
+            aria-label="Manage files"
             onClick={() => setFileManagerOpen(true)}
           >
-            Manage files{uploadedFiles ? ` (${uploadedFiles.length})` : ''}
+            <Icon name="folder" />
+            <span><span className="fcb-files-verb">Manage </span>files</span>
+            {uploadedFiles?.length > 0 && <strong>{uploadedFiles.length}</strong>}
           </button>
         </div>
       </div>
@@ -1334,80 +1381,98 @@ export default function ContentManager({
 
       <div className="fcb-content-grid">
         <section className="fcb-panel">
-          <header className="fcb-panel-header">
-            <div>
-              <h2 className="fcb-panel-title">Elements</h2>
-              <p
-                className="fcb-panel-subtitle"
-                role="status"
-                aria-live="polite"
-              >
-                {page
-                  ? `${page.total} matching elements · ${browseTypeLabel}`
-                  : effectiveBrowseType
-                    ? `Loading ${browseTypeLabel}…`
-                    : 'Loading parsed content…'}
-              </p>
-            </div>
-          </header>
           <div className="fcb-panel-body">
             <div className="fcb-content-filters">
+              <label className="fcb-field-label fcb-library-search">
+                <span className="sr-only">Search</span>
+                <Icon name="search" />
+                <input
+                  type="search"
+                  className="fcb-input"
+                  placeholder="Search by name or ID…"
+                  value={search}
+                  onChange={(event) => changeFilter(setSearch, event.target.value)}
+                />
+              </label>
+              <RulesVersion name="library-edition" value={edition}
+                onChange={(value) => changeFilter(setEdition, value)} />
               <label className="fcb-field-label">
                 Type
                 <FilterSelect
                   testId="cm-type-filter"
                   value={effectiveBrowseType}
                   disabled={elementTypes.length === 0}
-                  placeholder="Loading types…"
+                  placeholder={status ? "All types" : "Loading types…"}
                   options={[
                     {
                       value: ALL_TYPES,
                       label: `All types (${totalElementCount})`,
+                      shortLabel: 'All types',
                     },
                     ...elementTypes.map(([type, count]) => ({
                       value: type,
-                      label: `${type} (${count})`,
+                      label: `${type} (${count.toLocaleString()})`,
                     })),
                   ]}
-                  onChange={(type) => {
-                    setBrowseType(type);
-                    setSelectedElementId(null);
-                    setPage(null);
-                    setSkip(0);
-                  }}
-                />
-              </label>
-              <label className="fcb-field-label">
-                Search
-                <input
-                  className="fcb-input"
-                  placeholder="Search elements…"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setSkip(0);
-                  }}
+                  onChange={(type) => type !== effectiveBrowseType && changeFilter(setBrowseType, type)}
                 />
               </label>
               <label className="fcb-field-label">
                 Source
                 <FilterSelect
                   testId="cm-source-filter"
-                  value={sourceFilter}
+                  value={effectiveSource}
                   placeholder="All sources"
                   options={[
                     { key: '', value: '', label: 'All sources' },
                     ...sources.map((source) => contentSourceOption(source)),
                   ]}
-                  onChange={(source) => {
-                    setSourceFilter(source);
-                    setSkip(0);
-                  }}
+                  onChange={(source) => source !== effectiveSource && changeFilter(setSourceFilter, source)}
                 />
               </label>
             </div>
 
-            <div className="fcb-scroll-panel mt-4 rounded border border-[var(--fcb-border-soft)]">
+            <div className="fcb-quick-types" role="group" aria-label="Quick filters">
+              {QUICK_TYPES.map(([type, label, icon]) => {
+                if (!Object.hasOwn(status?.elementTypes ?? {}, type)) return null;
+                const selected = effectiveBrowseType === type;
+                const count = page?.typeCounts?.[type] ?? 0;
+                return (
+                  <button
+                    key={type}
+                    data-kind={type}
+                    type="button"
+                    className="fcb-button"
+                    aria-pressed={selected}
+                    onClick={() => changeFilter(setBrowseType, selected ? ALL_TYPES : type)}
+                  >
+                    <Icon name={icon} />
+                    {label}
+                    <strong>{page?.typeCounts ? count.toLocaleString() : '…'}</strong>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="fcb-content-summary" ref={resultsRef} tabIndex={-1}>
+              <span role="status">
+                {browseError ?? (page ? (
+                  <>
+                    <strong>{page.total.toLocaleString()}</strong>
+                    {status?.elementCount > page.total && ` of ${status.elementCount.toLocaleString()}`}
+                    {' '}{status?.elementCount === 1 ? 'entry' : 'entries'}
+                  </>
+                ) : 'Searching…')}
+              </span>
+              {browseError && <button type="button" className="fcb-button"
+                onClick={() => setRetry((count) => count + 1)}>Retry</button>}
+              {hasFilters && (
+                <button type="button" className="fcb-button fcb-reset" aria-label="Clear filters" onClick={resetFilters}>
+                  <Icon name="close" />
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="fcb-scroll-panel">
               <table className="fcb-table">
                 <thead>
                   <tr>
@@ -1426,22 +1491,23 @@ export default function ContentManager({
                       }
                     >
                       <td>
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="font-semibold">{item.name}</span>
-                            <div className="text-xs text-[var(--fcb-text-faint)]">
+                        <div className="fcb-content-result">
+                          <span>
+                            <strong>{item.name}</strong>
+                            <span className="fcb-result-type" data-kind={item.type}>
                               {item.type}
-                            </div>
-                          </div>
+                            </span>
+                          </span>
                           <InformationButton
                             elementId={item.id}
                             label={item.name}
+                            aria-pressed={selectedElementId === item.id}
                             onInspect={setSelectedElementId}
                           />
                         </div>
                       </td>
-                      <td className="text-xs text-[var(--fcb-text-muted)]">
-                        {sourceLabel(item.source)}
+                      <td className="fcb-result-source">
+                        {sourceLabel(item.source, 'Built in') || '—'}
                       </td>
                     </tr>
                   ))}
@@ -1451,17 +1517,17 @@ export default function ContentManager({
                         colSpan={2}
                         className="text-[var(--fcb-text-faint)]"
                       >
-                        No elements match these filters.
+                        No matches. Try a shorter name or clear the filters.
                       </td>
                     </tr>
                   )}
-                  {!page && (
+                  {!page && !browseError && (
                     <tr>
                       <td
                         colSpan={2}
                         className="text-[var(--fcb-text-faint)]"
                       >
-                        Loading elements…
+                        Searching the library…
                       </td>
                     </tr>
                   )}
@@ -1469,21 +1535,21 @@ export default function ContentManager({
               </table>
             </div>
 
-            {page && page.total > 100 && (
+            {page && page.total > PAGE_SIZE && (
               <div className="fcb-toolbar mt-3 text-sm text-[var(--fcb-text-muted)]">
                 <button
                   disabled={skip === 0}
-                  onClick={() => setSkip(Math.max(0, skip - 100))}
+                  onClick={() => movePage(Math.max(0, skip - PAGE_SIZE))}
                   className="fcb-button"
                 >
-                  Prev
+                  Previous
                 </button>
                 <span>
-                  {skip + 1}-{Math.min(skip + 100, page.total)} of {page.total}
+                  {skip + 1}-{Math.min(skip + PAGE_SIZE, page.total)} of {page.total}
                 </span>
                 <button
-                  disabled={skip + 100 >= page.total}
-                  onClick={() => setSkip(skip + 100)}
+                  disabled={skip + PAGE_SIZE >= page.total}
+                  onClick={() => movePage(skip + PAGE_SIZE)}
                   className="fcb-button"
                 >
                   Next
@@ -1494,11 +1560,21 @@ export default function ContentManager({
         </section>
 
         <DescriptionPanel
-          elementId={selectedElementId}
-          placeholder="Select a content element to preview its rich description."
-          hideEmptyOnMobile
+          elementId={inDialog ? null : selectedElementId}
+          placeholder="Use the info button beside a result to read its description."
         />
       </div>
+      <dialog
+        ref={previewDialog}
+        className="fcb-content-dialog"
+        aria-label="Rule details"
+        onClose={() => { setInDialog(false); setPreviewId(null); }}
+      >
+        <form method="dialog">
+          <button type="submit" className="fcb-button">Back to results</button>
+        </form>
+        <DescriptionPanel elementId={inDialog ? selectedElementId : null} />
+      </dialog>
 
       <ContentFilesDrawer
         open={importUiOpen}
@@ -1533,6 +1609,19 @@ export default function ContentManager({
         canRemoveFiles={canRemoveFiles}
         removingPath={removingPath}
         removeUploaded={removeUploaded}
+        review={pendingReview && (
+          <ContentImportReview
+            review={pendingReview}
+            onInstall={() => void installReviewedImport(pendingReview.resolved)}
+            onCancel={() => {
+              setPendingReview(null);
+              requestAnimationFrame(() => {
+                const control = fileInput.current ?? document.querySelector('.fcb-import-mode .is-active');
+                control?.focus();
+              });
+            }}
+          />
+        )}
         pendingDuplicate={pendingDuplicate}
         useExistingDuplicate={useExistingDuplicate}
         importDuplicateAnyway={importDuplicateAnyway}

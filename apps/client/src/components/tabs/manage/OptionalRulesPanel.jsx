@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../../api";
 import { useWorkspace } from "../../WorkspaceContext";
+import RulesVersion, { rulesLabel } from "../../RulesVersion";
 import DescriptionPanel from "../../DescriptionPanel";
 import useMobileDescriptionNavigation from "../../../hooks/useMobileDescriptionNavigation";
 import {
@@ -25,18 +26,16 @@ export function RuleList({
   return (
     <section className="fcb-panel">
       <header className="fcb-panel-header">
-        <div>
-          <h2 className="fcb-panel-title">{title}</h2>
-          <p className="fcb-panel-subtitle">
-            Changes are saved to this character only.
-          </p>
-        </div>
+        <h2 className="fcb-panel-title">{title}</h2>
+        <span className="fcb-section-count" title="Enabled for this character" aria-live="polite">
+          {rules.filter((rule) => rule.enabled).length} / {rules.length}
+        </span>
       </header>
-      <div className="fcb-panel-body space-y-2">
+      <div className="fcb-panel-body fcb-divided-list">
         {rules.map((rule) => (
           <div
             key={rule.key}
-            className="fcb-card flex flex-wrap items-center gap-3 p-3"
+            className="fcb-optional-rule"
           >
             <InformationButton
               elementId={rule.elementId}
@@ -53,31 +52,28 @@ export function RuleList({
                 {[sourceLabel(rule.source), rule.unavailableReason].filter(Boolean).join(" · ")}
               </div>
             </InspectableItemButton>
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={rule.enabled}
-                disabled={
-                  busy ||
-                  pendingKey === rule.key ||
-                  (!rule.eligible && !rule.enabled)
-                }
-                onChange={() => onToggle(rule)}
-              />
-              <span>{rule.enabled ? "Enabled" : "Disabled"}</span>
-            </label>
+            <button
+              type="button"
+              role="switch"
+              className={`fcb-switch is-compact${rule.enabled ? " is-on" : ""}`}
+              aria-label={rule.name}
+              aria-checked={rule.enabled}
+              title={rule.enabled ? "Disable" : rule.unavailableReason || "Enable"}
+              disabled={
+                busy ||
+                pendingKey === rule.key ||
+                (!rule.eligible && !rule.enabled)
+              }
+              onClick={() => onToggle(rule)}
+            >
+              <span className="fcb-switch-knob" />
+            </button>
           </div>
         ))}
       </div>
     </section>
   );
 }
-
-const RULESET_LABELS = {
-  all: "All content",
-  2014: "2014",
-  2024: "2024",
-};
 
 export function RulesetSelector({
   ruleset,
@@ -99,44 +95,17 @@ export function RulesetSelector({
   return (
     <section
       className="fcb-panel"
-      aria-labelledby="ruleset-title"
+      aria-label="Character rules"
       aria-busy={switching}
     >
-      <header className="fcb-panel-header">
-        <div>
-          <h2 id="ruleset-title" className="fcb-panel-title">
-            Rules version
-          </h2>
-          <p className="fcb-panel-subtitle">
-            Show only the selected rules version while building this character.
-            The Content library stays unfiltered.
-          </p>
-        </div>
-      </header>
       <div className="fcb-panel-body space-y-3">
-        <fieldset className="grid gap-2 sm:grid-cols-3">
-          <legend className="sr-only">
-            Dungeons & Dragons rules version
-          </legend>
-          {ruleset.availableModes.map((mode) => (
-            <label
-              key={mode}
-              className={`fcb-card flex cursor-pointer items-center gap-2 p-3 ${
-                ruleset.mode === mode ? "border-[var(--fcb-accent)]" : ""
-              }`}
-            >
-              <input
-                type="radio"
-                name="ruleset-mode"
-                value={mode}
-                checked={ruleset.mode === mode}
-                disabled={busy || switching}
-                onChange={() => onChange(mode)}
-              />
-              <span className="font-semibold">{RULESET_LABELS[mode]}</span>
-            </label>
-          ))}
-        </fieldset>
+        <RulesVersion
+          name="ruleset-mode"
+          value={ruleset.mode}
+          modes={ruleset.availableModes}
+          disabled={busy || switching}
+          onChange={onChange}
+        />
         {switching && (
           <p
             className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--fcb-accent)]"
@@ -151,38 +120,25 @@ export function RulesetSelector({
           </p>
         )}
         <p className="fcb-muted-copy text-xs">
-          All content allows for all versions to be used simultaneously.
-          Unmarked homebrew stays available in every mode.
+          Applies to this character. Shared content and unmarked homebrew stay available.
         </p>
         {typeof onSaveDefault === "function" && (
-          <div className="space-y-2">
+          <div className="fcb-rules-default">
+            <span>New characters · <strong>{rulesLabel(defaultMode ?? "all")}</strong></span>
             <button
               type="button"
               className="fcb-button fcb-ruleset-save-default"
-              aria-label={
-                savingDefault
-                  ? "Saving default rules version"
-                  : "Save as default for new characters"
-              }
+              aria-label={savingDefault ? "Saving default rules version" : "Save as default for new characters"}
               disabled={busy || switching || savingDefault || defaultMode === ruleset.mode}
               onClick={onSaveDefault}
             >
-              {savingDefault
-                ? "Saving default…"
-                : "Save as default for new characters"}
+              {savingDefault ? "Saving…" : defaultMode === ruleset.mode ? "Default" : "Set default"}
             </button>
-            <p className="fcb-muted-copy text-xs">
-              {defaultMode === ruleset.mode
-                ? `Every new character starts in ${RULESET_LABELS[defaultMode]} mode.`
-                : defaultMode
-                  ? `New characters currently start in ${RULESET_LABELS[defaultMode]} mode. Saving changes that for every new character; this one and imported characters are unaffected.`
-                  : "New characters currently start with all content. Saving changes that for every new character; this one and imported characters are unaffected."}
-            </p>
           </div>
         )}
         {selectedCount === 0 && (
           <p className="fcb-alert" role="status">
-            This character still uses {RULESET_LABELS[ruleset.mode]} mode, but
+            This character still uses {rulesLabel(ruleset.mode)} mode, but
             no matching content is currently loaded. Add that content or choose
             another mode to recover.
           </p>
@@ -310,7 +266,7 @@ export default function OptionalRulesPanel() {
           .join("\n")}`
       : "";
     const confirmed = window.confirm(
-      `Switch this character to ${RULESET_LABELS[mode]}? ` +
+      `Switch this character to ${rulesLabel(mode)}? ` +
         "Exact 2014/2024 equivalents will be repaired automatically. " +
         "Choices without one exact match will be removed and listed for review." +
         preview,
@@ -344,7 +300,7 @@ export default function OptionalRulesPanel() {
       const next = await writeDefaultRulesetMode(ruleset.mode);
       setDefaultRulesetMode(next);
       notify?.(
-        `New characters will start in ${RULESET_LABELS[next]} mode.`,
+        `New characters will start in ${rulesLabel(next)} mode.`,
       );
     } catch (caught) {
       setError(caught.message);

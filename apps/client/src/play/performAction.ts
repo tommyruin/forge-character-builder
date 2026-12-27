@@ -100,8 +100,16 @@ const isEngineCost = (cost: PlayCost): boolean => cost.kind === "item" || cost.k
 /** The roll mode a spec is made with when the player has not chosen one. */
 export const defaultMode = (spec: RollSpec): RollMode => spec.advantage ?? "normal";
 
-function d20Penalty(sheet: PlaySheetDto, state: PlayState): number {
+export function d20Penalty(sheet: PlaySheetDto, state: PlayState): number {
   return sheet.rules.exhaustionD20Penalty * state.exhaustion;
+}
+
+/** Give a manual edit its own Undo, so undoing an earlier roll cannot wipe out newer damage. */
+export function adjustPlayState(store: PlayStore, label: string, change: (current: PlayState) => PlayState): void {
+  const before = store.getSnapshot().state;
+  const next = change(before);
+  if (next === before) return;
+  store.commit(next, [], { actionId: defaultId(), label, before, logIds: [], engineDepth: null });
 }
 
 function costsOf(action: PlayActionSpec, choice: ActionChoice): PlayCost[] {
@@ -146,19 +154,30 @@ function upcastDice(action: PlayActionSpec, choice: ActionChoice): string {
   return per === undefined ? "" : repeatedDice(per, levelsAbove(action, choice));
 }
 
+/** Only follow-up rolls inherit a previous cast's level. A fresh slotless cast starts at base. */
+function rollChoice(action: PlayActionSpec, given: ActionChoice, state: PlayState): ActionChoice {
+  const runningLevel = given.free || given.part === "damage"
+    ? state.active.find((entry) => entry.id === action.id)?.level ?? state.castLevels[action.id]
+    : undefined;
+  return { ...given, runningLevel };
+}
+
+/** The same scaled dice for the button label and for the roll itself. */
+function actionExpression(action: PlayActionSpec, spec: RollSpec, choice: ActionChoice): string {
+  return diceExpression(spec.dice, { crit: choice.crit === true, extra: [upcastDice(action, choice), ...(choice.extraDice ?? [])] });
+}
+
+export function previewDice(action: PlayActionSpec, spec: RollSpec, given: ActionChoice, state: PlayState): string {
+  return actionExpression(action, spec, rollChoice(action, given, state));
+}
+
 export async function performAction(action: PlayActionSpec, given: ActionChoice, context: ActionContext): Promise<ActionResult> {
-  const choice: ActionChoice = {
-    ...given,
-    // The level this spell was cast at: while it runs, or for the damage that follows its attack roll.
-    runningLevel:
-      context.store.getSnapshot().state.active.find((entry) => entry.id === action.id)?.level ??
-      context.store.getSnapshot().state.castLevels[action.id],
-  };
   const { characterId, sheet, store, engine } = context;
   const rng = context.rng ?? cryptoRng;
   const now = context.now ?? Date.now;
   const newId = context.newId ?? defaultId;
   const before = store.getSnapshot().state;
+  const choice = rollChoice(action, given, before);
   const actionId = newId();
   const hasD20 = action.rolls.some((spec) => spec.toHit !== null);
   const part = choice.part ?? (hasD20 ? "attack" : "all");
@@ -215,7 +234,7 @@ export async function performAction(action: PlayActionSpec, given: ActionChoice,
     }
     const rollsDice = spec.dice.length > 0 && (part === "damage" || part === "all" || spec.toHit === null);
     if (rollsDice) {
-      const expr = diceExpression(spec.dice, { crit: choice.crit === true, extra: [upcastDice(action, choice), ...(choice.extraDice ?? [])] });
+      const expr = actionExpression(action, spec, choice);
       const types = [...new Set(spec.dice.map((term) => term.type).filter((type) => type !== ""))].join(" and ");
       const detail = spec.kind === "heal" || spec.kind === "hit-die"
         ? (types.includes("temporary") ? "temporary hit points" : "healing")
@@ -273,11 +292,8 @@ export async function performAction(action: PlayActionSpec, given: ActionChoice,
   }
   let rest: "short" | "long" | null = null;
   const takesEffect = part !== "damage" && choice.free !== true;
-  if (takesEffect && action.sustained) {
-    next = activate(next, action.id, action.label, choice.slot?.level ?? choice.points?.level);
-    if (part === "cast") applied.push(`Cast ${action.label}`);
-  }
   if (takesEffect) {
+    if (action.sustained && part === "cast") applied.push(`Cast ${action.label}`);
     for (const effect of action.effects) {
       if (effect.kind === "heal") healBy(totals.get(effect.from) ?? 0);
       else if (effect.kind === "temp-hp") {
@@ -292,6 +308,8 @@ export async function performAction(action: PlayActionSpec, given: ActionChoice,
         applied.push(effect.rest === "long" ? "Took a long rest" : "Took a short rest");
       }
     }
+    // Recasting ends the old concentration first, even when both spells have the same name.
+    if (action.sustained) next = activate(next, action.id, action.label, choice.slot?.level ?? choice.points?.level);
     if (manualTotal !== null && choice.manualEffect === "heal") healBy(manualTotal);
     if (manualTotal !== null && choice.manualEffect === "temp-hp") {
       next = gainTempHp(next, manualTotal);
@@ -335,8 +353,6 @@ export async function performAction(action: PlayActionSpec, given: ActionChoice,
 export function rollSpecNow(spec: RollSpec, mode: RollMode | undefined, context: ActionContext): RollRecord {
   const { store, sheet } = context;
   const rng = context.rng ?? cryptoRng;
-  const now = context.now ?? Date.now;
-  const newId = context.newId ?? defaultId;
   const state = store.getSnapshot().state;
   const chosen = mode ?? defaultMode(spec);
   const result = roll(d20Expression((spec.toHit?.modifier ?? 0) - d20Penalty(sheet, state), chosen), rng);
@@ -347,31 +363,52 @@ export function rollSpecNow(spec: RollSpec, mode: RollMode | undefined, context:
     next = deathSave(state, sheet, result.total, natural);
     applied.push(natural === "crit" ? "Back on 1 hit point" : result.total >= 10 ? "Success" : natural === "fumble" ? "Two failures" : "Failure");
   }
+  return logRoll(context, result, spec.label, {
+    rollKind: spec.kind,
+    mode: chosen,
+    crit: natural,
+    detail: spec.kind === "save" || spec.kind === "death-save" ? "save" : spec.kind === "initiative" ? "initiative" : "check",
+    ...(spec.save === null ? {} : { dc: spec.save.dc }),
+    applied,
+  }, next);
+}
+
+/** Roll exactly what the player entered. No sheet modifiers, costs or changes to Undo. */
+export function rollCustomDice(input: string, store: PlayStore, rng: DiceRng = cryptoRng): RollRecord {
+  const result = roll(input, rng);
+  return logRoll({ store, characterId: store.characterId }, result, "Dice", {
+    rollKind: "custom",
+    mode: "normal",
+    crit: critState(result.terms),
+    detail: result.expr,
+    applied: [],
+  }, store.getSnapshot().state);
+}
+
+function logRoll(
+  context: Pick<ActionContext, "store" | "characterId" | "now" | "newId">,
+  result: ReturnType<typeof roll>,
+  label: string,
+  play: Omit<RollRecord["play"], "characterId" | "actionId">,
+  next: PlayState,
+): RollRecord {
+  const { store, characterId, newId = defaultId, now = Date.now } = context;
+  const before = store.getSnapshot().state;
+  const actionId = next === before ? null : newId();
   const entry: RollRecord = {
     id: newId(),
     at: now(),
-    expr: result.expr,
-    label: spec.label,
-    total: result.total,
-    terms: result.terms,
+    ...result,
+    label,
     visibility: "public",
-    rollerId: context.characterId,
+    rollerId: characterId,
     tokenId: null,
-    kind: spec.kind === "initiative" ? "initiative" : "roll",
+    kind: play.rollKind === "initiative" ? "initiative" : "roll",
     event: null,
     encounterId: null,
-    play: {
-      characterId: context.characterId,
-      actionId: null,
-      rollKind: spec.kind,
-      mode: chosen,
-      crit: natural,
-      detail: spec.kind === "save" || spec.kind === "death-save" ? "save" : spec.kind === "initiative" ? "initiative" : "check",
-      ...(spec.save === null ? {} : { dc: spec.save.dc }),
-      applied,
-    },
+    play: { characterId, actionId, ...play },
   };
-  store.commit(next, [entry], null);
+  store.commit(next, [entry], actionId === null ? null : { actionId, label, before, logIds: [entry.id], engineDepth: null });
   return entry;
 }
 

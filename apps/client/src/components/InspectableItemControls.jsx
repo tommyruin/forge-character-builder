@@ -42,7 +42,7 @@ export function InformationButton({
     <button
       type="button"
       {...buttonProps}
-      className={`fcb-icon-button ${className}`.trim()}
+      className={`fcb-icon-button fcb-inline-icon ${className}`.trim()}
       title="Read description"
       aria-label={`About ${label}`}
       onClick={(event) => onInspect(elementId, event.currentTarget)}

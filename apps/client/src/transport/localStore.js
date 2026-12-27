@@ -164,7 +164,7 @@ async function write(store, mutate) {
   }
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = (event) => reject(event.target.error ?? tx.error);
     tx.onabort = () => reject(tx.error);
   });
 }
@@ -242,7 +242,9 @@ async function mutateContentState(mutate) {
     mutationApplied = true;
     try {
       const sourceRecord = sourcesRequest.result;
+      let metadataOnly = false;
       mutationResult = mutate({
+        markMetadataOnly: () => { metadataOnly = true; },
         content: contentRequest.result ?? [],
         sources: Array.isArray(sourceRecord?.value)
           ? sourceRecord.value
@@ -250,7 +252,7 @@ async function mutateContentState(mutate) {
         contentStore,
         metaStore,
       });
-      invalidateRawPackForContentMutation(tx);
+      if (!metadataOnly) invalidateRawPackForContentMutation(tx);
     } catch (error) {
       abortWith(error);
     }
@@ -298,7 +300,7 @@ async function getRawContentPackWithRevision() {
 }
 
 async function replaceContentSource(source, records) {
-  return mutateContentState(({ content, sources, contentStore, metaStore }) => {
+  return mutateContentState(({ content, sources, contentStore, metaStore, markMetadataOnly }) => {
     const previous = content.filter(
       (record) => record.sourceId === source.id,
     );
@@ -306,13 +308,25 @@ async function replaceContentSource(source, records) {
       ...sources.filter((candidate) => candidate.id !== source.id),
       source,
     ].sort((left, right) => left.label.localeCompare(right.label));
-    for (const record of previous) contentStore.delete(record.path);
-    for (const record of records) {
-      contentStore.put({
-        ...record,
-        sourceId: source.id,
-        uploadedAt: Date.now(),
+    // Check the rows in this transaction, since another tab may have changed
+    // them after the preview. An identical refresh only updates the source.
+    const incoming = new Map(records.map((record) => [record.path, record]));
+    const identical = previous.length === records.length && incoming.size === previous.length &&
+      previous.every((record) => {
+        const next = incoming.get(record.path);
+        return next && next.base64 === record.base64 && next.relativePath === record.relativePath;
       });
+    if (identical) {
+      markMetadataOnly();
+    } else {
+      for (const record of previous) contentStore.delete(record.path);
+      for (const record of records) {
+        contentStore.put({
+          ...record,
+          sourceId: source.id,
+          uploadedAt: Date.now(),
+        });
+      }
     }
     metaStore.put({
       key: CONTENT_SOURCES_KEY,
@@ -568,6 +582,10 @@ export const localStore = {
   // --- Characters ---
   listCharacters: () => readAll(CHARACTERS),
   getCharacter: (id) => readOne(CHARACTERS, id),
+  // The read before creation is only a friendly early warning. Another tab
+  // may claim this name before the initial write, so never upsert here.
+  addCharacter: (record) =>
+    write(CHARACTERS, (s) => s.add({ ...record, updatedAt: Date.now() })),
   putCharacter: (record) =>
     write(CHARACTERS, (s) => s.put({ ...record, updatedAt: Date.now() })),
   deleteCharacter: (id) =>

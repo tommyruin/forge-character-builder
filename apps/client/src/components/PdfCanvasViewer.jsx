@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 // Vite bundles the worker locally via ?url — no CDN, so the fully-local (zero-backend)
 // model and the strict no-external-host policy both hold.
@@ -28,24 +28,69 @@ function cleanupPdfLoadingTask(loadingTask) {
   }
 }
 
+// Track a page and a fraction of its height, not a pixel offset that belongs
+// to the old zoom. A page gap belongs to the start of the following page.
+function pageAnchor(container) {
+  const top = container.scrollTop;
+  const pages = container.children;
+  // On a phone a whole page may be shorter than the viewport. At the
+  // bottom, keep the last page anchored even if the previous one peeks in.
+  if (top > 0 && top + container.clientHeight >= container.scrollHeight - 1 && pages.length) {
+    const last = pages[pages.length - 1];
+    return { index: pages.length - 1, fraction: Math.max(0, top - last.offsetTop) / (last.offsetHeight || 1) };
+  }
+  for (let index = 0; index < pages.length; index++) {
+    const page = pages[index];
+    if (page.offsetTop + page.offsetHeight > top) {
+      return { index, fraction: Math.max(0, top - page.offsetTop) / page.offsetHeight };
+    }
+  }
+  return { index: 0, fraction: 0 };
+}
+
 // Renders PDF bytes to a stack of <canvas> pages inside a scrollable container. Unlike an
 // <iframe src=blob:> — which fully re-initialises the browser's PDF viewer on every change,
 // resetting scroll and flashing blank — this re-renders in place: pages are drawn to fresh
 // canvases and swapped atomically, so the previous sheet stays visible until the new pixels
 // are ready and the scroll position is preserved across regenerations.
 /**
- * @param {{ bytes: Uint8Array | null, className?: string, zoom?: number, scrollRef?: (node: HTMLDivElement | null) => void }} props
+ * @param {{ bytes: Uint8Array | null, className?: string, zoom?: number, scrollRef?: (node: HTMLDivElement | null) => void, onPage?: (page: number, count: number) => void, onError?: () => void }} props
  */
 export default function PdfCanvasViewer({
   bytes,
   className,
   zoom = 1,
   scrollRef,
+  onPage,
+  onError,
 }) {
   const containerRef = useRef(null);
   // Bumped on every new render request and on unmount; async work checks it and bails if a
   // newer render (or teardown) has superseded it.
   const tokenRef = useRef(0);
+  const [renderWidth, setRenderWidth] = useState(0);
+  const reportPage = useCallback(() => {
+    const node = containerRef.current;
+    if (!onPage || !node?.childElementCount) return;
+    onPage(pageAnchor(node).index + 1, node.childElementCount);
+  }, [onPage]);
+
+  useEffect(() => {
+    const node = containerRef.current;
+    let width = node.clientWidth;
+    let timer;
+    const observer = new ResizeObserver(() => {
+      if (!node.clientWidth || width === node.clientWidth) return;
+      width = node.clientWidth;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setRenderWidth(width), 160);
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!bytes || !bytes.length) return undefined;
@@ -95,7 +140,9 @@ export default function PdfCanvasViewer({
       const cssWidth = container.clientWidth || 600;
       // Cap the raster density: past 2x the extra pixels are invisible on the
       // sheet's vector art but multiply main-thread raster time and canvas memory.
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      // Bound backing stores on wide displays at 300% zoom.
+      const dpr = Math.min(density, 2560 / (cssWidth * zoom));
 
       // First pass builds page geometry and blank, correctly-sized canvases —
       // rasterization happens per page below, visible pages first.
@@ -114,12 +161,10 @@ export default function PdfCanvasViewer({
         });
         const canvas = document.createElement('canvas');
         canvas.className = 'fcb-pdf-page';
+        canvas.setAttribute('aria-label', `Page ${pageNumber} of ${loadedDoc.numPages}`);
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
-        if (zoom !== 1) {
-          canvas.style.width = `${Math.floor(viewport.width)}px`;
-          canvas.style.height = `${Math.floor(viewport.height)}px`;
-        }
+        canvas.style.width = `${zoom * 100}%`;
         entries.push({ page, viewport, canvas, rendered: false });
       }
 
@@ -145,7 +190,10 @@ export default function PdfCanvasViewer({
       // Pages overlapping the current scroll window (with a viewport of margin)
       // rasterize before the swap so the user never sees a blank visible page;
       // the rest fill in afterwards where a superseding sheet can cancel them.
-      const viewTop = container.scrollTop;
+      const anchor = pageAnchor(container);
+      const target = Math.min(anchor.index, entries.length - 1);
+      const viewTop = entries.slice(0, target).reduce((y, entry) => y + entry.viewport.height + 10, 0)
+        + (entries[target]?.viewport.height ?? 0) * anchor.fraction;
       const viewHeight =
         container.clientHeight || entries[0]?.viewport.height || 0;
       let offset = 0;
@@ -155,8 +203,8 @@ export default function PdfCanvasViewer({
         const overlaps =
           offset < viewTop + viewHeight * 2 &&
           offset + pageHeight > viewTop - viewHeight;
-        if (overlaps || visible.length === 0) visible.push(entry);
-        offset += pageHeight;
+        if (overlaps) visible.push(entry);
+        offset += pageHeight + 10;
       }
       for (const entry of visible) {
         if (token !== tokenRef.current) {
@@ -173,9 +221,14 @@ export default function PdfCanvasViewer({
       // Swap all pages in one shot, restoring scroll (replaceChildren keeps the
       // container element, so scrollTop is ours to preserve). Offscreen pages
       // attach blank and are painted by the background loop below.
-      const scrollTop = container.scrollTop;
+      const position = pageAnchor(container);
+      const oldWidth = container.scrollWidth;
+      const left = container.scrollLeft;
       container.replaceChildren(...entries.map((entry) => entry.canvas));
-      container.scrollTop = scrollTop;
+      const page = container.children[Math.min(position.index, entries.length - 1)];
+      if (page) container.scrollTop = page.offsetTop + position.fraction * page.offsetHeight;
+      if (oldWidth) container.scrollLeft = left * container.scrollWidth / oldWidth;
+      reportPage();
 
       for (const entry of entries) {
         if (token !== tokenRef.current) {
@@ -186,8 +239,11 @@ export default function PdfCanvasViewer({
       }
       disposeDocument(loadedDoc);
     })().catch((e) => {
-      if (token === tokenRef.current)
+      disposeDocument(doc);
+      if (token === tokenRef.current) {
         console.warn('[pdf-canvas] render failed', e);
+        onError?.();
+      }
     });
 
     // Bump the shared token so any in-flight render for this effect run bails (a newer render
@@ -200,16 +256,17 @@ export default function PdfCanvasViewer({
       cleanupPdfLoadingTask(loadingTask);
       loadingTask = null;
     };
-  }, [bytes, zoom]);
+  }, [bytes, zoom, renderWidth, reportPage, onError]);
 
-  const setContainerRef = (node) => {
+  const setContainerRef = useCallback((node) => {
     containerRef.current = node;
     if (typeof scrollRef === 'function') scrollRef(node);
-  };
+  }, [scrollRef]);
 
   return (
     <div
       ref={setContainerRef}
+      onScroll={reportPage}
       data-testid="sheet-canvas"
       className={`fcb-pdf-canvas ${className || ''}`}
     />

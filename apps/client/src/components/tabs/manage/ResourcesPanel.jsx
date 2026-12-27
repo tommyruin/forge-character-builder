@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../../api';
 import { useWorkspace } from '../../WorkspaceContext';
+import { performAction } from '../../../play/performAction';
+import { playEngine } from '../play/usePlay';
 import Icon from '../../Icon';
 import Modal, { DialogFooter } from '../../Modal';
 import { CustomBadge } from '../../custom/CustomEntries';
@@ -18,6 +20,7 @@ import { splitTrackers, trackerCardView, switchNote } from './resourcesModel';
 function Pips({ view, disabled, onSet }) {
   return (
     <div className="fcb-resource-pips" role="group" aria-label={`${view.label} uses`}>
+      <strong aria-live="polite">{view.counterText}</strong>
       {view.pips.map((pip) => (
         <button
           key={pip.index}
@@ -87,20 +90,19 @@ function ManualActions({ tracker, label, disabled, onEdit, onRemove }) {
   return (
     <>
       {onEdit && (
-        <button type="button" className="fcb-button px-2 py-1 text-xs" disabled={disabled} aria-label={`Edit ${label}`} onClick={() => onEdit(tracker)}>
+        <button type="button" className="fcb-icon-button" disabled={disabled} title={`Edit ${label}`} aria-label={`Edit ${label}`} onClick={() => onEdit(tracker)}>
           <Icon name="edit" />
-          Edit
         </button>
       )}
       <button
         type="button"
-        className="fcb-button fcb-button-danger px-2 py-1 text-xs"
+        className="fcb-icon-button fcb-button-danger"
+        title={`Remove ${label}`}
         disabled={disabled}
         aria-label={`Remove ${label}`}
         onClick={() => onRemove(tracker)}
       >
         <Icon name="delete" />
-        Remove
       </button>
     </>
   );
@@ -198,7 +200,7 @@ function ManualTrackerModal({ draft, onChange, onSave, onClose, saving, error })
 }
 
 export default function ResourcesPanel() {
-  const { id, busy, run, mutationTick, notify } = useWorkspace();
+  const { id, busy, run, mutationTick, notify, playStore } = useWorkspace();
   const [resources, setResources] = useState(null);
   const [error, setError] = useState(null);
   const [manual, setManual] = useState(null);
@@ -234,6 +236,15 @@ export default function ResourcesPanel() {
     },
     [refresh, run],
   );
+
+  // Use the same rest action as Play, including slots, HP and a single Undo.
+  const rest = (kind) => act(async () => {
+    const [sheet] = await Promise.all([api.characters.playSheet(id), playStore.hydrate()]);
+    const action = sheet.actions.find((entry) => entry.id === `rest:${kind}`);
+    if (!action) throw new Error('This rest is unavailable.');
+    await performAction(action, {}, { characterId: id, sheet, store: playStore, engine: playEngine });
+    notify?.(kind === 'short' ? 'Short rest complete' : 'Long rest complete');
+  });
 
   const trackers = useMemo(() => resources?.trackers ?? [], [resources]);
   const { tracked, untracked } = useMemo(() => splitTrackers(trackers), [trackers]);
@@ -279,31 +290,25 @@ export default function ResourcesPanel() {
   return (
     <section className="fcb-panel" data-testid="resources-panel">
       <header className="fcb-panel-header">
-        <div>
-          <h2 className="fcb-panel-title">Resources</h2>
-          <p className="fcb-panel-subtitle">
-            Every limited use, from class rules, items and custom entries. Tap a pip to spend it.
-          </p>
-        </div>
-        <div className="fcb-toolbar">
-          <button type="button" className="fcb-button" disabled={busy} onClick={openAdd}>
-            <Icon name="add" />
-            Add tracker
-          </button>
-          <button type="button" className="fcb-button" disabled={busy} onClick={() => void act(() => api.characters.rest(id, 'short'))}>
-            Short rest
-          </button>
-          <button type="button" className="fcb-button fcb-button-primary" disabled={busy} onClick={() => void act(() => api.characters.rest(id, 'long'))}>
-            Long rest
-          </button>
-        </div>
+        <h2 className="fcb-panel-title">Resources <span className="fcb-section-count">{tracked.length}</span></h2>
+        <button type="button" className="fcb-button fcb-add-action" disabled={busy} onClick={openAdd}>
+          <Icon name="add" />
+          Add tracker
+        </button>
       </header>
       <div className="fcb-panel-body space-y-4">
+        <div className="fcb-rest-actions">
+          <button type="button" className="fcb-button" disabled={busy} onClick={() => void rest('short')}>
+            <Icon name="short-rest" /> Short rest
+          </button>
+          <button type="button" className="fcb-button" disabled={busy} onClick={() => void rest('long')}>
+            <Icon name="long-rest" /> Long rest
+          </button>
+        </div>
         {error && <p role="alert" className="fcb-alert">{error}</p>}
         {resources !== null && trackers.length === 0 && (
           <p className="fcb-empty-copy">
-            No limited uses yet. Features that state a count and a rest appear here by themselves; custom features and
-            items can carry their own, and Add tracker keeps one by hand.
+            No limited uses yet. Add a tracker to count them.
           </p>
         )}
         {tracked.length > 0 && (
@@ -324,7 +329,7 @@ export default function ResourcesPanel() {
 
         {untracked.length > 0 && (
           <div className="fcb-resource-switches" role="group" aria-label="Not tracked">
-            <h3 className="fcb-field-label">Not tracked</h3>
+            <h3 className="fcb-field-label">Not tracked · {untracked.length}</h3>
             <p className="fcb-muted-copy text-xs">Left off the sheet and out of rests until you track it again.</p>
             <ul className="space-y-2">
               {untracked.map((tracker) => (
@@ -340,13 +345,9 @@ export default function ResourcesPanel() {
           </div>
         )}
 
-        <div className="fcb-resource-switches" aria-label="Switches">
-          <h3 className="fcb-field-label">Switches</h3>
-          {switches.length === 0 ? (
-            <p className="fcb-muted-copy text-xs">
-              A custom feature whose bonuses apply only while it is active adds a switch here.
-            </p>
-          ) : (
+        {switches.length > 0 && (
+          <div className="fcb-resource-switches" aria-label="Switches">
+            <h3 className="fcb-field-label">Switches · {switches.filter((entry) => entry.on).length} / {switches.length}</h3>
             <ul className="space-y-2">
               {switches.map((entry) => (
                 <SwitchRow
@@ -357,8 +358,8 @@ export default function ResourcesPanel() {
                 />
               ))}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {manual && (
         <ManualTrackerModal

@@ -12,6 +12,29 @@ const cssPath = ['src/index.css', 'apps/client/src/index.css'].map((path) => res
 const css = readFileSync(cssPath, 'utf8');
 
 describe('Modal footer', () => {
+  it('cycles from the safe action through visible buttons and back in reverse', async () => {
+    await mount(
+      <Modal open title="Import" onClose={() => {}}>
+        <button data-dialog-initial-focus>Cancel</button>
+        <button disabled>Unavailable</button>
+        <div hidden><button>Hidden</button></div>
+        <button>Install</button>
+      </Modal>,
+    );
+    const controls = [...document.querySelectorAll('button')];
+    for (const control of controls) control.getClientRects = () => [{}];
+    const tab = (shiftKey = false) => window.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }),
+    );
+    expect(document.activeElement.textContent).toBe('Cancel');
+    expect(tab()).toBe(false);
+    expect(document.activeElement.textContent).toBe('Install');
+    tab();
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Close dialog');
+    tab(true);
+    expect(document.activeElement.textContent).toBe('Install');
+  });
+
   it('renders the footer prop as the last thing in the scrolling body', async () => {
     await mount(
       <Modal open title="Remove it" onClose={() => {}} footer={<button type="button">Keep it</button>}>

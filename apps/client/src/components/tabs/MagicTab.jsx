@@ -557,7 +557,7 @@ export default function MagicTab() {
     canAddSpell ? (
       <button
         type="button"
-        className="fcb-button"
+        className="fcb-button fcb-add-action"
         onClick={() => setAddSpellOpen(true)}
         title="Grant any spell (DM / homebrew) — off the class list, over the cap"
       >
@@ -1172,6 +1172,7 @@ export default function MagicTab() {
           <DescriptionPanel
             {...descriptionPanelProps}
             elementId={inspected}
+            hideEmptyOnMobile
             placeholder="Spellcasting"
             returnLabel="Back to spell list"
             detailsLabel="Spell details"

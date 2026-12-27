@@ -646,6 +646,28 @@ describe('local Fast Start snapshot persistence', () => {
     });
   });
 
+  it('keeps cached content on an identical refresh while advancing the source revision', async () => {
+    globalThis.indexedDB = createFakeIndexedDb();
+    const { localStore } = await import('../localStore.js');
+    const source = { id: 'core', label: 'Core', kind: 'github', revision: 'a', fileCount: 2 };
+    const files = [
+      { path: 'core/a.xml', base64: 'YQ==' },
+      { path: 'core/b.xml', base64: 'Yg==' },
+    ];
+    await localStore.replaceContentSource(source, files);
+    const initial = await localStore.listContentWithRevision();
+    await localStore.putRawContentPackIfCurrent({
+      key: 'current', manifest: { fileCount: 2 }, body: new Blob(['pack']), createdAt: 10,
+    }, initial.revision);
+    await localStore.replaceContentSource({ ...source, revision: 'b' }, [...files].reverse());
+    expect(await localStore.listContentSources()).toEqual([{ ...source, revision: 'b' }]);
+    expect(await localStore.listContentWithRevision()).toEqual(initial);
+    expect(await localStore.getRawContentPack()).toMatchObject({ key: 'current' });
+    await localStore.replaceContentSource(source, [files[0], { ...files[1], base64: 'Yw==' }]);
+    expect((await localStore.listContentWithRevision()).revision).toBe(initial.revision + 1);
+    expect(await localStore.getRawContentPack()).toBeUndefined();
+  });
+
   it('preserves concurrent source additions while another tab removes a source', async () => {
     const fakeIndexedDb = createFakeIndexedDb();
     globalThis.indexedDB = fakeIndexedDb;

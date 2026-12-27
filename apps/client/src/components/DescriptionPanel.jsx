@@ -11,6 +11,8 @@ const hasOwnText = (element) =>
 /**
  * @param {{
  *   elementId?: string | null,
+ *   header?: import('react').ReactNode,
+ *   footer?: import('react').ReactNode,
  *   placeholder?: import('react').ReactNode,
  *   hideEmptyOnMobile?: boolean,
  *   scrollRef?: import('react').Ref<HTMLElement> | ((node: HTMLElement | null) => void),
@@ -25,6 +27,8 @@ const hasOwnText = (element) =>
  */
 export default function DescriptionPanel({
   elementId,
+  header,
+  footer,
   placeholder,
   hideEmptyOnMobile = false,
   scrollRef,
@@ -91,6 +95,7 @@ export default function DescriptionPanel({
         isEmpty && hideEmptyOnMobile ? 'is-mobile-hidden-when-empty' : ''
       } ${onReturn ? 'is-mobile-navigation-target' : ''}`}
     >
+      {header}
       {/* The panel clips to its radius and this region scrolls: a scrollbar is
           painted on the border box, so a rounded panel that scrolls itself
           gets a straight track down the edge wherever the platform draws
@@ -113,11 +118,11 @@ export default function DescriptionPanel({
           ← {returnLabel}
         </button>
       )}
-      {isEmpty && (
+      {isEmpty && (!header || placeholder) && (
         <div className="fcb-panel-body">
-          <p className="fcb-empty-copy">
-            {placeholder ?? 'Select an option to read about it'}
-          </p>
+          {placeholder && typeof placeholder !== 'string' ? placeholder : (
+            <p className="fcb-empty-copy">{placeholder ?? 'Select an option to read about it'}</p>
+          )}
         </div>
       )}
       {error && (
@@ -140,6 +145,7 @@ export default function DescriptionPanel({
         </div>
       )}
       </div>
+      {footer}
     </aside>
   );
 }

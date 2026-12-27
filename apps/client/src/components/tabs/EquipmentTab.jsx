@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -11,6 +10,8 @@ import { api } from "../../api";
 import { useWorkspace } from "../WorkspaceContext";
 import DescriptionPanel from "../DescriptionPanel";
 import Icon from "../Icon";
+import ListFilters from "../ListFilters";
+import { isMobileViewport } from "../../layoutBreakpoints";
 import SectionNav from "../SectionNav";
 import WorkspaceTabLayout, { WorkspaceBand } from "../WorkspaceTabLayout";
 import useMobileDescriptionNavigation from "../../hooks/useMobileDescriptionNavigation";
@@ -138,6 +139,7 @@ export default function EquipmentTab() {
     resetPrimaryScroll,
   } = useWorkspace();
   const [subTab, setSubTab] = useState("catalog");
+  const [catalog, setCatalog] = useState(initialCatalog);
   const [inventory, setInventory] = useState(null);
   // The custom item dialog (null when closed; `entry` null makes a new item) and the
   // rename / notes dialog for one record.
@@ -230,7 +232,7 @@ export default function EquipmentTab() {
   // adding five torches over five days is one stack, not five items.
   const addCustomGear = async (name, amount) => {
     const draftName = name.trim();
-    if (draftName === "" || !customServices) return;
+    if (draftName === "" || !customServices) return false;
     const existing = customItems.find(
       (entry) =>
         entry.draft.template === "gear" &&
@@ -250,8 +252,10 @@ export default function EquipmentTab() {
           Added <strong>{draftName}</strong> to your inventory
         </>,
       );
+      return true;
     } catch {
-      // run() already surfaced the failure in the workspace error banner.
+      // Keep the unsaved name and quantity for a retry.
+      return false;
     }
   };
 
@@ -306,8 +310,9 @@ export default function EquipmentTab() {
         </>,
       );
     } catch {
-      // run() already surfaced the failure in the workspace error banner.
+      return false;
     }
+    return true;
   };
 
   const extractItem = async (item, selections) => {
@@ -382,7 +387,7 @@ export default function EquipmentTab() {
           [
             "inventory",
             physicalInventory
-              ? `Inventory (${physicalInventory.items.length})`
+              ? `Inventory (${physicalInventory.items.reduce((total, item) => total + item.amount, 0)})`
               : "Inventory",
           ],
         ].map(([key, label]) => (
@@ -521,6 +526,8 @@ export default function EquipmentTab() {
 
   return (
     <Catalog
+      catalog={catalog}
+      setCatalog={setCatalog}
       band={band}
       notices={notices}
       modals={modals}
@@ -548,7 +555,24 @@ export function EquipmentCategoryError({ message, onRetry }) {
   );
 }
 
+const PAGE_SIZE = 50;
+const ALL_EQUIPMENT = { key: "all-equipment", label: "All equipment", all: true };
+
+// Keep filters and page when the player checks their inventory.
+const initialCatalog = {
+  categoryKey: ALL_EQUIPMENT.key,
+  skip: 0,
+  search: "",
+  equipmentKind: "",
+  rarity: "",
+  proficiency: /** @type {"" | "proficient" | "not-proficient"} */ (""),
+  sort: /** @type {ItemSort} */ ("name"),
+  priceCeiling: "",
+};
+
 function Catalog({
+  catalog,
+  setCatalog,
   band,
   notices,
   modals,
@@ -574,31 +598,20 @@ function Catalog({
   const [categories, setCategories] = useState(null);
   const [categoryError, setCategoryError] = useState(null);
   const [categoryRequest, setCategoryRequest] = useState(0);
-  const [categoryKey, setCategoryKey] = useState(null);
+  const { categoryKey, skip, search, equipmentKind, rarity, proficiency, sort, priceCeiling } = catalog;
+  const setFilter = (patch) => setCatalog((prev) => ({ ...prev, ...patch, skip: 0 }));
+  const setSkip = useCallback((offset) => setCatalog((prev) => ({ ...prev, skip: offset })), [setCatalog]);
+  const reconcileCategory = useCallback((options) => {
+    setCatalog((prev) => options.some((cat) => cat.key === prev.categoryKey)
+      ? prev
+      : { ...prev, categoryKey: options[0]?.key ?? null, skip: 0 });
+  }, [setCatalog]);
   const [categoryRefreshing, setCategoryRefreshing] = useState(false);
   const [categoryRefreshError, setCategoryRefreshError] = useState(null);
   const [categoryRefreshAttempt, setCategoryRefreshAttempt] = useState(0);
-  const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search);
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [searchResult, setSearchResult] = useState({
-    key: null,
-    page: null,
-    error: null,
-  });
-  const [searchRequest, setSearchRequest] = useState(0);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchRefreshing, setSearchRefreshing] = useState(false);
-  const [searchRefreshError, setSearchRefreshError] = useState(null);
-  const [searchRefreshAttempt, setSearchRefreshAttempt] = useState(0);
-  const searchContainer = useRef(null);
-  const [page, setPage] = useState(null);
-  const [skip, setSkip] = useState(0);
-  const [equipmentKind, setEquipmentKind] = useState("");
-  const [rarity, setRarity] = useState("");
-  const [proficiency, setProficiency] = useState(/** @type {"" | "proficient" | "not-proficient"} */ (""));
-  const [priceCeiling, setPriceCeiling] = useState("");
-  const [sort, setSort] = useState(/** @type {ItemSort} */ ("name"));
+  const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
   const shoppingFilters = useMemo(() => ({
     sort,
     equipmentKind: equipmentKind || undefined,
@@ -606,7 +619,9 @@ function Catalog({
     proficiency: proficiency || undefined,
     maxPriceGp: priceCeiling === "" ? undefined : Number(priceCeiling),
   }), [sort, equipmentKind, rarity, proficiency, priceCeiling]);
-  useEffect(() => { setSkip(0); }, [shoppingFilters]);
+  const filterCount = [equipmentKind, rarity, proficiency, priceCeiling, sort !== "name"].filter(Boolean).length;
+  const clearFilters = () => setCatalog({ ...initialCatalog, categoryKey });
+  const catalogHeader = useRef(null);
   // The magic item awaiting a base-weapon/armor choice, with its legal base options
   // preloaded (distinct from `inspected`, which only drives the description panel).
   const [baseItem, setBaseItem] = useState(null);
@@ -616,11 +631,7 @@ function Catalog({
   const [categoryRefreshController] = useState(() =>
     createLibraryPickerRefreshController(libraryRevision),
   );
-  const [searchRefreshController] = useState(() =>
-    createLibraryPickerRefreshController(libraryRevision),
-  );
-  const searchRequestGeneration = useRef(0);
-  const categoryPageRequestGeneration = useRef(0);
+  const pageRequestGeneration = useRef(0);
   const { inspect: inspectItem, descriptionPanelProps } =
     useMobileDescriptionNavigation({
       onInspect,
@@ -631,20 +642,14 @@ function Catalog({
     categories?.find((category) => category.key === categoryKey) ??
     categories?.[0] ??
     null;
-  const needsBase = Boolean(activeCategory?.equipSetter);
+  const needsBase = activeCategory?.all || Boolean(activeCategory?.equipSetter);
   const showBaseSelector = Boolean(baseItem);
   const baseSlot = baseItem?.slot ?? null;
   const ruleset = detail?.rulesetMode ?? "all";
-  const searchResultKey = debouncedSearch
-    ? `${debouncedSearch}\u0000${ruleset}\u0000${searchRequest}\u0000${JSON.stringify(shoppingFilters)}`
-    : null;
-  const activeSearchResult =
-    searchResult.key === searchResultKey ? searchResult : null;
-
-  const loadCategories = useCallback(
-    () => api.content.equipmentCategories(id).then(normalizeEquipmentCategories),
-    [id],
-  );
+  const loadCategories = useCallback(async () => {
+    const options = normalizeEquipmentCategories(await api.content.equipmentCategories(id));
+    return options.length ? [ALL_EQUIPMENT, ...options] : options;
+  }, [id]);
 
   useEffect(() => {
     if (!active || categories !== null) return undefined;
@@ -654,11 +659,7 @@ function Catalog({
         if (!alive) return;
         setCategoryError(null);
         setCategories(result);
-        setCategoryKey((current) =>
-          result.some((category) => category.key === current)
-            ? current
-            : (result[0]?.key ?? null),
-        );
+        reconcileCategory(result);
       })
       .catch((caught) => {
         if (!alive) return;
@@ -669,7 +670,7 @@ function Catalog({
     return () => {
       alive = false;
     };
-  }, [active, categories, categoryRequest, loadCategories]);
+  }, [active, categories, categoryRequest, loadCategories, reconcileCategory]);
 
   useEffect(() => {
     if (!active || libraryRevision === 0) {
@@ -694,13 +695,8 @@ function Catalog({
     request
       .then((result) => {
         if (!alive || result.stale) return;
-        categoryPageRequestGeneration.current += 1;
         setCategories(result.value);
-        setCategoryKey((current) =>
-          result.value.some((category) => category.key === current)
-            ? current
-            : (result.value[0]?.key ?? null),
-        );
+        reconcileCategory(result.value);
         setCategoryRefreshing(false);
       })
       .catch((caught) => {
@@ -718,6 +714,7 @@ function Catalog({
     libraryRevision,
     loadCategories,
     categoryRefreshController,
+    reconcileCategory,
   ]);
 
   // Adding a magic weapon/armor: only ask for a base when there is a real choice.
@@ -735,8 +732,8 @@ function Catalog({
           name: item.name,
           options: action.options,
           slot: action.slot,
+          mobile: isMobileViewport(),
         });
-        setSearchOpen(false);
         inspectItem(item.id);
       } else {
         setBaseItem(null);
@@ -761,191 +758,64 @@ function Catalog({
 
   useEffect(() => {
     const handle = window.setTimeout(
-      () => setDebouncedSearch(deferredSearch.trim()),
-      250,
+      () => setDebouncedSearch(search.trim()),
+      search.trim() ? 180 : 0,
     );
     return () => window.clearTimeout(handle);
-  }, [deferredSearch]);
+  }, [search]);
 
+  // Search and category browsing use one list. Keep the page tied to its
+  // query so a late reply can never put the wrong items behind Add buttons.
+  const scope = JSON.stringify([id, categoryKey, ruleset, search.trim(), shoppingFilters]);
+  const requestKey = JSON.stringify([scope, skip, retry, libraryRevision]);
+  const current = result?.key === requestKey ? result : null;
+  const page = current?.page;
+  const pageError = current?.error;
   useEffect(() => {
-    if (!active || !debouncedSearch) return undefined;
-
+    if (!active || !activeCategory || search.trim() !== debouncedSearch) return undefined;
     const controller = new AbortController();
-    const requestKey = searchResultKey;
-    const generation = ++searchRequestGeneration.current;
-    api.content
-      .elements(
-        {
-          equipmentOnly: true,
-          ...shoppingFilters,
-          ruleset,
-          characterId: id,
-          search: debouncedSearch,
-          skip: 0,
-          take: 20,
-        },
-        { signal: controller.signal },
-      )
-      .then((result) => {
-        if (generation !== searchRequestGeneration.current) return;
-        setSearchResult({
-          key: requestKey,
-          page: result,
-          error: null,
-        });
-        setSearchRefreshing(false);
-      })
-      .catch((caught) => {
-        if (
-          caught.name !== "AbortError" &&
-          generation === searchRequestGeneration.current
-        ) {
-          setSearchResult((current) => ({
-            key: requestKey,
-            page: current.key === requestKey ? current.page : null,
-            error: caught.message,
-          }));
-          setSearchRefreshing(false);
-        }
-      });
-    return () => {
-      controller.abort();
-      if (generation === searchRequestGeneration.current) {
-        searchRequestGeneration.current += 1;
-      }
-    };
-  }, [active, debouncedSearch, id, ruleset, searchRequest, searchResultKey, shoppingFilters, detail]);
-
-  useEffect(() => {
-    if (!active || !debouncedSearch || libraryRevision === 0) {
-      return undefined;
-    }
-    const request = searchRefreshController.request(
-      libraryRevision,
-      active,
-      () => {
-        const generation = ++searchRequestGeneration.current;
-        return ensureLibraryRevisionReady(libraryRevision, active)
-          .then(() => {
-            api.content.clearCache?.();
-            return api.content.elements({
-              equipmentOnly: true,
-              ...shoppingFilters,
-              ruleset,
-              characterId: id,
-              search: debouncedSearch,
-              skip: 0,
-              take: 20,
-            });
-          })
-          .then((page) => ({ generation, page }));
-      },
-      searchResultKey,
-    );
-    if (!request) return undefined;
-    let alive = true;
-    Promise.resolve().then(() => {
-      if (!alive) return;
-      setSearchRefreshing(true);
-      setSearchRefreshError(null);
-    });
-    request
-      .then((result) => {
-        if (
-          !alive ||
-          result.stale ||
-          result.value.generation !== searchRequestGeneration.current
-        ) {
-          return;
-        }
-        setSearchResult({
-          key: searchResultKey,
-          page: result.value.page,
-          error: null,
-        });
-        setSearchRefreshing(false);
-      })
-      .catch((caught) => {
-        if (!alive) return;
-        setSearchRefreshing(false);
-        setSearchRefreshError(caught.message);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [
-    active,
-    debouncedSearch,
-    ensureLibraryRevisionReady,
-    id,
-    searchRefreshAttempt,
-    libraryRevision,
-    ruleset,
-    searchResultKey,
-    searchRefreshController,
-    shoppingFilters,
-  ]);
-
-  useEffect(() => {
-    if (!searchOpen) return undefined;
-    const closeOnOutsidePress = (event) => {
-      if (!searchContainer.current?.contains(event.target)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", closeOnOutsidePress);
-    return () =>
-      document.removeEventListener("pointerdown", closeOnOutsidePress);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    if (!active || !activeCategory) return undefined;
-    const controller = new AbortController();
-    const generation = ++categoryPageRequestGeneration.current;
+    const generation = ++pageRequestGeneration.current;
     /** @type {ContentElementsParams} */
     const params = {
-      take: 100,
+      take: PAGE_SIZE,
       skip,
-      ruleset: detail?.rulesetMode ?? "all",
+      search: debouncedSearch,
+      ruleset,
       characterId: id,
       ...shoppingFilters,
     };
+    if (activeCategory.all) params.equipmentOnly = true;
     if (activeCategory.elementType) params.type = activeCategory.elementType;
-    if (activeCategory.equipSetter)
-      params.equipSetter = activeCategory.equipSetter;
-    if (activeCategory.itemCategory)
-      params.itemCategory = activeCategory.itemCategory;
-    api.content
-      .elements(params, { signal: controller.signal })
-      .then((result) => {
-        if (generation !== categoryPageRequestGeneration.current) return;
-        const total = /** @type {number} */ (result.total);
-        if (skip > 0 && skip >= total) {
-          const lastPage = Math.max(
-            0,
-            Math.floor(Math.max(0, total - 1) / params.take) *
-              params.take,
-          );
-          setSkip(lastPage);
-          return;
-        }
-        setPage(result);
-      })
-      .catch((e) => {
-        if (
-          e.name !== "AbortError" &&
-          generation === categoryPageRequestGeneration.current
-        ) {
-          setPage(null);
-        }
-      });
-    return () => {
-      controller.abort();
-      if (generation === categoryPageRequestGeneration.current) {
-        categoryPageRequestGeneration.current += 1;
+    if (activeCategory.equipSetter) params.equipSetter = activeCategory.equipSetter;
+    if (activeCategory.itemCategory) params.itemCategory = activeCategory.itemCategory;
+
+    const load = async () => {
+      if (libraryRevision) await ensureLibraryRevisionReady(libraryRevision, active);
+      if (controller.signal.aborted) return;
+      const next = await api.content.elements(params, { signal: controller.signal });
+      if (generation !== pageRequestGeneration.current || controller.signal.aborted) return;
+      const total = Number(next.total);
+      if (skip > 0 && skip >= total) {
+        setSkip(Math.floor(Math.max(0, total - 1) / PAGE_SIZE) * PAGE_SIZE);
+        return;
       }
+      setResult({ key: requestKey, page: next });
     };
-  }, [active, activeCategory, detail, id, skip, shoppingFilters, libraryRevision]);
+    load().catch((error) => {
+      if (!controller.signal.aborted && generation === pageRequestGeneration.current) {
+        setResult({ key: requestKey, error: error.message || "Could not load equipment." });
+      }
+    });
+    return () => controller.abort();
+  }, [active, activeCategory, detail, id, skip, shoppingFilters, libraryRevision,
+    ensureLibraryRevisionReady, requestKey, ruleset, search, debouncedSearch, setSkip]);
+
+  const goToPage = (offset) => {
+    setSkip(offset);
+    resetPrimaryScroll();
+    catalogHeader.current?.focus({ preventScroll: true });
+    if (isMobileViewport()) catalogHeader.current?.scrollIntoView({ block: "start" });
+  };
 
   // Every return goes through the shell so the sub-tab bar stays put while the
   // catalog is loading, failing or empty.
@@ -990,12 +860,14 @@ function Catalog({
     );
 
   const selectCategory = (key) => {
-    setCategoryKey(key);
-    setSkip(0);
+    setFilter({ categoryKey: key });
+    setBaseError(null);
     setBaseItem(null);
     resetPrimaryScroll();
   };
 
+  const preview = page?.items.find((item) => item.id === inspected)
+    ?? (isMobileViewport() ? null : page?.items[0]);
   const catalogOptions = {
     lead: (
         <>
@@ -1026,9 +898,10 @@ function Catalog({
       rail: (
         <>
           <label className="fcb-mobile-category-select">
-            <span>Equipment category</span>
+            <span>Category</span>
             <select
               className="fcb-select"
+              aria-label="Equipment category"
               value={categoryKey}
               onChange={(event) => selectCategory(event.target.value)}
             >
@@ -1045,9 +918,6 @@ function Catalog({
             items={categories.map((cat) => ({
               key: cat.key,
               label: cat.label,
-              detail: cat.equipSetter
-                ? `Magic · ${cat.equipSetter}`
-                : (cat.elementType ?? "Physical equipment"),
             }))}
             activeKey={categoryKey}
             onSelect={selectCategory}
@@ -1062,63 +932,22 @@ function Catalog({
         <div className="fcb-editor-primary fcb-equipment-primary min-w-0">
           <section className="fcb-panel fcb-equipment-catalog">
             <div className="fcb-panel-body">
-              <div className="fcb-equipment-search">
-                <div
-                  className="fcb-global-equipment-search"
-                  ref={searchContainer}
-                >
+              <div className="fcb-equipment-search" ref={catalogHeader} tabIndex={-1}>
+                <label className="fcb-library-search">
+                  <Icon name="search" />
                   <input
                     type="search"
                     className="fcb-input"
-                    aria-label="Search all equipment"
-                    aria-controls="fcb-global-equipment-results"
-                    aria-expanded={searchOpen && Boolean(search.trim())}
-                    placeholder="Search all equipment…"
+                    aria-label={activeCategory.all ? "Search all equipment" : "Search " + activeCategory.label}
+                    placeholder="Search…"
                     value={search}
-                    onFocus={() => {
-                      if (search.trim()) setSearchOpen(true);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setSearchOpen(false);
-                        event.currentTarget.focus();
-                      }
-                    }}
-                    onChange={(event) => {
-                      setSearch(event.target.value);
-                      setSearchOpen(Boolean(event.target.value.trim()));
-                    }}
+                    onChange={(event) => setFilter({ search: event.target.value })}
                   />
-                  {searchOpen && search.trim() && (
-                    <GlobalEquipmentSearchResults
-                      page={activeSearchResult?.page ?? null}
-                      loading={
-                        search.trim() !== debouncedSearch ||
-                        activeSearchResult === null ||
-                        activeSearchResult.key !== searchResultKey
-                      }
-                      refreshing={searchRefreshing}
-                      refreshError={searchRefreshError}
-                      error={activeSearchResult?.error ?? null}
-                      busy={busy}
-                      basePending={basePending}
-                      ownedCounts={ownedCounts}
-                      onInspect={inspectItem}
-                      onAdd={addMagicItem}
-                      onRetry={() => {
-                        setSearchRefreshError(null);
-                        setSearchRequest((request) => request + 1);
-                      }}
-                      onRefreshRetry={() =>
-                        setSearchRefreshAttempt((attempt) => attempt + 1)
-                      }
-                    />
-                  )}
-                </div>
+                </label>
                 {onCustomItem && (
                   <button
                     type="button"
-                    className="fcb-button fcb-equipment-custom-button"
+                    className="fcb-button fcb-equipment-custom-button fcb-add-action"
                     onClick={onCustomItem}
                     title="Make an item of your own, starting from something in the book"
                   >
@@ -1127,117 +956,77 @@ function Catalog({
                   </button>
                 )}
               </div>
-              <div className="fcb-equipment-filters grid grid-cols-2 items-end gap-2 mb-3 lg:grid-cols-5">
-                <label className="fcb-field-label">Type
-                  <select className="fcb-input block w-full" value={equipmentKind} onChange={event => setEquipmentKind(event.target.value)}>
-                    <option value="">All</option>
-                    {["Simple weapon", "Martial weapon", "Light armor", "Medium armor", "Heavy armor", "Shield", "Tools", "Musical Instruments"].map(value => <option key={value}>{value}</option>)}
-                  </select>
-                </label>
-                <label className="fcb-field-label">Rarity
-                  <select className="fcb-input block w-full" value={rarity} onChange={event => setRarity(event.target.value)}>
-                    <option value="">All</option>
-                    {["Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact"].map(value => <option key={value}>{value}</option>)}
-                  </select>
-                </label>
-                <label className="fcb-field-label">Proficiency
-                  <select className="fcb-input block w-full" value={proficiency} onChange={event => setProficiency(/** @type {"" | "proficient" | "not-proficient"} */ (event.target.value))}>
-                    <option value="">All</option>
-                    <option value="proficient">Proficient</option>
-                    <option value="not-proficient">Not proficient</option>
-                  </select>
-                </label>
-                <ItemSortSelect value={sort} onChange={setSort} />
-                <label className="fcb-field-label">Max price (gp)
-                  <input type="number" min="0" step="0.01" className="fcb-input block w-full" placeholder="Any price" value={priceCeiling} onChange={event => setPriceCeiling(event.target.value)} />
-                </label>
-              </div>
+              <ListFilters
+                summary={page ? <><strong>{page.total.toLocaleString()}</strong> {page.total === 1 ? "item" : "items"}</> : pageError ? null : "Loading…"}
+                count={filterCount}
+                hasSearch={Boolean(search)}
+                onClear={clearFilters}
+              >
+                <div className="fcb-equipment-filters">
+                  <label className="fcb-field-label">Type
+                    <select className="fcb-input block w-full" value={equipmentKind} onChange={event => setFilter({ equipmentKind: event.target.value })}>
+                      <option value="">All</option>
+                      {["Simple weapon", "Martial weapon", "Light armor", "Medium armor", "Heavy armor", "Shield", "Tools", "Musical Instruments"].map(value => <option key={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <label className="fcb-field-label">Rarity
+                    <select className="fcb-input block w-full" value={rarity} onChange={event => setFilter({ rarity: event.target.value })}>
+                      <option value="">All</option>
+                      {["Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact"].map(value => <option key={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <label className="fcb-field-label">Proficiency
+                    <select className="fcb-input block w-full" value={proficiency} onChange={event => setFilter({ proficiency: event.target.value })}>
+                      <option value="">All</option>
+                      <option value="proficient">Proficient</option>
+                      <option value="not-proficient">Not proficient</option>
+                    </select>
+                  </label>
+                  <ItemSortSelect value={sort} onChange={(sort) => setFilter({ sort })} />
+                  <label className="fcb-field-label">Max price (gp)
+                    <input type="number" min="0" step="0.01" className="fcb-input block w-full" placeholder="Any price" value={priceCeiling} onChange={event => setFilter({ priceCeiling: event.target.valueAsNumber < 0 ? "0" : event.target.value })} />
+                  </label>
+                </div>
+              </ListFilters>
               {baseError && <p className="fcb-alert mb-3">{baseError}</p>}
               <div
-                className="fcb-scroll-panel fcb-mobile-list-panel fcb-equipment-results rounded border border-[var(--fcb-border-soft)]"
+                className="fcb-scroll-panel fcb-mobile-list-panel fcb-equipment-results"
                 ref={registerPrimaryScroll}
               >
-                <table className="fcb-table fcb-mobile-list-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Source</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page?.items.map((item) => (
-                      <tr
-                        key={item.id}
-                        className={
-                          inspected === item.id
-                            ? "fcb-row-inspected"
-                            : ""
-                        }
-                      >
-                        <td data-label="Item">
-                          <InspectableItemButton
-                            elementId={item.id}
-                            onInspect={inspectItem}
-                            className="block w-full text-left"
-                          >
-                            <EquipmentName item={item} />
-                            {customItemIds?.has(item.id) && <CustomBadge />}
-                            {ownedCounts.has(item.id) && (
-                              <span className="fcb-owned-badge">
-                                ×{ownedCounts.get(item.id)} owned
-                              </span>
-                            )}
-                          </InspectableItemButton>
-                          <EquipmentSummary item={item} />
-                        </td>
-                        <td
-                          className="text-xs text-[var(--fcb-text-muted)]"
-                          data-label="Source"
-                        >
-                          {sourceLabel(item.source)}
-                        </td>
-                        <td
-                          className="text-right fcb-mobile-list-actions"
-                          data-label="Actions"
-                        >
-                          <span className="inline-flex items-center justify-end gap-1">
-                            <InformationButton
-                              elementId={item.id}
-                              label={item.name}
-                              onInspect={inspectItem}
-                            />
-                            <button
-                              disabled={busy || Boolean(basePending)}
-                              aria-label={`Add ${item.name}`}
-                              onClick={() =>
-                                needsBase ? addMagicItem(item) : onAdd(item, 1)
-                              }
-                              className="fcb-button"
-                            >
-                              <Icon name="add" />
-                              {basePending === item.id ? "Adding…" : "Add"}
-                            </button>
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {pageError && (
+                  <div role="alert" className="fcb-alert">
+                    {pageError} <button className="fcb-button" onClick={() => setRetry((value) => value + 1)}>Retry</button>
+                  </div>
+                )}
+                {page?.items.length > 0 && (
+                  <EquipmentResults
+                    items={page.items}
+                    inspected={preview?.id}
+                    ownedCounts={ownedCounts}
+                    customItemIds={customItemIds}
+                    inspectItem={inspectItem}
+                    busy={busy}
+                    basePending={basePending}
+                    onAdd={(item) => needsBase ? addMagicItem(item) : onAdd(item, 1)}
+                  />
+                )}
+                {page?.total === 0 && (
+                  <p className="fcb-empty-copy p-3">No matching equipment.</p>
+                )}
               </div>
-              {page && page.total > 100 && (
-                <div className="fcb-toolbar mt-3 text-sm text-[var(--fcb-text-muted)]">
+              {page && page.total > PAGE_SIZE && (
+                <div className="fcb-equipment-pager">
                   <button
                     disabled={skip === 0}
-                    onClick={() => setSkip(Math.max(0, skip - 100))}
+                    onClick={() => goToPage(Math.max(0, skip - PAGE_SIZE))}
                     className="fcb-button"
                   >
-                    Prev
+                    Previous
                   </button>
-                  {skip + 1}-{Math.min(skip + 100, page.total)} of {page.total}
+                  {skip + 1}-{Math.min(skip + PAGE_SIZE, page.total)} of {page.total}
                   <button
-                    disabled={skip + 100 >= page.total}
-                    onClick={() => setSkip(skip + 100)}
+                    disabled={skip + PAGE_SIZE >= page.total}
+                    onClick={() => goToPage(skip + PAGE_SIZE)}
                     className="fcb-button"
                   >
                     Next
@@ -1254,10 +1043,10 @@ function Catalog({
               key={baseItem.id}
               item={baseItem}
               slot={baseSlot}
+              onCancel={() => setBaseItem(null)}
               busy={busy}
               onAdd={async (...args) => {
-                await onAdd(...args);
-                setBaseItem(null);
+                if (await onAdd(...args)) setBaseItem(null);
               }}
             />
             <DescriptionPanel
@@ -1271,7 +1060,8 @@ function Catalog({
         ) : (
           <DescriptionPanel
             {...descriptionPanelProps}
-            elementId={inspected}
+            elementId={preview?.id}
+            hideEmptyOnMobile
             placeholder="Equipment"
             returnLabel="Back to equipment"
             detailsLabel="Equipment details"
@@ -1302,115 +1092,83 @@ export function ItemSortSelect({ value, onChange }) {
   );
 }
 
-export function GlobalEquipmentSearchResults({
-  page,
-  loading,
-  refreshing = false,
-  refreshError = null,
-  error,
+export function EquipmentResults({
+  items,
+  inspected,
   busy,
   basePending,
   ownedCounts,
-  onInspect,
+  customItemIds,
+  inspectItem,
   onAdd,
-  onRetry,
-  onRefreshRetry,
 }) {
   return (
-    <div
-      id="fcb-global-equipment-results"
-      className="fcb-global-equipment-results"
-      role="region"
-      aria-label="Global equipment search results"
-    >
-      {refreshing && (
-        <p className="fcb-global-equipment-status" role="status">
-          Refreshing equipment…
-        </p>
-      )}
-      {refreshError && (
-        <div className="fcb-global-equipment-status" role="alert">
-          <p>Could not refresh equipment: {refreshError}</p>
-          <button
-            type="button"
-            className="fcb-button mt-2"
-            onClick={onRefreshRetry}
+    <table className="fcb-table fcb-mobile-list-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Source</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr
+            key={item.id}
+            className={
+              inspected === item.id
+                ? "fcb-row-inspected"
+                : ""
+            }
           >
-            Retry
-          </button>
-        </div>
-      )}
-      {loading && (
-        <p className="fcb-global-equipment-status" role="status">
-          Searching all equipment…
-        </p>
-      )}
-      {!page && error ? (
-        <div className="fcb-global-equipment-status" role="alert">
-          <p>{error}</p>
-          <button
-            type="button"
-            className="fcb-button mt-2"
-            onClick={onRetry}
-          >
-            Retry
-          </button>
-        </div>
-      ) : !page ? null : page?.items?.length ? (
-        <>
-          <ul className="fcb-global-equipment-list" role="list">
-            {page.items.map((item) => (
-              <li key={item.id} className="fcb-global-equipment-result">
-                <div className="fcb-global-equipment-copy">
-                  <InspectableItemButton
-                    elementId={item.id}
-                    onInspect={onInspect}
-                    className="fcb-global-equipment-name"
-                  >
-                    <EquipmentName item={item} />
-                    {ownedCounts.has(item.id) && (
-                      <span className="fcb-owned-badge">
-                        ×{ownedCounts.get(item.id)} owned
-                      </span>
-                    )}
-                  </InspectableItemButton>
-                  <EquipmentSummary item={item} />
-                  <span className="fcb-global-equipment-source">
-                    {sourceLabel(item.source)}
+            <td data-label="Item">
+              <InspectableItemButton
+                elementId={item.id}
+                onInspect={inspectItem}
+                className="block w-full text-left"
+              >
+                <EquipmentName item={item} />
+                {customItemIds?.has(item.id) && <CustomBadge />}
+                {ownedCounts.has(item.id) && (
+                  <span className="fcb-owned-badge">
+                    ×{ownedCounts.get(item.id)} owned
                   </span>
-                </div>
-                <span className="fcb-global-equipment-actions">
-                  <InformationButton
-                    elementId={item.id}
-                    label={item.name}
-                    onInspect={onInspect}
-                  />
-                  <button
-                    type="button"
-                    className="fcb-button"
-                    aria-label={`Add ${item.name}`}
-                    disabled={busy || Boolean(basePending)}
-                    onClick={() => onAdd(item)}
-                  >
-                    <Icon name="add" />
-                    {basePending === item.id ? "Adding…" : "Add"}
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {page.total > page.items.length && (
-            <p className="fcb-global-equipment-limit">
-              {page.total} matches. Refine your search to see fewer results.
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="fcb-global-equipment-status" role="status">
-          No equipment matches that name.
-        </p>
-      )}
-    </div>
+                )}
+              </InspectableItemButton>
+              <EquipmentSummary item={item} />
+            </td>
+            <td
+              className="text-xs text-[var(--fcb-text-muted)]"
+              data-label="Source"
+            >
+              {sourceLabel(item.source)}
+            </td>
+            <td
+              className="text-right fcb-mobile-list-actions"
+              data-label="Actions"
+            >
+              <span className="inline-flex items-center justify-end gap-1">
+                <InformationButton
+                  elementId={item.id}
+                  label={item.name}
+                  onInspect={inspectItem}
+                />
+                <button
+                  disabled={busy || Boolean(basePending)}
+                  aria-label={`Add ${item.name}`}
+                  title={`Add ${item.name}`}
+                  onClick={() => onAdd(item)}
+                  className="fcb-button fcb-add-action"
+                >
+                  <Icon name="add" />
+                  {basePending === item.id ? "Adding…" : "Add"}
+                </button>
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -1418,21 +1176,23 @@ export function GlobalEquipmentSearchResults({
 // adorner on the chosen base (so "+1 weapon" becomes
 // "+1 Longsword"). Only shown when there is a real choice — the catalog adds single-base
 // and baseless items directly. Keyed by item id, so state resets per item.
-function BaseSelector({ item, slot, busy, onAdd }) {
+function BaseSelector({ item, slot, busy, onAdd, onCancel }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (item.mobile) dialog.current?.showModal();
+  }, [item.mobile]);
   const options = item.options;
   const [baseId, setBaseId] = useState(() => options[0]?.id ?? "");
   const label = slot === "weapon" ? "weapon" : "armor";
-  const baseLabel = (option) => (option ? baseOptionLabel(option, options) : null);
+  const base = options.find((option) => option.id === baseId);
 
-  return (
+  const picker = (
     <section className="fcb-panel">
       <header className="fcb-panel-header">
-        <div>
-          <h2 className="fcb-panel-title">Base {label}</h2>
-          <p className="fcb-panel-subtitle">
-            Choose the base {label} {item.name} enhances.
-          </p>
-        </div>
+        <h2 className="fcb-panel-title">{item.name}</h2>
+        <button type="button" className="fcb-icon-button" onClick={onCancel} aria-label="Cancel item selection" title="Cancel">
+          <Icon name="close" />
+        </button>
       </header>
       <div className="fcb-panel-body">
         <label className="fcb-field-label block">
@@ -1444,29 +1204,28 @@ function BaseSelector({ item, slot, busy, onAdd }) {
           >
             {options.map((o) => (
               <option key={o.id} value={o.id}>
-                {baseOptionLabel(o, options)} — {o.equipmentKind ?? o.category} · {o.displayPrice}
+                {baseOptionLabel(o, options)}
               </option>
             ))}
           </select>
         </label>
-        <EquipmentSummary item={options.find(option => option.id === baseId) ?? {}} />
+        {base && <EquipmentSummary item={base} />}
         <button
           className="fcb-button fcb-button-primary mt-3"
-          disabled={busy || !baseId}
-          onClick={() =>
-            onAdd(
-              item,
-              1,
-              baseId,
-              baseLabel(options.find((o) => o.id === baseId)),
-            )
-          }
+          disabled={busy || !base}
+          onClick={() => onAdd(item, 1, baseId, baseOptionLabel(base, options))}
         >
           <Icon name="add" />
           Add to inventory
         </button>
       </div>
     </section>
+  );
+  if (!item.mobile) return picker;
+  return (
+    <dialog className="fcb-content-dialog" ref={dialog} aria-label={"Base " + label} onClose={onCancel}>
+      {picker}
+    </dialog>
   );
 }
 
@@ -1497,6 +1256,14 @@ function Inventory({
   // The record behind the description panel, so it can read under the record's own name.
   const [inspectedRecord, setInspectedRecord] = useState(null);
   const [coinDraft, setCoinDraft] = useState({});
+  const [gearOpen, setGearOpen] = useState(false);
+  const gearId = useId();
+  const [inventorySearch, setInventorySearch] = useState("");
+  const query = inventorySearch.trim().toLowerCase();
+  const visibleItems = query ? inventory.items.filter((item) =>
+    [item.name, item.baseName, item.defaultName, item.type, item.category, item.storage, item.notes]
+      .some((value) => value?.toLowerCase().includes(query)),
+  ) : inventory.items;
   const [gearName, setGearName] = useState("");
   const [gearAmount, setGearAmount] = useState(1);
   const coins = { ...inventory.coins, ...coinDraft };
@@ -1546,14 +1313,47 @@ function Inventory({
           {/* The scroll region is inset by the body's padding, so its
               scrollbar never reaches the panel's rounded corners. */}
           <div className="fcb-inventory-scroll" ref={registerPrimaryScroll}>
+          <div className="fcb-inventory-tools">
+            <label className="fcb-library-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                className="fcb-input"
+                value={inventorySearch}
+                aria-label="Search inventory"
+                placeholder="Search inventory…"
+                onChange={(event) => setInventorySearch(event.target.value)}
+              />
+            </label>
+            {query && (
+              <strong role="status" aria-label="Matching items">
+                {visibleItems.reduce((total, item) => total + item.amount, 0)}
+              </strong>
+            )}
+            {onAddGear && (
+              <button
+                className="fcb-button fcb-add-action"
+                type="button"
+                aria-expanded={gearOpen}
+                aria-controls={gearId}
+                onClick={() => setGearOpen(!gearOpen)}
+              >
+                <Icon name="add" /> Gear
+              </button>
+            )}
+          </div>
           {onAddGear && (
             <form
+              id={gearId}
+              hidden={!gearOpen}
               className="fcb-inventory-quick-gear"
               aria-label="Add a simple item"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (gearName.trim() === "") return;
-                void Promise.resolve(onAddGear(gearName, gearAmount)).then(() => {
+                void Promise.resolve(onAddGear(gearName, gearAmount)).then((added) => {
+                  if (!added) return;
+                  setInventorySearch("");
                   setGearName("");
                   setGearAmount(1);
                 });
@@ -1590,7 +1390,7 @@ function Inventory({
               </button>
             </form>
           )}
-          <div className="rounded border border-[var(--fcb-border-soft)]">
+          <div>
             <table className="fcb-table fcb-inventory-table">
               <thead>
                 <tr>
@@ -1602,10 +1402,10 @@ function Inventory({
                 </tr>
               </thead>
               <tbody>
-                {inventory.items.map((item) => (
+                {visibleItems.map((item) => (
                   <tr
                     key={item.identifier}
-                    className={`${flashIds.has(item.identifier) ? "is-flash" : ""} ${inspected === (item.displayElementId ?? item.itemId) ? "fcb-row-inspected" : ""}`}
+                    className={`${flashIds.has(item.identifier) ? "is-flash" : ""} ${inspectedRecord === item.identifier ? "fcb-row-inspected" : ""}`}
                   >
                     <td data-label="Item">
                       <div className="fcb-inventory-item-header">
@@ -1727,10 +1527,10 @@ function Inventory({
                     </td>
                   </tr>
                 ))}
-                {inventory.items.length === 0 && (
+                {visibleItems.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-[var(--fcb-text-faint)]">
-                      Inventory is empty - add gear from the Equipment catalog.
+                      {query ? "No matching items." : "Add gear here or browse Equipment."}
                     </td>
                   </tr>
                 )}
@@ -1803,7 +1603,8 @@ function Inventory({
 
       <DescriptionPanel
         {...descriptionPanelProps}
-        elementId={inspected}
+        elementId={describedRecord ? inspected : null}
+        hideEmptyOnMobile
         placeholder="Inventory"
         returnLabel="Back to inventory"
         detailsLabel="Inventory item details"

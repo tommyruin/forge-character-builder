@@ -44,6 +44,26 @@ describe('character collection card actions', () => {
 });
 
 describe('character collection refresh', () => {
+  it.each([true, false])('reads a stored summary after pending autosaves only when autosave is %s', async (autosave) => {
+    const record = { id: 'example', name: 'Fern', level: 1, race: 'Elf' };
+    h.stored = [record];
+    h.api.characters.getAutosaveEnabled = () => autosave;
+    h.api.characters.flushPendingSaves = vi.fn(async () => {
+      await Promise.resolve();
+      record.race = 'Dwarf';
+    });
+    try {
+      await mount(createElement(CharacterList, { active: true, onOpen: () => {} }));
+      await settle();
+      expect(h.api.characters.flushPendingSaves).toHaveBeenCalledTimes(autosave ? 1 : 0);
+      expect(document.body.textContent).toContain(autosave ? 'Dwarf' : 'Elf');
+    } finally {
+      h.stored = [];
+      delete h.api.characters.getAutosaveEnabled;
+      delete h.api.characters.flushPendingSaves;
+    }
+  });
+
   it('re-reads the characters when the hidden list is shown again', async () => {
     const list = (active) => createElement(CharacterList, { active, onOpen: () => {} });
     const { root } = await mount(list(true));

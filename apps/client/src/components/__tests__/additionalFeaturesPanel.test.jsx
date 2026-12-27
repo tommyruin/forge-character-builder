@@ -97,7 +97,7 @@ describe('Additional features sub-tab', () => {
   });
 
   it('leaves the character save bar off the features sub-tab', () => {
-    expect(manage).toMatch(/subTab !== 'features'/);
+    expect(manage).toContain("['character', 'notes', 'allies', 'backstory'].includes(subTab)");
   });
 });
 

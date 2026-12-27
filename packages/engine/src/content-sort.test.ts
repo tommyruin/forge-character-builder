@@ -43,6 +43,23 @@ describe("contentElements sort order", () => {
     expect(ids(query({ sort: "nonsense" }))).toEqual(expected);
   });
 
+  it("ranks exact names and prefixes before related records across library pages", () => {
+    const library = syntheticLibrary();
+    const add = (name: string, id: string, source = "Test") => {
+      library.byId.set(id, { ...library.byId.get("ID_T_BOW")!, identity: { id, name, source, type: "Spell" } });
+    };
+    add("A bow", "related");
+    add("Bow mastery", "prefix");
+    add("A technical helper", "bow_helper", "Internal");
+    add("A generated helper", "ID_TEST_INTERNAL_ITEM_PROXY");
+    const methods = createEngineMethodHandlers(new CharacterService(undefined, library), library);
+    const lookup = (skip: number, sort?: "name") => ids(methods.contentElements!({ search: "BOW", take: 2, skip, sort }) as Page);
+    expect(lookup(0)).toEqual(["ID_T_BOW", "prefix"]);
+    expect(lookup(2)).toEqual(["related", "bow_helper"]);
+    expect(lookup(0, "name")).toEqual(["related", "bow_helper"]);
+    expect(ids(methods.contentElements!({ take: 1 }) as Page)).toEqual(["related"]);
+  });
+
   it("sorts by source display name, then name", () => {
     expect(ids(query({ sort: "source" }))).toEqual([
       "ID_T_APPLE_A", "ID_T_MACE_1", "ID_T_ZEBRA", // Alpha Book

@@ -8,6 +8,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Review a character, its copy name and bundled files before importing it. Confirm homebrew pack replacements explicitly.
+- Inspect the file list and counts by rule type before installing or replacing a source.
+- See the next required Build section and open the checklist on a phone.
+- Use a standard die, custom expression or recent roll in Play.
+- Open the active character directly in Play with the #play link.
+
+- Jump between numbered sheet pages and see the latest roll while scrolling on a phone.
+- See remaining hit dice and spell slots in Play, plus tracked uses and optional section totals in Manage.
+
+- Choose a rules version when creating a character and search saved characters.
+- Browse the library by edition, with live counts for spells, items and feats.
+- Assign the standard array or roll 3d6 as well as 4d6, with score swaps and totals.
+- Print companion pages for all eight 2014 mounts and the seven available 2024 mounts on the full sheet.
+- Inventory search includes original names, storage and notes. Totals include stack quantities.
+- Adjust ability scores with buttons that respect the point-buy budget.
 - Shillelagh can be added to the attack table from the Manage tab's
   suggestions: a club or quarterstaff attack with the spellcasting ability
   and the spell's die (d8, or d8 to 2d6 by level in the 2024 rules).
@@ -51,6 +66,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Browse species, classes and backgrounds with themed emblems. Imported variants share artwork with the most specific matching family. Choices without a clear match use the category symbol. Long lists and phone screens use compact rows.
+- Search by name, detail or source. When every visible option comes from one book, its name appears once above the choices.
+- Character cards show an initial until you add a portrait.
+- Homebrew opens with the actions available before choosing a pack. The editor and its save status appear once a pack is open.
+
+- Active selections, list rows and editable fields are easier to distinguish.
+  Build groups multiple creation actions under Add and tracks required choices.
+- Equipment and spell choices show live counts and fold extra filters away.
+  Equipment search covers every page and retains its place across Inventory visits.
+  On phones the base weapon or armor picker opens in a dialog.
+- Compare draft scores across entry methods in Build. An exact standard array
+  reopens with swap controls, including when originally entered by hand.
 - API: `ContentElementsQueryDto` declares every field the engine reads (type,
   source, search, paging, ruleset and the equipment scope) and no longer
   accepts other keys; the request on the wire is unchanged. `skip`/`take` are
@@ -110,6 +137,26 @@ project uses [Semantic Versioning](https://semver.org/).
   written.
 
 ### Fixed
+
+- Returning to Characters immediately after editing now shows the latest autosaved details on the card.
+
+- Build counts every required slot, keeps uncommitted ability scores across tabs and ignores late option lists.
+- Reading or choosing an option keeps the desktop checklist and next action in the side panel. Opening a language slot preserves the surrounding card and header.
+- Navigation tabs fill the bar. Source groups, optional rules, features and equipment use simpler lists with fewer inset borders.
+- Switching between 3d6 and 4d6 keeps each set of rolls and assignments.
+- Creating a character with a deleted name starts with fresh Play data.
+- Rules and Play shortcuts work in an open builder. Long filenames wrap on phones and unchanged sources keep their cached files.
+- Recasting keeps concentration visible. Undo respects later changes to hit points and resources.
+- Characters without a hit point maximum no longer show death saves.
+- Keyboard users can move between dialog actions without tabbing into the underlying page.
+
+- Applying a name or appearance suggestion saves only the previewed fields. Other edits stay available when switching tabs.
+- Resting in Manage also updates Play. The workspace shows current HP and roll buttons account for exhaustion.
+- Sheet controls stay clear of the page. Zooming and regenerating keep the reader's place.
+
+- Creating a character protects an existing character of the same name.
+- A pending autosave cannot recreate a character after deletion.
+- Exact names appear before generated adjustment records in library searches.
 
 - A Cleric's or Druid's prepared spells are kept when any other choice
   changes; they were cleared.

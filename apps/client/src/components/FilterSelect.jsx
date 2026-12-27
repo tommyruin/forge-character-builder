@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 // Drop-in replacement for a filter <select>. Options may carry a `style`
@@ -20,6 +20,8 @@ export default function FilterSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
+  const menuId = useId();
+  const triggerRef = useRef(null);
   const rootRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -73,6 +75,28 @@ export default function FilterSelect({
     };
   }, [open]);
 
+  const placed = open && !!position;
+  useLayoutEffect(() => {
+    if (!placed) return;
+    const menu = menuRef.current;
+    const selected = menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('button');
+    selected?.focus();
+  }, [placed]);
+
+  const navigate = (event) => {
+    const buttons = [...menuRef.current.querySelectorAll('button')];
+    const index = buttons.indexOf(event.target);
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    buttons[(next + buttons.length) % buttons.length]?.focus();
+  };
+
   const current = options.find((option) => option.value === value) ?? null;
 
   const menu =
@@ -81,6 +105,9 @@ export default function FilterSelect({
           <ul
             className="fcb-filter-select-menu"
             role="listbox"
+            id={menuId}
+            aria-label={placeholder}
+            onKeyDown={navigate}
             ref={menuRef}
             style={{
               left: position.left,
@@ -95,10 +122,12 @@ export default function FilterSelect({
                 <button
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={option.value === value}
                   className={`fcb-filter-select-option ${option.value === value ? 'is-selected' : ''}`}
                   style={option.style}
                   onClick={() => {
+                    triggerRef.current?.focus({ preventScroll: true });
                     onChange(option.value);
                     setOpen(false);
                   }}
@@ -120,6 +149,15 @@ export default function FilterSelect({
       <button
         type="button"
         className="fcb-select fcb-filter-select-trigger"
+        ref={triggerRef}
+        title={current?.label ?? placeholder}
+        aria-controls={open ? menuId : undefined}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-testid={testId}
@@ -127,7 +165,7 @@ export default function FilterSelect({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="fcb-filter-select-value" style={current?.style}>
-          {current ? current.label : placeholder}
+          {current ? (current.shortLabel ?? current.label) : placeholder}
         </span>
         <span className="fcb-filter-select-caret" aria-hidden="true">
           ▾

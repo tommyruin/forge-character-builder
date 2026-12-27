@@ -14,6 +14,7 @@ const { characters } = vi.hoisted(() => ({
     setTrackerTracked: vi.fn(),
     setResourceSwitch: vi.fn(),
     rest: vi.fn(),
+    playSheet: vi.fn(),
     saveManualTracker: vi.fn(),
     deleteManualTracker: vi.fn(),
   },
@@ -21,6 +22,7 @@ const { characters } = vi.hoisted(() => ({
 
 vi.mock("../../../api", () => ({ api: { characters } }));
 
+import { createPlayStore } from "../../../play/playStore";
 import ResourcesPanel from "../manage/ResourcesPanel.jsx";
 import { WorkspaceContext } from "../../WorkspaceContext";
 import { splitTrackers, trackerCardView, switchNote } from "../manage/resourcesModel.js";
@@ -80,6 +82,16 @@ beforeEach(() => {
   characters.setResourceSwitch.mockImplementation(async (_id, name, on) => {
     resources.switches.find((entry) => entry.name === name).on = on;
     return {};
+  });
+  workspace.playStore = createPlayStore("Ada", { get: async () => null, put: vi.fn(), delete: vi.fn() });
+  characters.playSheet.mockResolvedValue({
+    slots: [{ level: 1, pool: "spell", max: 2 }],
+    rules: { mode: "2024", exhaustionD20Penalty: 2 },
+    hitDice: [],
+    actions: ["short", "long"].map((rest) => ({
+      id: `rest:${rest}`, label: rest, kind: "rest", options: {}, costs: [], rolls: [],
+      effects: [{ kind: "rest", rest }],
+    })),
   });
   characters.rest.mockImplementation(async () => ({}));
   characters.saveManualTracker.mockImplementation(async () => ({}));
@@ -190,12 +202,20 @@ describe("the Resources page", () => {
     expect(characters.setTrackerUsed).toHaveBeenLastCalledWith("Ada", "wand", 2);
   });
 
-  it("takes a short rest and a long rest", async () => {
+  it("keeps tracker and Play recovery together through both rests and Undo", async () => {
     await render();
+    const store = workspace.playStore;
+    await store.hydrate();
+    store.update((state) => ({ ...state, hp: 3, tempHp: 2, slotsUsed: { "spell:1": 1 } }));
     await click(byText("Short rest"));
     expect(characters.rest).toHaveBeenLastCalledWith("Ada", "short");
+    expect(store.getSnapshot().state).toMatchObject({ hp: 3, tempHp: 2 });
     await click(byText("Long rest"));
     expect(characters.rest).toHaveBeenLastCalledWith("Ada", "long");
+    expect(store.getSnapshot().state).toMatchObject({ hp: null, tempHp: 0 });
+    expect(store.getSnapshot().state.slotsUsed).toEqual({});
+    store.revert(store.getSnapshot().undo.actionId);
+    expect(store.getSnapshot().state).toMatchObject({ hp: 3, tempHp: 2, slotsUsed: { "spell:1": 1 } });
   });
 
   it("lists the switches and turns one on and off", async () => {

@@ -3,6 +3,7 @@ import { api } from '../../../api';
 import { useWorkspace } from '../../WorkspaceContext';
 import Modal from '../../Modal';
 import Icon from '../../Icon';
+import ListFilters from '../../ListFilters';
 import {
   InformationButton,
   InspectableItemButton,
@@ -253,7 +254,7 @@ export default function SpellBrowser({
 
   const visible = activeLevelSpells.filter(
     (spell) =>
-      spell.name.toLowerCase().includes(filter.toLowerCase()) &&
+      spell.name.toLowerCase().includes(filter.trim().toLowerCase()) &&
       (schoolFilter === '' || spell.school === schoolFilter) &&
       (sourceFilter === '' || spell.source === sourceFilter),
   );
@@ -398,49 +399,66 @@ export default function SpellBrowser({
       </div>
 
       {(showTextFilter || showSchoolFilter || showSourceFilter) && (
-        <div className="fcb-toolbar mb-3 flex-wrap">
+        <div>
           {showTextFilter && (
-            <input
-              className="fcb-input"
-              placeholder="Filter spells…"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
+            <label className="fcb-library-search block mb-2">
+              <Icon name="search" />
+              <input
+                type="search"
+                className="fcb-input"
+                aria-label="Filter spells"
+                placeholder="Filter spells…"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </label>
           )}
-          {(showSchoolFilter || showSourceFilter) && (
-            <div className="fcb-spell-filter-row">
-              {showSchoolFilter && (
-                <select
-                  className="fcb-select"
-                  aria-label="Filter by school"
-                  value={schoolFilter}
-                  onChange={(e) => setSchoolFilter(e.target.value)}
-                >
-                  <option value="">All schools</option>
-                  {schoolOptions.map((school) => (
-                    <option key={school} value={school}>
-                      {school}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {showSourceFilter && (
-                <select
-                  className="fcb-select"
-                  aria-label="Filter by source"
-                  value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value)}
-                >
-                  <option value="">All sources</option>
-                  {sourceOptions.map((source) => (
-                    <option key={source} value={source}>
-                      {sourceLabel(source, 'Built in')}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
+          <ListFilters
+            key={rule.identifier}
+            summary={<><strong>{visible.length}</strong> of {activeLevelSpells.length} spells</>}
+            count={[schoolFilter, sourceFilter].filter(Boolean).length}
+            hasSearch={Boolean(filter)}
+            onClear={() => {
+              setFilter('');
+              setSchoolFilter('');
+              setSourceFilter('');
+            }}
+          >
+            {(showSchoolFilter || showSourceFilter) && (
+              <div className="fcb-spell-filter-row">
+                {showSchoolFilter && (
+                  <select
+                    className="fcb-select"
+                    aria-label="Filter by school"
+                    value={schoolFilter}
+                    onChange={(e) => setSchoolFilter(e.target.value)}
+                  >
+                    <option value="">All schools</option>
+                    {schoolOptions.map((school) => (
+                      <option key={school} value={school}>
+                        {school}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {showSourceFilter && (
+                  <select
+                    className="fcb-select"
+                    aria-label="Filter by source"
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                  >
+                    <option value="">All sources</option>
+                    {sourceOptions.map((source) => (
+                      <option key={source} value={source}>
+                        {sourceLabel(source, 'Built in')}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </ListFilters>
         </div>
       )}
 

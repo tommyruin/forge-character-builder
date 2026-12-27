@@ -37,7 +37,7 @@ describe('PdfCanvasViewer cleanup', () => {
       /for \(let pageNumber = 1; pageNumber <= loadedDoc\.numPages; pageNumber\+\+\)/,
     );
     expect(source).toMatch(
-      /const scrollTop = container\.scrollTop;[\s\S]*container\.replaceChildren\([\s\S]*container\.scrollTop = scrollTop;/,
+      /const position = pageAnchor\(container\);[\s\S]*container\.replaceChildren\([\s\S]*container\.scrollTop = page\.offsetTop \+ position\.fraction \* page\.offsetHeight;/,
     );
   });
 

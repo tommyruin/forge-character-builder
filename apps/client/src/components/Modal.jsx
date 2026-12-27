@@ -1,7 +1,8 @@
 // Centered explanation/confirmation dialog. Renders nothing when closed; Escape or the
 // backdrop dismisses. Keep children to short explanatory content + action rows.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Icon from './Icon';
+import { moveDialogFocus } from './dialogFocus';
 
 // A dialog's action row (Cancel, Add, Save changes). It sticks to the bottom of the dialog's one
 // scroll area, so the buttons stay in view on a long form; the body keeps room above it, so a field
@@ -23,10 +24,33 @@ export default function Modal({
   footer = null,
   size = 'default',
 }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const node = dialog.current;
+    const previous = document.activeElement;
+    if (!node.contains(previous)) {
+      (node.querySelector('[data-dialog-initial-focus]') ?? node).focus({ preventScroll: true });
+    }
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected && !node.contains(previous)) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      const node = dialog.current;
+      if (!node || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active !== document.body && !node.contains(active)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+      moveDialogFocus(node, e);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -43,6 +67,8 @@ export default function Modal({
       onClick={onClose}
     >
       <div
+        ref={dialog}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -51,7 +77,7 @@ export default function Modal({
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="fcb-panel-title">{title}</h3>
-          <button onClick={onClose} className="fcb-icon-button" aria-label="Close dialog"><Icon name="close" /></button>
+          <button type="button" onClick={onClose} className="fcb-icon-button" aria-label="Close dialog"><Icon name="close" /></button>
         </div>
         {/* Cap the dialog at 90vh and scroll the body so tall content stays reachable on
             short/phone viewports (the header + close button stay pinned). */}

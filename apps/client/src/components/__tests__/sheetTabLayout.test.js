@@ -25,17 +25,16 @@ const cacheSource = readFileSync(
 );
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
 
-describe('SheetTab floating controls', () => {
-  it('gives the sheet its full height with no header row', () => {
-    // The sheet is the content: its controls float over the page rather than
-    // costing a full-width bar above it.
+describe('SheetTab controls', () => {
+  it('omits the redundant sheet title', () => {
     expect(source).not.toContain('fcb-sheet-header');
     expect(source).not.toContain('fcb-sheet-title');
     expect(source).not.toContain('fcb-panel-header');
   });
 
-  it('keeps every sheet action available in the floating toolbar', () => {
-    expect(source).toContain('fcb-sheet-float');
+  it('keeps every sheet action available in the toolbar', () => {
+    expect(source).toContain('fcb-sheet-tools');
+    expect(source).toContain('aria-label="Go to page"');
     expect(source).toContain('fcb-sheet-zoom');
     expect(source).toContain("'Regenerate character sheet'");
     expect(source).toContain("'Generating character sheet'");
@@ -51,16 +50,10 @@ describe('SheetTab floating controls', () => {
     expect(source).not.toContain('<svg');
   });
 
-  it('floats the toolbar over the top right of the canvas', () => {
-    expect(css).toMatch(
-      /\.fcb-sheet-float\s*\{[^}]*position:\s*absolute;[^}]*top:[^}]*right:/s,
-    );
-    // It must sit above the canvas and stay put while the sheet scrolls.
-    expect(css).toMatch(/\.fcb-sheet-float\s*\{[^}]*z-index:/s);
-    expect(css).toMatch(
-      /\.fcb-sheet-tab\s*\{[^}]*position:\s*relative;/s,
-    );
-    expect(source).toContain('fcb-panel-body fcb-sheet-body');
+  it('reserves room for a toolbar outside the scrollable pages', () => {
+    expect(css).toMatch(/\.fcb-sheet-tools\s*\{[^}]*flex:\s*none;/s);
+    expect(source.indexOf('fcb-sheet-tools')).toBeLessThan(source.indexOf('fcb-panel-body fcb-sheet-body'));
+    expect(css).toMatch(/\.fcb-pdf-canvas \.fcb-pdf-page\s*\{[^}]*max-width:\s*none;/s);
   });
 
   it('does not mount or generate hidden sheet views', () => {

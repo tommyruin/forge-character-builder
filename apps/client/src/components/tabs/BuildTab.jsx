@@ -13,8 +13,9 @@ import SectionNav from '../SectionNav';
 import WorkspaceTabLayout from '../WorkspaceTabLayout';
 import Icon from '../Icon';
 import SelectionRuleCard from '../SelectionRuleCard';
-import { hasIncompleteRequiredSelection } from '../selectionRulePresentation';
+import { requiredChoices, suppressesIncompleteSelectionReminder } from '../selectionRulePresentation';
 import AbilityEditor from '../AbilityEditor';
+import AddActions from '../AddActions';
 import DescriptionPanel from '../DescriptionPanel';
 import useMobileDescriptionNavigation from '../../hooks/useMobileDescriptionNavigation';
 import {
@@ -44,11 +45,70 @@ const canCustom = typeof api.characters.saveCustomDraft === 'function';
 const showsUnderFor = (sectionKey) =>
   ['race', 'class', 'feats'].includes(sectionKey) ? sectionKey : 'other';
 
+// Scope the total to required Build choices. Optional picks, unavailable
+// rules and decisions on other tabs do not block this checklist.
+function BuildChecklist({ rows, onSelect }) {
+  return (
+    <div className="fcb-build-progress">
+      {rows.map(({ key, label, rules, done: picked, total: count }) => {
+        const complete = picked === count;
+        const answer = count === 1 && rules.find((r) =>
+          !suppressesIncompleteSelectionReminder(r, { sectionKey: key }))?.selectedElementNames?.[0];
+        return (
+          <button key={key} type="button" onClick={() => onSelect(key)}>
+            <Icon name={complete ? 'check' : 'diamond'} />
+            {label}
+            <strong>{answer || `${picked} / ${count}`}</strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Keep the summary anchored above the reader. Until the user toggles the
+// checklist, give its space to the description when inspecting a choice.
+function BuildProgress({ rows, done, total, onSelect, inspecting }) {
+  const [expanded, setExpanded] = useState(null);
+  const open = expanded ?? !inspecting;
+  return (
+    <section className="fcb-build-summary" aria-label="Required Build choices">
+      <h3 className="fcb-panel-title">
+        <button type="button" className="fcb-progress-title" aria-expanded={open} onClick={() => setExpanded(!open)}>
+          Build choices
+          <strong role="status">{done} / {total}</strong>
+          <Icon name="chevron-down" />
+        </button>
+      </h3>
+      <progress aria-label="Required choices completed" value={done} max={total} />
+      {open && <BuildChecklist rows={rows} onSelect={onSelect} />}
+    </section>
+  );
+}
+
 // BUILD tab: selection rules grouped into sections by rule type (Race / Class /
 // Background / Ability Scores / Languages / Proficiencies / Feats). Rules
 // whose type belongs to no section fall into
 // "Other" so the engine's choices are never hidden.
-export default function BuildTab() {
+// Only keep this small amount of state while another tab is visible. The
+// editor, its library requests, open pickers and dialogs still unmount.
+export default function BuildTab({ visible = true }) {
+  const sectionState = useState('race');
+  const scoreDraft = useState(null);
+  return visible ? <BuildEditor sectionState={sectionState} scoreDraft={scoreDraft} /> : null;
+}
+
+const sectionIcons = {
+  race: 'characters',
+  class: 'swords',
+  background: 'book',
+  abilities: 'roll',
+  languages: 'speech',
+  proficiencies: 'shield',
+  feats: 'feat',
+};
+
+function BuildEditor({ sectionState, scoreDraft }) {
   const {
     id,
     detail,
@@ -62,7 +122,9 @@ export default function BuildTab() {
     resetPrimaryScroll,
     notify,
   } = useWorkspace();
-  const [section, setSection] = useState('race');
+  const [section, setSection] = sectionState;
+  const [showChecklist, setShowChecklist] = useState(false);
+  const [visitedScores, setVisitedScores] = useState(section === 'abilities' || !!scoreDraft[0]);
   const [inspected, setInspected] = useState(null);
   const [addFeatOpen, setAddFeatOpen] = useState(false);
   const [addAsiOpen, setAddAsiOpen] = useState(false);
@@ -134,10 +196,46 @@ export default function BuildTab() {
         types: [],
         rules: groups.other,
       });
-    return list;
+    return list.map((s) => ({
+      ...s,
+      ...requiredChoices(s.rules, { sectionKey: s.key }),
+    }));
   }, [detail, groups, customEntries]);
 
+  const chooseSection = (key) => {
+    setSection(key);
+    setShowChecklist(false);
+    if (key === 'abilities') setVisitedScores(true);
+    setInspected(null);
+    dismissMobileDescription();
+    resetPrimaryScroll();
+  };
   const active = sections.find((s) => s.key === section) ?? sections[0];
+
+  const rows = sections.filter((s) => s.total);
+  const progress = {
+    rows,
+    total: rows.reduce((n, row) => n + row.total, 0),
+    done: rows.reduce((n, row) => n + row.done, 0),
+  };
+  // Keep free navigation, but offer a way forward without hunting through
+  // the scrolling rail. The base scores editor exists even with no ASI rule.
+  const index = sections.indexOf(active);
+  const next = !active.firstMissing && (
+    sections.slice(index + 1).find((s) => s.firstMissing ||
+      (active.key === 'background' && s.key === 'abilities' && !visitedScores)) ??
+    sections.slice(0, index).find((s) => s.firstMissing)
+  );
+
+  const nextButton = next && (
+    <button
+      type="button"
+      className="fcb-button fcb-guide-next"
+      onClick={() => chooseSection(next.key)}
+    >
+      <span className="truncate">Next · {next.label}</span> <Icon name="next" />
+    </button>
+  );
 
   // A custom feat is listed with the other custom entries (Edit and Remove delete its draft),
   // not as a DM grant, whose Remove would only take it off the character.
@@ -202,24 +300,23 @@ export default function BuildTab() {
           ariaLabel="Build sections"
           items={sections.map((s) => ({
             key: s.key,
-            label: s.label,
-            detail: `${s.rules.length} choices`,
+            label: <><Icon name={sectionIcons[s.key] ?? 'spell'} />{s.label}</>,
+            detail: s.total ? (
+              <>
+                <span aria-hidden="true">{s.done} / {s.total}</span>
+                <span className="sr-only">{s.done} of {s.total} chosen</span>
+              </>
+            ) : null,
             /* A rule invalidated by a content update outranks the plain
                "incomplete" dot: red instead of the standard amber. */
             badge: s.rules.some((r) => ruleNeedsRepick(r, pendingMigration)) ? (
               <span className="fcb-tab-dot fcb-tab-dot-repick" />
             ) : (
-              hasIncompleteRequiredSelection(s.rules, {
-                sectionKey: s.key,
-              }) && <span className="fcb-tab-dot" />
+              s.firstMissing && <span className="fcb-tab-dot"><span className="sr-only">Choices remaining</span></span>
             ),
           }))}
           activeKey={active.key}
-          onSelect={(key) => {
-            setSection(key);
-            dismissMobileDescription();
-            resetPrimaryScroll();
-          }}
+          onSelect={chooseSection}
         />
       }
     >
@@ -229,55 +326,75 @@ export default function BuildTab() {
               <h2 className="fcb-panel-title">{active.label}</h2>
             </div>
             <div className="fcb-panel-actions">
-              {active.key === 'abilities' && canGrant && (
-                <button
-                  type="button"
-                  className="fcb-button"
-                  onClick={() => setAddAsiOpen(true)}
-                  title="Grant an ability score improvement (DM / homebrew) — outside the level-up ASIs"
-                >
-                  <Icon name="add" />
-                  ASI
-                </button>
-              )}
-              {active.key === 'feats' && canGrant && (
-                <button
-                  type="button"
-                  className="fcb-button"
-                  onClick={() => setAddFeatOpen(true)}
-                  title="Grant a feat (DM / homebrew) — outside the normal ASI/feat choice"
-                >
-                  <Icon name="add" />
-                  Feat
-                </button>
-              )}
-              {active.key !== 'companion' && canCustom && (
-                <button
-                  type="button"
-                  className="fcb-button"
-                  onClick={() =>
-                    setCustomDialog({
-                      entry: null,
-                      showsUnder: showsUnderFor(active.key),
-                    })
-                  }
-                  title="Make a feature of your own (a boon, a trait, a gift) without writing XML"
-                >
-                  <Icon name="add" />
-                  Custom feature
-                </button>
-              )}
+              <AddActions key={active.key}>
+                {active.key === 'abilities' && canGrant && (
+                  <button
+                    type="button"
+                    className="fcb-button fcb-add-action"
+                    onClick={() => setAddAsiOpen(true)}
+                    title="Grant an ability score improvement (DM / homebrew) — outside the level-up ASIs"
+                  >
+                    <Icon name="add" />
+                    Ability score improvement (ASI)
+                  </button>
+                )}
+                {active.key === 'feats' && canGrant && (
+                  <button
+                    type="button"
+                    className="fcb-button fcb-add-action"
+                    onClick={() => setAddFeatOpen(true)}
+                    title="Grant a feat (DM / homebrew) — outside the normal ASI/feat choice"
+                  >
+                    <Icon name="add" />
+                    Feat
+                  </button>
+                )}
+                {active.key !== 'companion' && canCustom && (
+                  <button
+                    type="button"
+                    className="fcb-button fcb-add-action"
+                    onClick={() =>
+                      setCustomDialog({
+                        entry: null,
+                        showsUnder: showsUnderFor(active.key),
+                      })
+                    }
+                    title="Make a feature of your own (a boon, a trait, a gift) without writing XML"
+                  >
+                    <Icon name="add" />
+                    Custom feature
+                  </button>
+                )}
+              </AddActions>
             </div>
           </header>
           <div
             className="fcb-panel-body fcb-editor-primary"
             ref={registerPrimaryScroll}
           >
-            {active.key === 'abilities' && (
-              <div className="mb-4 space-y-3">
+            {progress.total > 0 && (
+              <div className="fcb-build-guide">
+                <button
+                  type="button"
+                  className="fcb-button fcb-guide-summary"
+                  aria-label={`Build choices, ${progress.done} of ${progress.total} complete`}
+                  aria-expanded={showChecklist}
+                  onClick={() => setShowChecklist(!showChecklist)}
+                >
+                  <span>Choices</span> {progress.done} / {progress.total}
+                  <Icon name="chevron-down" />
+                </button>
+                {nextButton}
+                {showChecklist && <BuildChecklist rows={rows} onSelect={chooseSection} />}
+              </div>
+            )}
+            {(visitedScores || active.key === 'abilities') && (
+              <div className="mb-4 space-y-3" hidden={active.key !== 'abilities'}>
                 <AbilityEditor
+                  key={id}
                   abilities={detail.abilities}
                   generationOption={detail.generationOption}
+                  draftState={scoreDraft}
                   disabled={busy}
                   onSave={(scores) =>
                     run(() => api.characters.setAbilities(id, scores))
@@ -364,7 +481,7 @@ export default function BuildTab() {
               </div>
             )}
 
-            {['race', 'class', 'other'].includes(active.key) && (
+            {['race', 'class', 'other'].includes(active.key) && customIn(active.key).length > 0 && (
               <div className="mb-4">
                 <CustomEntryList
                   entries={customIn(active.key)}
@@ -385,6 +502,7 @@ export default function BuildTab() {
                   key={`${rule.identifier}:${libraryRevision}`}
                   characterId={id}
                   rule={rule}
+                  initiallyOpen={active.firstMissing === rule}
                   disabled={selectionBusy ?? busy}
                   sectionKey={active.key}
                   sectionLabel={active.label}
@@ -400,21 +518,17 @@ export default function BuildTab() {
                       ),
                     )
                   }
-                  onClear={(number = 1) =>
-                    run(() =>
-                      api.characters.clearSelection(
-                        id,
-                        rule.identifier,
-                        number,
-                      ),
-                    )
-                  }
+                  onClear={async (number = 1) => {
+                    await run(() => api.characters.clearSelection(id, rule.identifier, number));
+                    const cleared = rule.selectedElementIds?.[number - 1];
+                    setInspected((current) => current === cleared ? null : current);
+                  }}
                 />
               ))}
               {active.rules.length === 0 &&
                 active.key !== 'companion' &&
                 active.key !== 'abilities' &&
-                active.key !== 'feats' &&
+                (active.key !== 'feats' || grantedFeats.length === 0) &&
                 customIn(active.key).length === 0 && (
                   <p className="fcb-empty-copy">
                     No open choices in this section.
@@ -427,7 +541,16 @@ export default function BuildTab() {
         <DescriptionPanel
           {...descriptionPanelProps}
           elementId={inspected}
-          placeholder={`Choosing: ${active.label}`}
+          header={progress.total > 0 && (
+            <BuildProgress
+              {...progress}
+              inspecting={!!inspected}
+              onSelect={chooseSection}
+            />
+          )}
+          footer={progress.total > 0 && nextButton && (
+            <div className="fcb-build-next">{nextButton}</div>
+          )}
           hideEmptyOnMobile
           returnLabel="Back to choices"
           detailsLabel={`${active.label} details`}

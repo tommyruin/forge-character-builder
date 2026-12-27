@@ -70,6 +70,38 @@ beforeEach(() => {
   h.drive.sync.mockClear();
 });
 
+describe('edition and type filters', () => {
+  it('starts with every type, counts matches by edition and clears the filters together', async () => {
+    const { elements } = h.api.content;
+    await mount(createElement(ContentManager));
+    await settle();
+    expect(elements.mock.calls[0][0]).toEqual({ skip: 0, take: 25 });
+    elements.mockResolvedValueOnce({ items: [], total: 1, typeCounts: { Feat: 1 } });
+    await click($('input[name="library-edition"][value="2024"]'));
+    await settle();
+    expect(elements.mock.calls.at(-1)[0]).toMatchObject({ ruleset: '2024' });
+    expect($('.fcb-quick-types strong').textContent).toBe('1');
+    await click($('.fcb-quick-types button'));
+    await settle();
+    expect(elements.mock.calls.at(-1)[0]).toMatchObject({ type: 'Feat', ruleset: '2024' });
+    await click($('button[aria-label="Clear filters"]'));
+    await settle();
+    expect(elements.mock.calls.at(-1)[0]).toEqual({ skip: 0, take: 25 });
+    expect($('.fcb-quick-types button').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('ignores a late response after the library is replaced', async () => {
+    let finish;
+    h.api.content.elements.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const { root } = await mount(createElement(ContentManager, { libraryRevision: 0 }));
+    await settle();
+    await act(async () => root.render(createElement(ContentManager, { libraryRevision: 1 })));
+    await settle();
+    await act(async () => finish({ items: [], total: 1, typeCounts: { Feat: 1 } }));
+    expect($('.fcb-quick-types strong').textContent).toBe('3');
+  });
+});
+
 describe('ContentManager source options', () => {
   it('uses the stable source ID as the React key and publication name as value/display', () => {
     const source = {

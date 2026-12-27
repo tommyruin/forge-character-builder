@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  POINT_BUY_BUDGET,
   POINT_BUY_EDIT_MAX,
   POINT_BUY_EDIT_MIN,
   isBeyondEditableRange,
@@ -7,23 +8,30 @@ import {
   pointBuyRemaining,
 } from '../pointBuy.js';
 
+import Icon from './Icon';
+
 const ORDER = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
+const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 const MODES = [
-  ['custom', 'Custom'],
-  ['pointBuy', 'Point Buy'],
-  ['bestOfRolls', 'Best of Rolls'],
+  ['custom', 'Custom', 'edit'],
+  ['pointBuy', 'Point buy', 'points'],
+  ['array', 'Standard array', 'array'],
+  ['bestOfRolls', 'Roll dice', 'randomize'],
 ];
 
 // The .dnd5e <generationOption> enum: 0 Roll3D6, 1 Roll4D6DiscardLowest,
-// 2 Array, 3 Points. Point Buy and Best of Rolls map onto their enum values;
-// everything else (manual entry, plus methods this editor does not offer)
-// lands on Custom.
-const MODE_TO_GENERATION_OPTION = { custom: 2, pointBuy: 3, bestOfRolls: 1 };
-
-export function modeFromGenerationOption(generationOption) {
+// 2 Array (also used by custom and fresh scores), 3 Points.
+export function modeFromGenerationOption(generationOption, scores = {}) {
+  // The file has no separate Custom enum. An exact permutation can reopen
+  // with swap controls without storing an extra method in the character.
+  if (generationOption === 2 && hasStandardArray(scores)) return 'array';
   if (generationOption === 3) return 'pointBuy';
-  if (generationOption === 1) return 'bestOfRolls';
+  if (generationOption === 1 || generationOption === 0) return 'bestOfRolls';
   return 'custom';
+}
+
+function hasStandardArray(scores) {
+  return STANDARD_ARRAY.every((score) => Object.values(scores).includes(score));
 }
 
 function toScores(abilities) {
@@ -45,13 +53,12 @@ function rollDie(sides) {
   return Math.floor(Math.random() * sides) + 1;
 }
 
-function rollAbilityScore(index) {
-  const dice = [rollDie(6), rollDie(6), rollDie(6), rollDie(6)].sort((a, b) => a - b);
+function rollAbilityScore(index, diceCount) {
+  const dice = Array.from({ length: diceCount }, () => rollDie(6)).sort((a, b) => a - b);
   return {
     id: `roll-${Date.now()}-${index}`,
-    label: `R${index + 1}`,
     dice,
-    value: dice.slice(1).reduce((total, value) => total + value, 0),
+    value: dice.slice(-3).reduce((total, value) => total + value, 0),
   };
 }
 
@@ -92,106 +99,94 @@ function bonusSourcesFor(ability) {
     : [{ source: 'Character options', value: ability.additionalScore }];
 }
 
-export default function AbilityEditor({ abilities, generationOption, disabled, onSave }) {
-  const [mode, setMode] = useState(() => modeFromGenerationOption(generationOption));
-  const [draftScores, setDraftScores] = useState({});
-  const [rolls, setRolls] = useState([]);
-  const [rollAssignments, setRollAssignments] = useState({});
-
-  // Follow the persisted method when it changes underneath us (character
-  // switch, apply); an unsaved local mode switch keeps the dependency stable
-  // and is left alone.
-  useEffect(() => {
-    setMode(modeFromGenerationOption(generationOption));
-    setDraftScores({});
-  }, [generationOption]);
-
+export default function AbilityEditor({ abilities, generationOption, disabled, onSave, draftState = undefined }) {
   const byName = useMemo(() => Object.fromEntries(abilities.map((a) => [a.name, a])), [abilities]);
   const baseScores = useMemo(() => toScores(abilities), [abilities]);
-  const activeScores = { ...baseScores, ...draftScores };
-  const dirty = ORDER.some((name) => activeScores[name] !== baseScores[name]);
+  const localState = useState(null);
+  const [saved, setDraft] = draftState ?? localState;
+  // A bonus change leaves the draft intact. Applying or undoing a set of
+  // base scores starts a new comparison, even when the tab was hidden.
+  const key = JSON.stringify([generationOption, ...ORDER.map((name) => baseScores[name])]);
+  const current = saved?.key === key ? saved : {
+    key,
+    mode: modeFromGenerationOption(generationOption, baseScores),
+    diceCount: generationOption === 0 ? 3 : 4,
+    diceDrafts: {},
+    drafts: {
+      custom: {},
+      pointBuy: generationOption === 3 ? {} : Object.fromEntries(ORDER.map((name) => [name, 8])),
+      array: hasStandardArray(baseScores) ? {} :
+        Object.fromEntries(ORDER.map((name, index) => [name, STANDARD_ARRAY[index]])),
+    },
+  };
+  const { mode, diceCount, diceDrafts, drafts } = current;
+  const { rolls = [], rollAssignments = {} } = diceDrafts[diceCount] ?? {};
+  const edit = (patch) => setDraft({ ...current, ...patch });
+  const rolledScores = Object.fromEntries(ORDER.map((name) => [
+    name, rolls.find((roll) => roll.id === rollAssignments[name])?.value ?? baseScores[name],
+  ]));
+  const activeScores = mode === 'bestOfRolls' ? rolledScores : { ...baseScores, ...drafts[mode] };
+  const method = mode === 'bestOfRolls' ? diceCount - 3 : mode === 'pointBuy' ? 3 : 2;
+  const dirty = method !== (generationOption ?? 2) || ORDER.some((name) => activeScores[name] !== baseScores[name]);
   const pointsRemaining = pointBuyRemaining(activeScores);
   // Scores another tool bought on the extended curve (16+, or below 8) are
   // priced honestly but not editable here: Custom mode is the way to change them.
-  const importedPointBuy = mode === 'pointBuy'
+  const importedPointBuy = generationOption === 3 && mode === 'pointBuy'
     && ORDER.some((name) => isBeyondEditableRange(baseScores[name]));
   const pointBuyValid = importedPointBuy
-    || (ORDER.every((name) => !isBeyondEditableRange(activeScores[name])) && pointsRemaining >= 0);
+    || (ORDER.every((name) => Number.isInteger(activeScores[name]) && !isBeyondEditableRange(activeScores[name])) && pointsRemaining >= 0);
   const scoreRangeValid = ORDER.every((name) => Number.isInteger(activeScores[name]) && activeScores[name] >= 3 && activeScores[name] <= 20);
   const showPointCost = mode === 'pointBuy';
   const canApply = !disabled
     && dirty
     && scoreRangeValid
     && (mode !== 'pointBuy' || (pointBuyValid && !importedPointBuy))
+    && (mode !== 'array' || hasStandardArray(activeScores))
     && (mode !== 'bestOfRolls' || rolls.length === ORDER.length);
 
-  const setScore = (name, value) => {
-    setDraftScores((scores) => ({ ...scores, [name]: value }));
-  };
-
-  const switchMode = (nextMode) => {
-    if (nextMode === mode) return;
-    setMode(nextMode);
-    if (nextMode === 'pointBuy') {
-      setDraftScores(Object.fromEntries(ORDER.map((name) => [name, 8])));
-      return;
-    }
-    if (nextMode === 'bestOfRolls') {
-      if (rolls.length === ORDER.length) {
-        const nextScores = Object.fromEntries(ORDER.map((name) => {
-          const roll = rolls.find((item) => item.id === rollAssignments[name]);
-          return [name, roll?.value ?? baseScores[name]];
-        }));
-        setDraftScores(nextScores);
-      } else {
-        setDraftScores({});
-      }
-      return;
-    }
-    setDraftScores({});
+  const updateDraft = (patch) => {
+    edit({ drafts: { ...drafts, [mode]: { ...drafts[mode], ...patch } } });
   };
 
   const generateRolls = () => {
-    const nextRolls = ORDER.map((_, index) => rollAbilityScore(index));
-    setRolls(nextRolls);
-    setRollAssignments(Object.fromEntries(ORDER.map((name, index) => [name, nextRolls[index].id])));
-    setDraftScores(Object.fromEntries(ORDER.map((name, index) => [name, nextRolls[index].value])));
+    const nextRolls = ORDER.map((_, index) => rollAbilityScore(index, diceCount));
+    const assignments = Object.fromEntries(ORDER.map((name, index) => [name, nextRolls[index].id]));
+    edit({ diceDrafts: { ...diceDrafts, [diceCount]: { rolls: nextRolls, rollAssignments: assignments } } });
   };
 
   const setRollAssignment = (name, rollId) => {
-    const roll = rolls.find((item) => item.id === rollId);
-    setRollAssignments((assignments) => {
-      const previousRollId = assignments[name];
-      const otherAbility = ORDER.find((abilityName) => assignments[abilityName] === rollId);
-      const nextAssignments = { ...assignments, [name]: rollId };
-      if (otherAbility && previousRollId) nextAssignments[otherAbility] = previousRollId;
-      return nextAssignments;
-    });
-    if (roll) setScore(name, roll.value);
-    const swappedAbility = ORDER.find((abilityName) => abilityName !== name && rollAssignments[abilityName] === rollId);
-    const previousRoll = rolls.find((item) => item.id === rollAssignments[name]);
-    if (swappedAbility && previousRoll) setScore(swappedAbility, previousRoll.value);
+    const previousRollId = rollAssignments[name];
+    const otherAbility = ORDER.find((abilityName) => rollAssignments[abilityName] === rollId);
+    const nextAssignments = { ...rollAssignments, [name]: rollId };
+    if (otherAbility && previousRollId) nextAssignments[otherAbility] = previousRollId;
+    edit({ diceDrafts: { ...diceDrafts, [diceCount]: { rolls, rollAssignments: nextAssignments } } });
   };
 
-  const save = () => {
+  const save = async () => {
     if (!canApply) return;
-    onSave({ ...toPayload(activeScores), generationOption: MODE_TO_GENERATION_OPTION[mode] });
-    setDraftScores({});
+    try {
+      await onSave({ ...toPayload(activeScores), generationOption: method });
+      setDraft(null);
+    } catch {
+      // The workspace reports the error. Keep the draft so the player can retry.
+    }
   };
 
   // No frame or heading of its own: BuildTab's "Ability Scores" section panel
   // already provides both.
   return (
     <div>
-      <div className="fcb-ability-methods" role="tablist" aria-label="Ability score entry method">
-        {MODES.map(([key, label]) => (
+      <div className="fcb-ability-methods" role="group" aria-label="Ability score entry method">
+        {MODES.map(([key, label, icon]) => (
           <button
             key={key}
             type="button"
             className={`fcb-mode-button ${mode === key ? 'is-active' : ''}`}
-            onClick={() => switchMode(key)}
+            aria-pressed={mode === key}
+            onClick={() => edit({ mode: key })}
             disabled={disabled}
           >
+            <Icon name={icon} />
             {label}
           </button>
         ))}
@@ -200,33 +195,43 @@ export default function AbilityEditor({ abilities, generationOption, disabled, o
       {mode === 'pointBuy' && (
         <div className={`fcb-ability-summary ${pointBuyValid ? '' : 'is-warning'}`}>
           <span>Points remaining</span>
-          <strong>{pointsRemaining}</strong>
+          <progress aria-label="Points remaining" value={Math.max(0, pointsRemaining)} max={POINT_BUY_BUDGET} />
+          <strong role="status">{pointsRemaining} / {POINT_BUY_BUDGET}</strong>
         </div>
       )}
 
       {mode === 'bestOfRolls' && (
         <div className="fcb-roll-controls">
+          <select
+            className="fcb-select"
+            aria-label="Dice method"
+            value={diceCount}
+            disabled={disabled}
+            onChange={(event) => {
+              edit({ diceCount: Number(event.target.value) });
+            }}
+          >
+            <option value={4}>4d6, drop lowest</option>
+            <option value={3}>3d6</option>
+          </select>
           <button
             type="button"
             onClick={generateRolls}
             disabled={disabled}
             className="fcb-button"
           >
+            <Icon name="randomize" />
             Generate scores
           </button>
-          {rolls.length > 0 && (
-            <div className="fcb-roll-pool" aria-label="Generated scores">
-              {rolls.map((roll, index) => (
-                <span
-                  key={roll.id}
-                  className="fcb-meta-pill"
-                  aria-label={`Roll ${index + 1}: ${roll.value}`}
-                >
-                  {roll.label}: {roll.value}
-                </span>
-              ))}
-            </div>
-          )}
+        </div>
+      )}
+
+      {mode !== 'pointBuy' && (
+        <div className="fcb-ability-summary">
+          <span>Base score total</span>
+          <strong role="status">
+            {scoreRangeValid ? ORDER.reduce((sum, name) => sum + activeScores[name], 0) : '—'}
+          </strong>
         </div>
       )}
 
@@ -249,14 +254,26 @@ export default function AbilityEditor({ abilities, generationOption, disabled, o
           const ability = byName[name];
           if (!ability) return null;
           const value = activeScores[name] ?? 0;
-          const finalPreview = previewFinalScore(ability, value);
+          const finalPreview = Number.isInteger(value) ? previewFinalScore(ability, value) : null;
           const sources = bonusSourcesFor(ability);
+          const min = showPointCost ? POINT_BUY_EDIT_MIN : 3;
+          const max = showPointCost ? POINT_BUY_EDIT_MAX : 20;
+          const nextCost = pointBuyCost(value + 1) - pointBuyCost(value);
+          const overBudget = showPointCost && nextCost > pointsRemaining;
+          const canStep = !disabled && Number.isInteger(value);
+          const dice = mode === 'bestOfRolls' && rolls.find((roll) => roll.id === rollAssignments[name])?.dice;
 
           return (
             <div key={name} className="fcb-ability-row">
               <span className="fcb-ability-name">
                 <strong>{name}</strong>
-                <span>{ability.abbreviation}</span>
+                {dice ? (
+                  <span className="fcb-rolled-dice" role="img" aria-label={`${dice.join(', ')}${dice.length === 4 ? ', lowest discarded' : ''}`}>
+                    {dice.map((die, index) => (
+                      <span key={index} className={dice.length === 4 && index === 0 ? 'is-dropped' : ''}>{die}</span>
+                    ))}
+                  </span>
+                ) : <span>{ability.abbreviation}</span>}
               </span>
               {mode === 'bestOfRolls' && rolls.length === 0 && (
                 <span
@@ -275,41 +292,76 @@ export default function AbilityEditor({ abilities, generationOption, disabled, o
                   aria-label={`${name} generated score`}
                 >
                   {rolls.map((roll) => {
-                    return <option key={roll.id} value={roll.id}>{roll.value}</option>;
+                    const other = ORDER.find((ability) => rollAssignments[ability] === roll.id);
+                    return <option key={roll.id} value={roll.id}>{roll.value}{other && other !== name ? ` ↔ ${other}` : ''}</option>;
                   })}
                 </select>
               )}
-              {mode !== 'bestOfRolls' && (
-                <input
-                  type="number"
-                  min={mode === 'pointBuy' ? POINT_BUY_EDIT_MIN : 3}
-                  max={mode === 'pointBuy' ? POINT_BUY_EDIT_MAX : 20}
+              {mode === 'array' && (
+                <select
                   className="fcb-input"
                   value={value}
-                  onChange={(e) => setScore(name, parseInt(e.target.value, 10) || 0)}
                   disabled={disabled}
-                  readOnly={importedPointBuy}
-                  aria-label={`${name} base score`}
-                />
+                  aria-label={`${name} array score`}
+                  title="Swap scores"
+                  onChange={(event) => {
+                    const score = Number(event.target.value);
+                    const other = ORDER.find((ability) => activeScores[ability] === score);
+                    if (other) updateDraft({ [name]: score, [other]: value });
+                  }}
+                >
+                  {STANDARD_ARRAY.map((score) => {
+                    const other = ORDER.find((ability) => activeScores[ability] === score);
+                    return <option key={score} value={score}>{score}{score !== value && other ? ` ↔ ${other}` : ''}</option>;
+                  })}
+                </select>
               )}
-              <span className="fcb-ability-bonus">
+              {mode !== 'bestOfRolls' && mode !== 'array' && (
+                <div className="fcb-score-stepper">
+                  {!importedPointBuy && (
+                    <button type="button" aria-label={`Decrease ${name}`} title={`Decrease ${name}`}
+                      disabled={!canStep || value <= min} onClick={() => updateDraft({ [name]: value - 1 })}>
+                      <Icon name="remove" />
+                    </button>
+                  )}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={min}
+                    max={max}
+                    className="fcb-input"
+                    value={value}
+                    onChange={(e) => updateDraft({ [name]: e.target.value === '' ? '' : e.target.valueAsNumber })}
+                    disabled={disabled}
+                    readOnly={importedPointBuy}
+                    aria-label={`${name} base score`}
+                  />
+                  {!importedPointBuy && (
+                    <button type="button" aria-label={`Increase ${name}`}
+                      title={showPointCost && value < max ? `Costs ${nextCost} ${nextCost === 1 ? 'point' : 'points'}` : `Increase ${name}`}
+                      disabled={!canStep || value >= max || overBudget} onClick={() => updateDraft({ [name]: value + 1 })}>
+                      <Icon name="add" />
+                    </button>
+                  )}
+                </div>
+              )}
+              <span className={`fcb-ability-bonus${sources.length ? '' : ' is-empty'}`}>
                 <span className={`fcb-meta-pill ${ability.additionalScore === 0 ? 'is-muted' : ''}`}>
                   {ability.additionalScore === 0 ? '0' : signedLabel(ability.additionalScore)}
                 </span>
-                {sources.length > 0 ? (
-                  <span className="fcb-ability-source-list">
+                {sources.length > 0 && (
+                  <span className="fcb-ability-source-list"
+                    title={sources.map(({ source, value }) => value ? `${source} ${signedLabel(value)}` : source).join(', ')}>
                     {sources.map((source, index) => (
                       <span key={`${source.source}-${index}`}>
                         {source.source}{source.value !== 0 ? ` ${signedLabel(source.value)}` : ''}
                       </span>
                     ))}
                   </span>
-                ) : (
-                  <span className="fcb-ability-source-list is-empty">No bonuses</span>
                 )}
               </span>
               <span className="fcb-meta-pill fcb-ability-preview">
-                {finalPreview} ({modifierLabel(finalPreview)})
+                {finalPreview === null ? '—' : `${finalPreview} (${modifierLabel(finalPreview)})`}
               </span>
               {mode === 'pointBuy' && (
                 <span className="fcb-ability-cost">{pointBuyCost(value)}</span>
@@ -325,13 +377,10 @@ export default function AbilityEditor({ abilities, generationOption, disabled, o
         </p>
       )}
       {mode === 'pointBuy' && !pointBuyValid && (
-        <p className="fcb-alert mt-4">Point Buy scores must stay between 8 and 15 and within 27 points.</p>
-      )}
-      {mode === 'bestOfRolls' && rolls.length === 0 && (
-        <p className="fcb-empty-copy mt-4">Generate scores to assign them.</p>
+        <p className="fcb-alert mt-4">Use whole scores from 8 to 15 and spend up to 27 points.</p>
       )}
       {!scoreRangeValid && mode !== 'pointBuy' && (
-        <p className="fcb-alert mt-4">Scores must stay between 3 and 20.</p>
+        <p className="fcb-alert mt-4">Use whole scores from 3 to 20.</p>
       )}
 
       <button
@@ -339,6 +388,7 @@ export default function AbilityEditor({ abilities, generationOption, disabled, o
         disabled={!canApply}
         className="fcb-button fcb-button-primary mt-4 w-full"
       >
+        <Icon name="tick" />
         Apply scores
       </button>
     </div>
