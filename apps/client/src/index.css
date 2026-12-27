@@ -1125,14 +1125,6 @@ button:disabled {
   .fcb-subbar .fcb-secondary-tabs {
     flex: none;
   }
-
-  .fcb-subbar-inner .fcb-subbar-stats {
-    gap: 4px;
-  }
-
-  .fcb-subbar-stats .fcb-stat-pill {
-    padding-inline: 6px;
-  }
 }
 
 .fcb-subbar {
@@ -1879,9 +1871,11 @@ button:disabled {
   }
 
   .fcb-randomise {
-    width: 44px;
-    height: 44px;
-    margin-right: -8px;
+    width: var(--dmf-control-height-lg, 44px);
+    height: var(--dmf-control-height-lg, 44px);
+    margin-inline-end: calc(
+      (var(--dmf-control-height-compact, 32px) - var(--dmf-control-height-lg, 44px)) / 2
+    );
   }
 }
 

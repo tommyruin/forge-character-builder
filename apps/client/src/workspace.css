@@ -88,9 +88,9 @@
   font-weight: 600;
 }
 @media (min-width: 1101px) {
-  /* The release pill is positioned independently of the wordmark width. */
-  .fcb-topbar-brand:has(.dmf-release-pill) {
-    min-width: 11.5rem;
+  /* Reserve space for the release pill so dismissing it never shifts the tabs. */
+  .fcb-topbar-brand {
+    min-width: var(--dmf-brand-min-width, 11.5rem);
   }
 }
 @media (min-width: 1280px) {
