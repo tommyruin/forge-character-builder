@@ -19,7 +19,7 @@
  *  - ability-bonus rules (name = an ability) apply first, so scores and
  *    modifiers are final before the remaining rules evaluate;
  *  - content-only keys (not in the engine set) are emitted only when non-zero;
- *  - equipped items contribute their rules when equipped or attuned.
+ *  - equipment and its magic can contribute separately.
  */
 
 import { elementById, type ElementLibrary } from "../content/library.js";
@@ -28,7 +28,7 @@ import type { CharacterState, RegisteredElement } from "../character/state.js";
 import { evaluateRequirements, type RequirementContext } from "../selection/expr.js";
 import { ENGINE_INTERNAL_ELEMENTS, resolveElementType } from "../selection/selection.js";
 import { classElementForMulticlass, extractHitDie } from "../progression/leveling.js";
-import { itemBenefitsActive } from "../inventory/inventory.js";
+import { activeItemIds, itemActivity } from "../inventory/inventory.js";
 import { OPTION_AVERAGE_HP } from "../progression/leveling.js";
 import { switchGateOpen } from "../custom/switch-gate.js";
 
@@ -323,9 +323,8 @@ export function classLevelLookup(state: CharacterState, library: ElementLibrary)
  * only numbers registers as a sum entry with no node, so a rule that asks for
  * it (a hammer that adds to a giant's belt) would never find it in the tree.
  */
-function presentElementIds(state: CharacterState, library: ElementLibrary, valid: ReadonlySet<string>): Set<string> {
-  const active = new Set(state.items.flatMap((item) => (itemBenefitsActive(library, item) ? [item.itemId, ...item.adorners] : [])));
-  return new Set(state.sum.elements.map((entry) => entry.id).filter((id) => valid.has(id) || active.has(id)));
+function presentElementIds(state: CharacterState, valid: ReadonlySet<string>, activity: ReadonlyMap<string, boolean>): Set<string> {
+  return new Set(state.sum.elements.map((entry) => entry.id).filter((id) => activity.get(id) ?? valid.has(id)));
 }
 
 /** The requirement context for stat rules: registered ids + ability scores. */
@@ -334,14 +333,13 @@ function requirementContext(
   library: ElementLibrary,
   scores: Record<string, number>,
   statValues?: StatisticsValues,
+  registered = new Set([...state.sum.elements.map((entry) => entry.id), ...state.options]),
 ): RequirementContext {
-  const registered = new Set(state.sum.elements.map((e) => e.id));
-  for (const id of state.options) registered.add(id);
   return {
     hasElement: (id) => registered.has(id),
     hasType: (type) => {
       const wanted = type.toLowerCase();
-      for (const id of registered) {
+      for (const id of [...registered, ...state.options]) {
         const resolved = resolveElementType(library, id);
         if (resolved !== "" && resolved.toLowerCase() === wanted) return true;
       }
@@ -373,15 +371,12 @@ export function elementRequirementContext(
   library: ElementLibrary,
   values: StatisticsValues,
 ): RequirementContext {
-  const validRegistered = presentElementIds(state, library, validTreeIds(state, library));
+  const validRegistered = presentElementIds(state, validTreeIds(state, library), itemActivity(state, library));
   const scores: Record<string, number> = {};
   for (const ability of Object.values(ABILITY_KEY)) {
     scores[ability] = values[`${ability}:score`] ?? state.abilities[ability as keyof CharacterState["abilities"]];
   }
-  return {
-    ...requirementContext(state, library, scores, values),
-    hasElement: (id) => validRegistered.has(id),
-  };
+  return requirementContext(state, library, scores, values, validRegistered);
 }
 
 interface EquippedInfo {
@@ -623,32 +618,18 @@ function ruleSources(
   const valid = validTreeIds(state, library);
   // Element-level requirements re-evaluate against the valid registered set.
   const registered = new Set(state.sum.elements.map((e) => e.id));
-  const validRegistered = presentElementIds(state, library, valid);
+  const itemLinkedActive = itemActivity(state, library);
+  const validRegistered = presentElementIds(state, valid, itemLinkedActive);
+  const ctxWithValid = requirementContext(state, library, { ...state.abilities }, undefined, validRegistered);
   const allowsDuplicate = (element: ParsedElement | undefined, id: string): boolean =>
     id in BAKED_ASI || (element?.setters.some((setter) => setter.name === "allow duplicate") ?? false);
 
-  // Inventory-linked element ids and whether ANY owning record currently
-  // conveys benefits. Inactive item elements must not contribute through any
-  // registration path (tree, sum, or the items loop below).
-  const itemLinkedActive = new Map<string, boolean>();
-  for (const item of state.items) {
-    const active = itemBenefitsActive(library, item);
-    for (const linkedId of [item.itemId, ...item.adorners]) {
-      if (linkedId === "") continue;
-      itemLinkedActive.set(linkedId, (itemLinkedActive.get(linkedId) ?? false) || active);
-    }
-  }
   const collect = (id: string, classLevel: number, force: boolean): void => {
     if (itemLinkedActive.get(id) === false) return;
     if (!force && seen.has(id)) return;
     seen.add(id);
     const resolved = resolveStatElement(id, library);
     if (!resolved) return;
-    const elementCtx = requirementContext(state, library, { ...state.abilities }, undefined);
-    const ctxWithValid = {
-      ...elementCtx,
-      hasElement: (elementId: string) => validRegistered.has(elementId),
-    };
     if (resolved.baked) {
       appliedKeys.add(resolved.baked.name);
       rules.push({ element: resolved.element, rule: resolved.baked, classLevel });
@@ -715,16 +696,9 @@ function ruleSources(
       collect(entry.id, contexts.get(entry.id) ?? characterLevel, allowsDuplicate(library.byId.get(entry.id), entry.id));
     }
   }
-  // ...and items whose benefits are active (equipped, and attuned when the
-  // item requires attunement).
+  // ...and each record's active base and magic.
   for (const item of state.items) {
-    if (!itemBenefitsActive(library, item)) continue;
-    // Adorned inventory records store the physical base in itemId and the
-    // applied content in adorners. Collect both through the same de-duplicated
-    // path used by sum entries so an adorner contributes once and only while
-    // the owning inventory record is active.
-    const activeIds = [item.itemId, ...item.adorners];
-    for (const activeId of activeIds) {
+    for (const activeId of activeItemIds(library, item)) {
       collect(activeId, characterLevel, allowsDuplicate(library.byId.get(activeId), activeId));
     }
   }
@@ -972,7 +946,7 @@ function engineBase(state: CharacterState, companion?: ParsedElement): Statistic
  */
 export interface StatContributorCollector {
   keys: ReadonlySet<string>;
-  out: Array<{ key: string; value: number; label: string; elementId: string }>;
+  out: Array<{ key: string; value: number; label: string; elementId: string; alt?: string }>;
 }
 
 /** The ":max" raise a ":max:extra" total grants: its whole value, up to 10. */
@@ -1119,6 +1093,7 @@ export function computeStatistics(
         // The corpus convention: `alt` is the rule's display name, otherwise
         // the owning element speaks for itself.
         label: rule.alt ?? source.element.identity.name,
+        alt: rule.alt,
         elementId: source.element.identity.id,
       });
     }
@@ -1157,11 +1132,7 @@ export function computeStatistics(
     source.rule.name.startsWith("scale:");
   const deferredMovementRules: RuleSource[] = [];
 
-  const ruleCtxRaw = requirementContext(state, library, { ...state.abilities }, values);
-  const ruleCtx = {
-    ...ruleCtxRaw,
-    hasElement: (elementId: string) => validRegistered.has(elementId),
-  };
+  const ruleCtx = requirementContext(state, library, { ...state.abilities }, values, validRegistered);
   const passesRuleGates = (source: RuleSource, ctx: typeof ruleCtx): boolean => {
     const rule = source.rule;
     if (rule.inline === true) return false;
@@ -1225,11 +1196,7 @@ export function computeStatistics(
     values[`${ability}:modifier:half:up`] = halfUp(mod);
   }
 
-  const finalCtxRaw = requirementContext(state, library, finalScores, values);
-  const finalCtx = {
-    ...finalCtxRaw,
-    hasElement: (elementId: string) => validRegistered.has(elementId),
-  };
+  const finalCtx = requirementContext(state, library, finalScores, values, validRegistered);
   // A source's ac:shield / ac:misc stat rules merge as one group: a group
   // whose sum is zero or negative is dropped entirely, while a positive mixed
   // group applies as its net total.
@@ -1335,14 +1302,6 @@ export function computeStatistics(
   }
   if (contributedCalculation > values["ac:calculation"]!) {
     values["ac:calculation"] = contributedCalculation;
-  }
-  // The calculation also considers unarmored-defense variants (barbarian,
-  // monk) registered as content keys.
-  for (const key of Object.keys(values)) {
-    const match = /^ac:unarmored defense [a-z]+$/.exec(key);
-    if (match && (values[key] ?? 0) > values["ac:calculation"]) {
-      values["ac:calculation"] = values[key]!;
-    }
   }
   values.ac = contributedAc + (values["ac:calculation"] ?? 0) + (values["ac:misc"] ?? 0) + (values["ac:shield"] ?? 0);
 
@@ -1518,11 +1477,7 @@ export function computeInlineValues(state: CharacterState, library: ElementLibra
   const appliedKeys = new Set<string>();
   const { rules, validRegistered } = ruleSources(state, library, appliedKeys);
   const equipped = equippedInfo(state, library);
-  const ctxRaw = requirementContext(state, library, { ...state.abilities }, undefined);
-  const ctx = {
-    ...ctxRaw,
-    hasElement: (elementId: string) => validRegistered.has(elementId),
-  };
+  const ctx = requirementContext(state, library, { ...state.abilities }, undefined, validRegistered);
   const inline: Record<string, string> = {};
   for (const source of rules) {
     const rule = source.rule;

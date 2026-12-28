@@ -9,12 +9,14 @@ import type { ContentOrigin } from "@forge-cb/api";
 import { contentOrigin } from "../custom/placement.js";
 import { randomUuid } from "../platform.js";
 import { elementById, type ElementLibrary } from "../content/library.js";
+import { activeItemIds } from "../inventory/inventory.js";
 import type { CharacterState, RegisteredElement } from "../character/state.js";
 import { evaluateRequirements } from "./expr.js";
-import { classLevelLookup, computeStatistics, initiativeAdvantageSources } from "../statistics/calculator.js";
+import { computeStatistics, initiativeAdvantageSources } from "../statistics/calculator.js";
 import {
   ENGINE_INTERNAL_ELEMENTS,
   allocatesAbilityScores,
+  createRegistrationContext,
   selectionRuleGroupKey,
   hasAvailableSelectionOptions,
   selectRuleFor,
@@ -195,8 +197,9 @@ function resolveElementInfo(
 
 function abilityBonuses(state: CharacterState, library?: ElementLibrary): Map<string, AbilityBonusSource[]> {
   const byAbility = new Map<string, AbilityBonusSource[]>();
-  const ctx = requirementContextOf(state, library);
+  const ctx = createRegistrationContext(state, library);
   for (const entry of state.sum.elements) {
+    if (!ctx.hasElement(entry.id)) continue;
     const element = library && elementById(library, entry.id);
     if (!element) continue;
     for (const rule of element.rules) {
@@ -214,35 +217,7 @@ function abilityBonuses(state: CharacterState, library?: ElementLibrary): Map<st
   return byAbility;
 }
 
-function requirementContextOf(state: CharacterState, library?: ElementLibrary): {
-  hasElement(id: string): boolean;
-  ability(name: string): number;
-  level: number;
-  classLevel?(name: string): number;
-} {
-  const registered = new Set(state.sum.elements.map((e) => e.id));
-  for (const id of state.options) registered.add(id);
-  const scores = state.abilities as unknown as Record<string, number>;
-  // Stat-path atoms resolve against the computed statistics, lazily and once
-  // per context (mirrors createRegistrationContext).
-  let statValues: Record<string, number> | null = null;
-  return {
-    hasElement: (id) => registered.has(id),
-    ability: (name) => {
-      const mapped = ABILITY_BY_STAT[name];
-      if (mapped !== undefined) return scores[mapped] ?? Number.NaN;
-      if (name in scores) return scores[name]!;
-      if (!library) return Number.NaN;
-      statValues ??= computeStatistics(state, library);
-      return name in statValues ? statValues[name]! : Number.NaN;
-    },
-    level: state.level,
-    // Without a library no class element resolves, so no class has levels.
-    classLevel: library === undefined ? () => 0 : classLevelLookup(state, library),
-  };
-}
-
-function selectionAvailabilityStateKey(state: CharacterState): string {
+function selectionAvailabilityStateKey(state: CharacterState, library: ElementLibrary): string {
   const spellcasting = state.spellcasting
     .map((casting) => `${casting.name}:${casting.ability}:${Object.entries(casting.slots).sort().join(",")}`)
     .join(";");
@@ -252,6 +227,7 @@ function selectionAvailabilityStateKey(state: CharacterState): string {
     state.restrictedSources.slice().sort().join(","),
     Object.values(state.abilities).join(","),
     state.sum.elements.map((element) => element.id).join(","),
+    state.items.flatMap((item) => activeItemIds(library, item)).join(","),
     [...state.options].sort().join(","),
     state.levelHistory.map((entry) => `${entry.classId}:${entry.classLevel}`).join(","),
     spellcasting,
@@ -288,7 +264,7 @@ function detailSelectionRules(
   // The library is refreshed in place, so its revision scopes the shared
   // cache: group keys name authored rules by index within their element.
   const availabilityStateKey = library
-    ? `${library.revision ?? 0}|${selectionAvailabilityStateKey(state)}`
+    ? `${library.revision ?? 0}|${selectionAvailabilityStateKey(state, library)}`
     : null;
   const sharedAvailabilityCache = library
     ? (selectionAvailabilityCache.get(library) ?? new Map<string, boolean>())

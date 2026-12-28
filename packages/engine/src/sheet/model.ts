@@ -23,13 +23,12 @@ import {
   computeStatistics,
   elementRequirementContext,
   initiativeAdvantageSources,
-  resolveRuleValue,
-  switchGateOpen,
+  type StatContributorCollector,
   type StatisticsValues,
 } from "../statistics/calculator.js";
 import { fillPlaceholders } from "../statistics/placeholders.js";
 import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
-import { buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
+import { activeItemIds, buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
 import { isPhysicalEquipment, MOUNTS_AND_VEHICLES, normalizeItemCategory } from "../content/equipment/categories.js";
 import { inventoryItemSignificance } from "../content/equipment/significance.js";
 import { descriptionToText, expandDescriptionReferences } from "../content/description.js";
@@ -367,7 +366,9 @@ export function buildCharacterSheetModel(
   library: ElementLibrary,
   options: BuildSheetOptions,
 ): CharacterSheetModel {
-  const values = computeStatistics(state, library);
+  const acSources: StatContributorCollector["out"] = [];
+  const values = computeStatistics(state, library, { keys: new Set(["ac:calculation", "ac:misc"]), out: acSources });
+  const armor = armorClassLabels(state, library, acSources, values["ac:calculation"]);
   const inline = computeInlineValues(state, library);
   // Absent means included: a caller that says nothing gets the whole sheet.
   const wants = (page: keyof SheetPageInclusions): boolean => options.include?.[page] !== false;
@@ -381,7 +382,7 @@ export function buildCharacterSheetModel(
     // The old "every tracker in the paragraph" layout keeps its paragraph.
     list: options.resourceTrackersList === true || options.resourceTrackersInline === false,
   };
-  pages.push({ ...buildPage1(state, library, values, inline, resources), attacks, attackNotes: state.attacksDescription });
+  pages.push({ ...buildPage1(state, library, values, armor, inline, resources), attacks, attackNotes: state.attacksDescription });
   if (wants("background")) pages.push(buildPage2(state, library));
   const companion = buildCompanionDto(state, library, values);
   if (companion !== null) pages.push(buildCompanionPage(companion, pages.length + 1));
@@ -428,7 +429,7 @@ export function buildCharacterSheetModel(
   // is what keeps the numbers contiguous once a page is left out.
   const numbered: SheetPage[] = pages.map((page, index) => ({ ...page, page: index + 1 }));
   const formValues = {
-    ...buildFormValues(state, library, values, spellcasters, attacks, inline, inventoryNotes, resources),
+    ...buildFormValues(state, library, values, armor, spellcasters, attacks, inline, inventoryNotes, resources),
     ...mountFields,
     ...(companion !== null ? companionFormValues(companion, values) : {}),
   };
@@ -545,6 +546,7 @@ function buildFormValues(
   state: CharacterState,
   library: ElementLibrary,
   values: StatisticsValues,
+  armor: ArmorClassLabels,
   spellcasters: readonly SpellcasterDto[],
   displayedAttacks: readonly SheetAttackRow[],
   inline?: Readonly<Record<string, string>>,
@@ -727,14 +729,14 @@ function buildFormValues(
   set(
     "details_equipped_armor",
     (equippedArmor === undefined ? undefined : customNameOf(equippedArmor) || equippedArmor.name) ??
-      `${unarmoredAlt(state, library) ?? "Unarmored"} (${values["ac:calculation"] ?? 0})`,
+      `${armor.unarmored} (${values["ac:calculation"] ?? 0})`,
   );
   set("details_equipped_shield", equippedShield === undefined ? "" : customNameOf(equippedShield) || equippedShield.name);
   // The compact top row ticks a box for the shield instead of naming it.
   set("details_shield_equipped", equippedShield === undefined ? "" : "true");
   // Bonus-AC sources outside the base calculation (a held Staff of Power, a
   // ring of protection) list beneath the shield box with their contribution.
-  set("details_armor_conditional", acContributionLines(state, library, values).join("\n"));
+  set("details_armor_conditional", armor.lines.join("\n"));
   // The 2024 pages' armor box lists those sources over the resistances, in one box.
   set("details_armor_resistances", [fields["details_armor_conditional"], fields["details_resistances"]].filter((text) => text !== undefined && text !== "").join("\n"));
   const stealthDisadvantage = [equippedArmor, equippedShield].some((item) => {
@@ -987,6 +989,7 @@ function buildPage1(
   state: CharacterState,
   library: ElementLibrary,
   values: StatisticsValues,
+  armor: ArmorClassLabels,
   inline?: Readonly<Record<string, string>>,
   resources: ResourcePrint = DEFAULT_RESOURCE_PRINT,
 ): SheetPage {
@@ -1052,7 +1055,7 @@ function buildPage1(
   if ((values["hp:temp"] ?? 0) > 0) hpTokens.push(`${values["hp:temp"]}`);
   sections.push({ title: "hp", rows: [{ kind: "tokens", tokens: hpTokens }] });
 
-  sections.push({ title: "ac", rows: [{ kind: "tokens", tokens: acTokens(state, library, values) }] });
+  sections.push({ title: "ac", rows: [{ kind: "tokens", tokens: acTokens(state, armor, values) }] });
 
   const speedTokens: string[] = [];
   for (const key of ["speed", "speed:fly", "speed:climb", "speed:swim"]) {
@@ -1133,7 +1136,7 @@ function hitDiceDisplay(state: CharacterState, library: ElementLibrary): string 
   return [...byDie.entries()].map(([die, count]) => `${count}${die}`).join("/");
 }
 
-function acTokens(state: CharacterState, library: ElementLibrary, values: StatisticsValues): string[] {
+function acTokens(state: CharacterState, labels: ArmorClassLabels, values: StatisticsValues): string[] {
   const tokens: string[] = [];
   const armor = state.items.find((item) => item.equipped && (item.location === "Armor" || item.location === "armor"));
   const acCalculation = values["ac:calculation"] ?? 0;
@@ -1142,8 +1145,7 @@ function acTokens(state: CharacterState, library: ElementLibrary, values: Statis
   if (armor !== undefined) {
     tokens.push(...armor.name.split(/\s+/));
   } else {
-    const alt = unarmoredAlt(state, library);
-    tokens.push(...(alt ?? "Unarmored").split(/\s+/));
+    tokens.push(...labels.unarmored.split(/\s+/));
     tokens.push(`(${acCalculation})`);
   }
   tokens.push(`${acTotal}`);
@@ -1153,9 +1155,8 @@ function acTokens(state: CharacterState, library: ElementLibrary, values: Statis
     tokens.push(...shield.name.split(/\s+/));
   }
   const misc = values["ac:misc"] ?? 0;
-  const miscAlt = acMiscAlt(state, library);
-  if (misc !== 0 && miscAlt !== null) {
-    tokens.push(...miscAlt.split(/\s+/), `(${misc})`);
+  if (misc !== 0 && labels.misc !== undefined) {
+    tokens.push(...labels.misc.split(/\s+/), `(${misc})`);
   }
   return tokens;
 }
@@ -1362,81 +1363,39 @@ function visionNames(state: CharacterState, library: ElementLibrary): string[] {
   return names;
 }
 
-/**
- * Bonus-AC sources outside the base calculation, one "Name (bonus)" line per
- * source: active items (equipped or attuned, adorners included) first, then
- * registered features with an ac:misc rule. Condition-gated rules stay out —
- * they are circumstances, not always-on armor class.
- */
-function acContributionLines(state: CharacterState, library: ElementLibrary, values: StatisticsValues): string[] {
+interface ArmorClassLabels {
+  unarmored: string;
+  misc?: string;
+  lines: string[];
+}
+
+/** Use the rules that passed the calculator's gates, with active inventory names first. */
+function armorClassLabels(
+  state: CharacterState,
+  library: ElementLibrary,
+  sources: StatContributorCollector["out"],
+  calculation: number | undefined,
+): ArmorClassLabels {
+  const bonuses = sources.filter((source) => source.key === "ac:misc");
   const lines: string[] = [];
   const seen = new Set<string>();
-  const addFromElement = (elementId: string, fallbackName?: string): void => {
-    if (elementId === "" || seen.has(elementId)) return;
-    seen.add(elementId);
-    const element = library.byId.get(elementId);
-    if (element === undefined) return;
-    let total = 0;
-    let alt: string | undefined;
-    for (const rule of element.rules) {
-      if (rule.kind !== "stat" || rule.name !== "ac:misc") continue;
-      if (rule.condition !== undefined && rule.condition.trim() !== "" && !switchGateOpen(state, elementId, rule.condition)) continue;
-      if (rule.value === undefined) continue;
-      total += resolveRuleValue(rule, values);
-      if (rule.alt !== undefined) alt = rule.alt;
-    }
-    // A group summing to zero or less is dropped from the AC total, so it
-    // never earns a contribution line either.
-    if (total <= 0) return;
-    lines.push(`${alt ?? fallbackName ?? element.identity.name} (${total})`);
+  const add = (id: string, name?: string): void => {
+    if (seen.has(id)) return;
+    const group = bonuses.filter((source) => source.elementId === id);
+    if (group.length === 0) return;
+    seen.add(id);
+    const label = group.find((source) => source.alt !== undefined)?.alt ?? name ?? group[0]!.label;
+    lines.push(`${label} (${group.reduce((sum, source) => sum + source.value, 0)})`);
   };
-  const linkedActive = new Map<string, boolean>();
   for (const item of state.items) {
-    const active = itemBenefitsActive(library, item);
-    for (const linkedId of [item.itemId, ...item.adorners]) {
-      if (linkedId === "") continue;
-      linkedActive.set(linkedId, (linkedActive.get(linkedId) ?? false) || active);
-    }
+    for (const id of activeItemIds(library, item)) add(id, itemDisplayName(item, library));
   }
-  for (const item of state.items) {
-    if (!itemBenefitsActive(library, item)) continue;
-    for (const activeId of [item.itemId, ...item.adorners]) {
-      addFromElement(activeId, itemDisplayName(item, library));
-    }
-  }
-  for (const id of registeredIds(state)) {
-    // Item elements reachable through sum/tree registrations stay out unless
-    // an owning record conveys benefits right now.
-    if (linkedActive.get(id) === false) continue;
-    addFromElement(id);
-  }
-  return lines;
-}
-
-function acMiscAlt(state: CharacterState, library: ElementLibrary): string | null {
-  const ids = registeredIds(state);
-  for (const id of ids) {
-    const element = library.byId.get(id);
-    if (element === undefined) continue;
-    for (const rule of element.rules) {
-      if (rule.kind !== "stat" || rule.name !== "ac:misc" || rule.alt === undefined) continue;
-      return rule.alt;
-    }
-  }
-  return null;
-}
-
-function unarmoredAlt(state: CharacterState, library: ElementLibrary): string | null {
-  const ids = registeredIds(state);
-  for (const id of ids) {
-    const element = library.byId.get(id);
-    if (element === undefined) continue;
-    for (const rule of element.rules) {
-      if (rule.kind !== "stat" || rule.name !== "ac:calculation") continue;
-      if (rule.alt !== undefined) return rule.alt;
-    }
-  }
-  return null;
+  for (const source of bonuses) add(source.elementId);
+  return {
+    unarmored: sources.find((source) => source.key === "ac:calculation" && source.value === calculation)?.alt ?? "Unarmored",
+    misc: bonuses.find((source) => source.alt !== undefined)?.alt,
+    lines,
+  };
 }
 
 interface CollectedFeature {

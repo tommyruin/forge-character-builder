@@ -341,16 +341,51 @@ describe("inventory equip semantics", () => {
     expect(byItemId(dto, RING)!.isEquipped).toBe(false);
   });
 
-  it("drops attunement when unequipping", async () => {
+  it("keeps the same attunement and registrations across repeated equips and storage", async () => {
     const service = await freshService();
-    const id = service.createCharacter("Attune Drop").id;
+    const id = service.createCharacter("Attune Carry").id;
     let dto = service.addItem(id, { itemId: STAFF_OF_POWER, amount: 1, baseElementId: QUARTERSTAFF });
     const staff = byItemId(dto, QUARTERSTAFF)!;
+    service.equipItem(id, staff.identifier, "none");
+    const plain = service.exportCharacterXml(id);
     dto = service.attuneItem(id, staff.identifier, true);
     expect(dto.attunedItemCount).toBe(1);
-    dto = service.equipItem(id, staff.identifier, "none");
-    expect(byItemId(dto, QUARTERSTAFF)!.isAttuned).toBe(false);
-    expect(dto.attunedItemCount).toBe(0);
+    const carried = service.exportCharacterXml(id);
+    for (const location of ["primary", "secondary", "primary-twohanded"]) {
+      service.equipItem(id, staff.identifier, location);
+      dto = service.equipItem(id, staff.identifier, "none");
+      expect(dto.items[0]).toMatchObject({ isEquipped: false, isAttuned: true });
+      expect(dto.attunedItemCount).toBe(1);
+      expect(service.exportCharacterXml(id)).toBe(carried);
+    }
+    service.setItemStorage(id, staff.identifier, "#1");
+    service.setItemStorage(id, staff.identifier, null);
+    expect(service.exportCharacterXml(id)).toBe(carried);
+    service.attuneItem(id, staff.identifier, false);
+    expect(service.exportCharacterXml(id)).toBe(plain);
+  });
+
+  it("vacates a two-handed weapon only once when both hands change", async () => {
+    const service = await freshService();
+    const id = service.createCharacter("Both Hands").id;
+    service.addItem(id, { itemId: GREATSWORD, amount: 1 });
+    const second = service.addItem(id, { itemId: LONGSWORD, amount: 1 }).items[1]!;
+    const dto = service.equipItem(id, second.identifier, "primary-twohanded");
+    expect(dto.items.map((item) => item.isEquipped)).toEqual([false, true]);
+    expect(service.getCharacter(id).sum.elements.filter((entry) => entry.type === "Weapon").map((entry) => entry.id)).toEqual([LONGSWORD]);
+  });
+
+  it("counts only registered copies and keeps the shared armour node through a swap", async () => {
+    const service = await freshService();
+    const id = service.createCharacter("Spare").id;
+    const count = () => Number(service.exportCharacterXml(id).match(/registered-count="(\d+)"/)![1]);
+    const before = count();
+    service.addItem(id, { itemId: SCALE_MAIL, amount: 1 });
+    const spare = service.addItem(id, { itemId: SCALE_MAIL, amount: 1 }).items[1]!;
+    service.equipItem(id, spare.identifier, "armor");
+    expect(service.getCharacter(id).elements.filter((element) => element.id === SCALE_MAIL)).toHaveLength(1);
+    service.equipItem(id, spare.identifier, "none");
+    expect(count()).toBe(before);
   });
 });
 

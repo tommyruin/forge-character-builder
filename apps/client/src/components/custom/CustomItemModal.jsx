@@ -30,6 +30,7 @@ import {
   castAbilityIssues,
   defaultCastAbility,
   isShieldOption,
+  itemEffectCondition,
   damageResponseGrant,
   damageResponseOf,
   makeGrant,
@@ -123,7 +124,7 @@ function WeaponShape({ weapon, onChange }) {
   return (
     <div className="fcb-custom-gates-body">
       <p className="fcb-muted-copy text-xs">
-        Only fill in what is different from the base weapon. These apply while you are attuned, if the item needs it.
+        These changes apply while you wield the weapon and meet any attunement requirement.
       </p>
       <div className="fcb-custom-row">
         <Field label="Damage dice">
@@ -596,7 +597,7 @@ export default function CustomItemModal({
 
         {magic && (
           <div>
-            <h4 className="fcb-field-label mb-2">{`${draft.attunement ? 'While attuned' : template === 'worn' ? 'While worn' : 'While wielded'}, also`}</h4>
+            <h4 className="fcb-field-label mb-2">While {itemEffectCondition(draft)}, also</h4>
             <div className="space-y-3">
               {draft.blocks.map((block, index) => {
                 const shared = {

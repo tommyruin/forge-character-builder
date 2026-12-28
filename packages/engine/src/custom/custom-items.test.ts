@@ -12,6 +12,8 @@ import { isCharacterPackElement } from "../content/character-packs.js";
 import { CharacterService } from "../character/service.js";
 import { computeStatistics } from "../statistics/calculator.js";
 import { buildCharacterSheetModel } from "../sheet/model.js";
+import { pendingSelectionRules } from "../selection/selection.js";
+import { startBuild, BUILD_ID } from "../testing/build-sweep.js";
 import { buildFighter3, sharedLibrary, type BuiltCharacter } from "../testing/character-factory.js";
 import {
   createCustomDraft,
@@ -77,6 +79,59 @@ const effects = (service: CharacterService, id: string) => ({
 });
 
 describe("a magic weapon on a real base", () => {
+  it("keeps the base weapon's attack and chosen mastery before attunement", () => {
+    const service = startBuild(library, { classId: "ID_WOTC_PHB24_CLASS_FIGHTER" });
+    const rule = pendingSelectionRules(service.getCharacter(BUILD_ID)).find((choice) => choice.name.includes("Weapon Mastery"))!;
+    service.setSelection(BUILD_ID, rule.identifier, "ID_WOTC_PHB24_CLASS_FEATURE_MASTERY_PROPERTY_LONGSWORD_SAP");
+    service.saveCustomDraft(BUILD_ID, { draft: frostbite({
+      base: { id: "ID_WOTC_PHB24_WEAPON_LONGSWORD", name: "Longsword" }, blocks: [],
+    }) });
+    expect(weaponRow(service, BUILD_ID)).toMatchObject({
+      bonus: "+4 vs AC", damage: "1d8+2 slashing", mastery: { name: "Sap", active: true },
+    });
+  });
+
+  it("keeps bonds, slots and the right registrations when other equipment takes their places", () => {
+    const { service, id } = fighter();
+    const wear = (draft: CustomItemDraft) => {
+      const saved = service.saveCustomDraft(id, { draft });
+      const item = record(service, id, saved.entry.elementId);
+      service.attuneItem(id, item.identifier, true);
+      return item.identifier;
+    };
+    const sword = wear(frostbite());
+    const shield = wear({ ...createCustomItemDraft("armor", "Tide"), attunement: true, bonus: 1,
+      base: { id: "ID_WOTC_GEAR_SHIELD", name: "Shield", shield: true } });
+    const armour = wear({ ...createCustomItemDraft("armor", "Foam"), attunement: true, bonus: 1,
+      base: { id: "ID_WOTC_ARMOR_HEAVY_PLATE", name: "Plate" } });
+    const replace = (itemId: string, slot: string) => {
+      const item = service.addItem(id, { itemId, amount: 1 }).items.at(-1)!;
+      service.equipItem(id, item.identifier, slot);
+      return item.identifier;
+    };
+    const spare = replace(LONGSWORD.id, "primary");
+    expect(effects(service, id)).toEqual({ resistance: false, spell: false });
+    service.equipItem(id, spare, "primary-twohanded");
+    replace("ID_WOTC_ARMOR_LIGHT_LEATHER", "armor");
+    const dto = service.getInventory(id);
+    expect(dto.attunedItemCount).toBe(3);
+    expect(dto.items.filter((item) => item.isAttuned && !item.isEquipped).map((item) => item.identifier)).toEqual([sword, shield, armour]);
+    const sheet = buildCharacterSheetModel(service.getCharacter(id), library, { mode: "full" });
+    expect(sheet.formValues).toMatchObject({ equipment_page_attunement_current: "3", equipment_page_attunement_max: "3" });
+    const fourth = service.saveCustomDraft(id, { draft: frostbite({ name: "Mist", blocks: [] }) });
+    const other = record(service, id, fourth.entry.elementId);
+    expect(() => service.attuneItem(id, other.identifier, true)).toThrow("Maximum number of attuned items reached.");
+    service.equipItem(id, sword, "primary");
+    expect(effects(service, id)).toEqual({ resistance: true, spell: true });
+    expect(sumIds(service.exportCharacterXml(id)).filter((entry) => entry === LONGSWORD.id)).toHaveLength(1);
+    service.equipItem(id, shield, "secondary");
+    service.equipItem(id, armour, "armor");
+    expect(service.getCharacterDetail(id).armorClass).toBe(22);
+    service.equipItem(id, sword, "none");
+    expect(service.removeItem(id, sword).attunedItemCount).toBe(2);
+    expect(sumIds(service.exportCharacterXml(id))).not.toContain(LONGSWORD.id);
+  });
+
   it("adds to the inventory as the base plus a magic layer, and its effects follow attunement and use", () => {
     const { service, id } = fighter();
     const saved = service.saveCustomDraft(id, { draft: frostbite() });

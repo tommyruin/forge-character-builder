@@ -164,6 +164,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - A 2014 ranger who favors humanoids chooses two kinds at levels 1, 6 and 14. A
   saved character gets the choices when it is next opened.
+- An item keeps its attunement, and its attunement slot, when it is taken off or
+  another takes its place. Its magic works again once it is back in use.
+- Magic armor and shields that are worn but not attuned protect like ordinary
+  ones and count as worn. Only their magic waits for attunement.
+- Unarmored Defense stops where its text says: in armor, and for a monk also
+  behind a shield.
 - Choices that ask for a ritual spell, or for a creature's type, size or
   challenge, offer everything that fits: Pact of the Tome, Book of Ancient
   Secrets, Pact of the Chain and Find Familiar, and Ritual Caster and Ranger's

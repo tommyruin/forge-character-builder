@@ -53,6 +53,7 @@ const PACK = `<?xml version="1.0" encoding="utf-8"?>
 \t\t\t<set name="extra damage" type="force">1d8</set>
 \t\t\t<set name="attack ability">Intelligence</set>
 \t\t\t<set name="damage" type="slashing">1d10</set>
+\t\t\t<set name="versatile">1d12</set>
 \t\t\t<set name="range">20/60</set>
 \t\t\t<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_FINESSE, ID_INTERNAL_WEAPON_PROPERTY_LIGHT, ID_INTERNAL_WEAPON_PROPERTY_THROWN</set>
 \t\t</setters>
@@ -132,6 +133,13 @@ describe("extra damage dice", () => {
     const { service, id } = wield(RIMEBLADE, LONGSWORD, true);
     expect(service.exportCharacterXml(id)).toMatch(/damage="1d8\+3 slashing \+ 1d6 cold"/);
   });
+
+  it("stays on the row of an attuned weapon that is carried: the row is the attack made with it in hand", () => {
+    const { row, service, id, record } = wield(RIMEBLADE, LONGSWORD, true);
+    const carried = service.equipItem(id, record.identifier, "none").items.find((item) => item.identifier === record.identifier);
+    expect(carried).toMatchObject({ isAttuned: true, isEquipped: false });
+    expect(row().damage).toBe("1d8+3 slashing + 1d6 cold");
+  });
 });
 
 describe("a damage type without dice", () => {
@@ -169,6 +177,15 @@ describe("a weapon that names its own attack ability and shape", () => {
     expect(row().defaultAbility).toBe("Intelligence");
   });
 
+  it("allows a second grip from the magic item only after attunement", () => {
+    const { row, service, id, record } = wield(SPELLBLADE, RAPIER, false);
+    const grip = () => service.equipItem(id, record.identifier, "primary-twohanded");
+    expect(grip).toThrow("cannot be equipped");
+    service.attuneItem(id, record.identifier, true);
+    grip();
+    expect(row().damage).toBe("1d12+2 slashing + 1d8 force");
+  });
+
   it("yields to an ability the player chose on the row", () => {
     const { row, service, id } = wield(SPELLBLADE, RAPIER, true);
     service.updateAttack(id, row().id, { abilityMode: "explicit", abilityName: "Dexterity" });
@@ -193,10 +210,7 @@ describe("item rules that apply while attuned", () => {
     expect(stat("spellcasting:attack")).toBe(base.attack);
     expect(stat("spellcasting:dc")).toBe(base.dc);
 
-    // Taking the item off also ends the attunement, so putting it back on is not enough.
     service.equipItem(id, record.identifier, "primary");
-    expect(stat("spellcasting:attack")).toBe(base.attack);
-    service.attuneItem(id, record.identifier, true);
     expect(stat("spellcasting:attack")).toBe(base.attack + 1);
     service.attuneItem(id, record.identifier, false);
     expect(stat("spellcasting:attack")).toBe(base.attack);

@@ -476,6 +476,12 @@ export const itemTemplateLabel = (template) =>
 
 const damageText = (term) => `${term.dice} ${term.type}`;
 
+export function itemEffectCondition(draft) {
+  if (draft.template === 'worn') return draft.attunement ? 'attuned' : 'worn';
+  const use = draft.template === 'weapon' || draft.base?.shield ? 'wielded' : 'worn';
+  return draft.attunement ? `${use} and attuned` : use;
+}
+
 // The lines of an item's "in plain words" panel: what it is, what it changes, then its effects.
 export function summarizeItem(draft) {
   const lines = [];
@@ -499,8 +505,7 @@ export function summarizeItem(draft) {
   if (draft.attunement) lines.push('Requires attunement');
   for (const tracker of draft.trackers ?? []) lines.push(`Charges — ${describeTracker(tracker)}`);
   if (draft.uses?.trim() && !(draft.trackers ?? []).length) lines.push(`Limited uses: ${draft.uses.trim()}`);
-  const when = draft.attunement ? 'while attuned' : draft.template === 'worn' ? 'while worn' : 'while wielded';
-  for (const block of draft.blocks) lines.push(`${describeBlock(block)} (${when})`);
+  for (const block of draft.blocks) lines.push(`${describeBlock(block)} (while ${itemEffectCondition(draft)})`);
   return lines;
 }
 

@@ -33,10 +33,15 @@ export function registrationCount(state: CharacterState): number {
     }
   };
   walk(state.elements);
-  const registered = new Set(state.sum.elements.map(entry => entry.id));
+  const registered = new Map(state.sum.elements.map(entry => [entry.id, entry.type]));
   const inventoryIds = new Set(state.items.flatMap(item => [item.itemId, ...item.adorners]));
-  const items = state.items.reduce((count, item) => count + (!item.storage && registered.has(item.itemId)
-    ? 1 + (item.adorners.length > 0 ? 1 : 0) : 0), 0);
+  const items = state.items.reduce((count, item) => {
+    const type = registered.get(item.itemId);
+    if (item.storage || type === undefined) return count;
+    // A spare can share the registered base of a different record.
+    if ((type === "Weapon" || type === "Armor") && !item.equipped && !item.attuned) return count;
+    return count + (item.adorners.length > 0 ? 2 : 1);
+  }, 0);
   const standalone = state.elements.filter(node => node.requiredLevel === undefined
     && !inventoryIds.has(node.id) && (node.type === "Item" || node.type === "Magic Item" || STANDALONE_FEATURE_TYPES.has(node.type))).length;
   return state.levelCount + choices + state.options.size + items + standalone;

@@ -8,8 +8,8 @@ import { registrationCount } from "../character/registration-count.js";
  *    the slot is free (a two-handed weapon occupies both hands); adding a
  *    magic item with an explicit baseElementId (or a name-valued weapon/armor
  *    setter) adorns it onto the base; an unbased magic item is not equippable.
- *  - equipping vacates the slot's occupants; unequipping also drops
- *    attunement; the attune endpoint accepts non-attunable items (no count
+ *  - equipping vacates the slot's occupants without ending attunement.
+ *    The attune endpoint accepts non-attunable items (no count
  *    change) and rejects attuning beyond the computed "attunement:max"
  *    statistic (base 3, raised by content stat rules).
  *  - an equipped or attuned weapon/armor record registers its base into the
@@ -218,7 +218,9 @@ export function equipLocationsFor(element: ParsedElement | undefined): string[] 
 function requestableEquipLocations(library: ElementLibrary, item: InventoryItemState, base: ParsedElement): string[] {
   const slots = equipLocationsFor(base);
   if (base.identity.type !== "Weapon" || slots.includes("primary-twohanded")) return slots;
-  const adorner = item.adorners.length > 0 ? elementById(library, item.adorners[0]!) : undefined;
+  const magic = item.adorners.length > 0 ? elementById(library, item.adorners[0]!) : undefined;
+  // A grip that comes from the magic waits for the attunement the magic needs.
+  const adorner = item.attuned || !isAttunableElement(magic) ? magic : undefined;
   const versatile =
     [base, adorner].some((element) => (setterValue(element, "versatile")?.trim() ?? "") !== "") ||
     base.supports.includes(VERSATILE_PROPERTY);
@@ -278,7 +280,8 @@ function weightFromSetter(setter: Setter | undefined): ItemWeight | null {
 /**
  * The element whose weight setter governs an inventory item: an adorner
  * (magic-item overlay) with its own weight setter replaces the base item's
- * weight entirely; otherwise the base item's weight applies.
+ * weight entirely; otherwise the base item's weight applies. What an object
+ * weighs is not magic, so attunement has no say in it.
  */
 function weightElementOf(library: ElementLibrary, item: InventoryItemState): ParsedElement | undefined {
   const adorner = item.adorners.length > 0 ? elementById(library, item.adorners[0]!) : undefined;
@@ -408,10 +411,10 @@ function grantsBeyondMarkers(element: ParsedElement, library: ElementLibrary | u
 }
 
 /**
- * Whether an inventory item currently conveys its benefits. A weapon or
+ * Whether an inventory item currently conveys its own benefits. A weapon or
  * armour must be equipped, and an attunement-requiring one must also be
  * attuned: attunement alone does not activate an item that is not in use, and
- * an attunement-requiring item in hand stays inert until attuned. A slotless
+ * the physical base of an adorned item works independently. A slotless
  * item (no equip location — a cloak, boots, a ring) has no hand or armour
  * slot to fill, so attunement alone activates it. A slotless item that needs
  * no attunement has only the act of wearing it to tell use from carriage --
@@ -433,6 +436,24 @@ export function itemBenefitsActive(
   if (equipLocationsFor(base).length > 0) return item.equipped && (item.attuned || !attunable);
   if (attunable) return item.attuned;
   return isWearableElement(base) ? item.equipped : true;
+}
+
+/** A magic layer can be dormant while the weapon or armour under it is in use. */
+export function activeItemIds(library: ElementLibrary, item: InventoryItemState): string[] {
+  if (itemBenefitsActive(library, item)) return [item.itemId, ...item.adorners];
+  return item.adorners.length > 0 && item.equipped && !item.storage ? [item.itemId] : [];
+}
+
+/** The file retains inactive registrations. Any one active copy suffices for a rule. */
+export function itemActivity(state: CharacterState, library: ElementLibrary): Map<string, boolean> {
+  const activity = new Map<string, boolean>();
+  for (const item of state.items) {
+    const active = activeItemIds(library, item);
+    for (const id of [item.itemId, ...item.adorners]) {
+      activity.set(id, activity.get(id) || active.includes(id));
+    }
+  }
+  return activity;
 }
 
 /** Maps extract entries to their DTO shape (name resolved from the library). */
@@ -470,28 +491,21 @@ function extrasOf(library: ElementLibrary, item: InventoryItemState): PackExtras
   };
 }
 
-/** The slots occupied by an equipped item (two-handed occupies both hands). */
-function occupiedSlots(item: InventoryItemState): string[] {
-  const key = DISPLAY_LOCATION[item.location ?? ""] ?? "";
-  if (key === "primary-twohanded") return ["primary", "secondary"];
-  return key === "" ? [] : [key];
+function occupiedSlots(key: string): string[] {
+  return key === "primary-twohanded" ? ["primary", "secondary"] : [key];
 }
 
 /** The equipped items occupying the given slot key. */
 function occupants(state: CharacterState, key: string): InventoryItemState[] {
-  const out: InventoryItemState[] = [];
-  for (const item of state.items) {
-    if (!item.equipped) continue;
-    const slots = occupiedSlots(item);
-    if (slots.includes(key)) out.push(item);
-  }
-  return out;
+  const slots = occupiedSlots(key);
+  return state.items.filter((item) =>
+    item.equipped && occupiedSlots(DISPLAY_LOCATION[item.location ?? ""] ?? "").some((slot) => slots.includes(slot)),
+  );
 }
 
 /** True when the slot key is free (no occupant). */
 function isSlotFree(state: CharacterState, key: string): boolean {
-  const keys = key === "primary-twohanded" ? ["primary", "secondary"] : [key];
-  return keys.every((k) => occupants(state, k).length === 0);
+  return occupants(state, key).length === 0;
 }
 
 /** The element of an item's base (for the sum registration type). */
@@ -1481,21 +1495,20 @@ export function planEquipItemEdits(
   const removedEntries: Array<{ type: string; id: string }> = [];
   const appendedEntries: Array<{ type: string; id: string }> = [];
   let countDelta = 0;
-  const unregister = (target: InventoryItemState): void => {
-    if (!baseRegistrationPresent(library, target)) return;
+  const unequip = (target: InventoryItemState): void => {
+    edits.push(...planItemChildEdit(document, target.identifier, "<equipped>true</equipped>", "remove"));
+    if (target.attuned || !baseRegistrationPresent(library, target)) return;
     const targetBase = baseElementOf(library, target);
     if (targetBase) {
       removedEntries.push(...sumEntriesFor(library, targetBase, target.adorners[0] ?? null));
-      if (!baseSharedWithOtherRecord(library, state, target)) edits.push(...planTreeRemoveEdits(document, target.itemId));
+      if ((location === "none" || item.itemId !== target.itemId) && !baseSharedWithOtherRecord(library, state, target)) {
+        edits.push(...planTreeRemoveEdits(document, target.itemId));
+      }
       countDelta -= countDeltaOf(target.adorners);
     }
   };
   if (location === "none") {
-    if (item.equipped || item.attuned) {
-      edits.push(...planItemChildEdit(document, identifier, "<equipped>true</equipped>", "remove"));
-      edits.push(...planItemChildEdit(document, identifier, "<attunement>true</attunement>", "remove"));
-      unregister(item);
-    }
+    if (item.equipped) unequip(item);
   } else if (location === WORN_LOCATION) {
     if (equipLocationsFor(base).length > 0 || !isWearableElement(base)) {
       throw engineError("invalid-argument", `item '${item.itemId}' cannot be worn`);
@@ -1523,14 +1536,8 @@ export function planEquipItemEdits(
     if (item.storage) {
       edits.push(...planItemChildEdit(document, identifier, "<storage>", "remove"));
     }
-    const vacateKeys = location === "primary-twohanded" ? ["primary", "secondary"] : [location];
-    for (const key of vacateKeys) {
-      for (const other of occupants(state, key)) {
-        if (other.identifier === identifier) continue;
-        edits.push(...planItemChildEdit(document, other.identifier, "<equipped>true</equipped>", "remove"));
-        edits.push(...planItemChildEdit(document, other.identifier, "<attunement>true</attunement>", "remove"));
-        unregister(other);
-      }
+    for (const other of occupants(state, location)) {
+      if (other !== item) unequip(other);
     }
     if (!(item.equipped && item.location === display)) {
       if (item.equipped) {
@@ -1610,7 +1617,21 @@ export function planSetItemStorageEdits(
   return planSplitStorageEdits(state, document, library, item, next, moveAmount);
 }
 
-/** The historical whole-record move: set/clear storage, unequip, unregister. */
+function registerCarriedBase(
+  state: CharacterState,
+  document: Dnd5eDocument,
+  library: ElementLibrary,
+  item: InventoryItemState,
+): RawEdit[] {
+  const base = baseElementOf(library, item);
+  if (!base || !hasSlotBase(library, item)) return [];
+  return [
+    ...planSumInsertEdits(document, sumEntriesFor(library, base, item.adorners[0] ?? null)),
+    ...planTreeAppendEdits(document, state, library, base),
+    ...planRegisteredCountEdit(document, state, countDeltaOf(item.adorners)),
+  ];
+}
+
 function planWholeStorageEdits(
   state: CharacterState,
   document: Dnd5eDocument,
@@ -1623,6 +1644,7 @@ function planWholeStorageEdits(
   const edits: RawEdit[] = [];
   if (next === "") {
     edits.push(...planItemChildEdit(document, identifier, "<storage>", "remove"));
+    if (item.attuned) edits.push(...registerCarriedBase(state, document, library, item));
     return edits;
   }
   edits.push(
@@ -1721,11 +1743,7 @@ export function planAttuneItemEdits(
     edits.push(...planItemChildEdit(document, identifier, "<attunement>true</attunement>", "add"));
     // A slotless item has no base registration of its own; the
     // item-registration sweep owns everything it contributes.
-    if (!item.storage && !item.equipped && hasSlotBase(library, item)) {
-      edits.push(...planSumInsertEdits(document, sumEntriesFor(library, base, item.adorners[0] ?? null)));
-      edits.push(...planTreeAppendEdits(document, state, library, base));
-      edits.push(...planRegisteredCountEdit(document, state, countDeltaOf(item.adorners)));
-    }
+    if (!item.storage && !item.equipped) edits.push(...registerCarriedBase(state, document, library, item));
   } else if (!attuned && item.attuned) {
     edits.push(...planItemChildEdit(document, identifier, "<attunement>true</attunement>", "remove"));
     if (!item.storage && !item.equipped && hasSlotBase(library, item)) {

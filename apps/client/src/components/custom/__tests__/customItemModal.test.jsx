@@ -108,7 +108,7 @@ describe('the custom item dialog: a magic weapon', () => {
     await pickBase('Base weapon', LONGSWORD.name);
     await type(byLabel('Name'), 'Frostbite');
     await click([...document.querySelectorAll('input[type="checkbox"]')].find((box) => box.parentElement.textContent.includes('Requires attunement')));
-    expect(document.body.textContent).toContain('While attuned, also');
+    expect(document.body.textContent).toContain('While wielded and attuned, also');
 
     await click(buttonByText('+ Damage resistance'));
     // A damage-type picker, not a library search: no "Condition", no "Internal".
@@ -116,6 +116,7 @@ describe('the custom item dialog: a magic weapon', () => {
     expect(document.body.textContent).not.toContain('Internal');
     expect(document.body.textContent).not.toContain('Condition');
     await choose(byLabel('Damage type'), 'cold');
+    expect($('[data-testid="item-summary"]').textContent).toContain('(while wielded and attuned)');
 
     await click(buttonByText('+ Spell'));
     await settle();

@@ -30,6 +30,7 @@ import { allowsDuplicate, rulesetOf, type ElementLibrary } from "../content/libr
 import { isSpellcastingExtension, type GrantRule, type ParsedElement, type Rule, type SelectRule } from "../content/parser.js";
 import type { CharacterState, RegisteredElement, SumElement } from "../character/state.js";
 import { computeStatistics } from "../statistics/calculator.js";
+import { itemActivity } from "../inventory/inventory.js";
 import { engineError } from "../errors.js";
 import { grantSwitchOpen } from "../custom/switch-gate.js";
 import { evaluateRequirements, type RequirementContext } from "./expr.js";
@@ -119,6 +120,13 @@ export function selectionRuleChecksum(elementId: string, select: SelectRule, num
   return crc32Hex(`${elementId}${name}${select.type}${requiredLevel}${number}${supports}`);
 }
 
+export function hasSelectionChecksum(ownerId: string, select: SelectRule, checksum: string): boolean {
+  for (let number = 1; number <= (select.number ?? 1); number++) {
+    if (selectionRuleChecksum(ownerId, select, number) === checksum) return true;
+  }
+  return false;
+}
+
 const ABILITY_BY_NAME: Record<string, keyof CharacterState["abilities"]> = {
   str: "strength",
   strength: "strength",
@@ -141,6 +149,9 @@ function requirementContext(
   levelOverride?: number,
 ): RegistrationContext {
   const registered = new Set(state.sum.elements.map((e) => e.id));
+  if (library) {
+    for (const [id, active] of itemActivity(state, library)) if (!active) registered.delete(id);
+  }
   for (const id of state.options) registered.add(id);
   for (const id of extraIds) registered.add(id);
   const classLevels = new Map<string, number>();
@@ -337,13 +348,7 @@ function authoredSelectResolution(
   const wrapper = elementAtPath(state.elements, rule.path);
   const checksum = wrapper?.checksum ?? "";
   if (checksum !== "") {
-    const matches = candidates.filter(({ select }) => {
-      const count = select.number ?? 1;
-      for (let number = 1; number <= count; number++) {
-        if (selectionRuleChecksum(parentId, select, number) === checksum) return true;
-      }
-      return false;
-    });
+    const matches = candidates.filter(({ select }) => hasSelectionChecksum(parentId, select, checksum));
     if (matches.length === 1) return resolved(matches[0]!.select, matches[0]!.ruleIndex);
   }
 
