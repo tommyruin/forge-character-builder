@@ -64,6 +64,14 @@ project uses [Semantic Versioning](https://semver.org/).
   comes in under a new name, and the backup's settings replace the current
   ones. The format is in `docs/contract.md` ("Library backup").
 
+- 2024 characters can choose every standard and rare language, the Blessed
+  Warrior and Druidic Warrior fighting styles, and musket and pistol
+  proficiencies.
+- The 2024 familiars show their traits and actions. Find Steed, Summon Dragon,
+  Giant Insect, Animate Objects and Phantom Steed show their stat blocks.
+- The result of an import lists what is wrong with the files first, grouped,
+  and counts the built-in entries it replaced in one line.
+
 ### Changed
 
 - Browse species, classes and backgrounds with themed emblems. Imported variants share artwork with the most specific matching family. Choices without a clear match use the category symbol. Long lists and phone screens use compact rows.
@@ -143,6 +151,27 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Choices that ask for a ritual spell, or for a creature's type, size or
+  challenge, offer everything that fits: Pact of the Tome, Book of Ancient
+  Secrets, Pact of the Chain and Find Familiar, and Ritual Caster and Ranger's
+  Companion from imported content.
+- Unearthed Arcana subclasses such as the Knight, Sharpshooter, Monster Hunter,
+  Protection Domain and Oath of Treachery give their features. A character that
+  has one gains them when it is next opened.
+- Characters keep their "Additional ..." items and thieves' tools expertise
+  after content is imported.
+- The Mariner fighting style adds its Armor Class and speeds.
+- Spells picked for the Arcana Domain are always prepared.
+- About a hundred spells roll their damage, half damage, healing and
+  higher-slot dice in Play, including Meteor Swarm, Regenerate and Prayer of
+  Healing. Homemade spells can deal half damage on a successful save.
+- More features track their uses, such as those that come back after a short or
+  long rest.
+- Quipper, seahorse and reef shark companions have their swimming speed.
+- A homebrew pack that changes a book's entry loads without an error message.
+- A homebrew feature that depends on a switch still follows it after a reload.
+- Printed sheets keep every page for characters saved with older item ids.
+- Spelling mistakes in the built-in rules text are corrected.
 - The chosen theme stays when the builder opens in another tab.
 - Tap the (i) beside a sheet page, colour or typeface to read what it changes.
 - Returning to Characters immediately after editing now shows the latest autosaved details on the card.
