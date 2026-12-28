@@ -188,6 +188,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - Adamantine and Mithral Armor offer every armor they can be made from, so they
   can be worn.
 - A Foundry export lists the extra damage of a magic weapon with its own type.
+- The arrow of a dropdown stays inside its box.
 - Spelling mistakes in the built-in rules text are corrected.
 - The 2024 Criminal's first equipment choice holds 16 GP, and the giant wasp
   companion has no swimming speed.

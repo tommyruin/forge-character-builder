@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
@@ -7,7 +7,30 @@ const sharedCss = readFileSync(
   'utf8',
 );
 
+/** The classes of every native menu in the client, with the file it is in. */
+function nativeMenus() {
+  const source = new URL('../../', import.meta.url);
+  return readdirSync(source, { recursive: true })
+    .filter((file) => file.endsWith('.jsx') && !file.includes('__tests__'))
+    .flatMap((file) =>
+      readFileSync(new URL(file, source), 'utf8').split(/<select\s/).slice(1).map((rest) => {
+        const [opening] = rest.split(/<option|<\/select>/);
+        const [, plain, template] = /className=(?:"([^"]*)"|\{`([^`]*)`)/.exec(opening) ?? [];
+        return { file, classes: (plain ?? template ?? '').split(/\s+/) };
+      }),
+    );
+}
+
 describe('visual defect layout contracts', () => {
+  // The browser's own arrow ignores the padding, so it ends up on the border.
+  it('draws the arrow of every native menu inside its box', () => {
+    const rule = /:root select:is\(([^)]*)\)\s*\{[^}]*padding-right:[^}]*appearance:\s*none;[^}]*background-image:/s.exec(css);
+    const covered = rule?.[1].split(',').map((name) => name.trim().slice(1)) ?? [];
+    const menus = nativeMenus();
+    expect(menus.length).toBeGreaterThan(25);
+    expect(menus.filter(({ classes }) => !classes.some((name) => covered.includes(name)))).toEqual([]);
+  });
+
   it('keeps mobile choice text flexible and completion controls fully visible', () => {
     expect(css).toMatch(
       /\.fcb-rule-trigger-main\s*\{[^}]*min-width:\s*0;[^}]*flex:\s*1 1 auto;/s
