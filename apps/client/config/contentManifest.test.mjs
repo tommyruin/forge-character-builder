@@ -323,7 +323,6 @@ describe("browser corpus manifest", () => {
       "srd-5.2.1/classes/class-warlock.xml",
       "srd-5.2.1/classes/class-wizard.xml",
       "srd-5.2.1/classes/eldritch-invocations.xml",
-      "srd-5.2.1/companions.xml",
       "srd-5.2.1/feats/feats-epic-boons.xml",
       "srd-5.2.1/feats/feats-fighting-styles.xml",
       "srd-5.2.1/feats/feats-general.xml",
@@ -338,6 +337,7 @@ describe("browser corpus manifest", () => {
       "srd-5.2.1/misc/languages.xml",
       "srd-5.2.1/misc/proficiencies.xml",
       "srd-5.2.1/misc/weapon-mastery-properties.xml",
+      "srd-5.2.1/monsters/creatures.xml",
       "srd-5.2.1/races/race-dragonborn.xml",
       "srd-5.2.1/races/race-dwarf.xml",
       "srd-5.2.1/races/race-elf.xml",
@@ -356,7 +356,7 @@ describe("browser corpus manifest", () => {
       "system/system-unarmed-riders.xml",
     ]);
     expect(files).toHaveLength(148);
-    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(3705809);
+    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(3781327);
     const manifest = createContentManifest(files);
     expect(manifest.source).toBe("apps/client/public/content");
     expect(manifest.sourceCategories).toEqual([
@@ -366,9 +366,9 @@ describe("browser corpus manifest", () => {
       "Player’s Handbook (2024)",
       "System Reference Document",
     ]);
-    expect(manifest.digest).toBe("83d6f209d7108ead5453ce88fd1ce7674fcb6fefb98d5866ff735167924f2fec");
+    expect(manifest.digest).toBe("b92171f05c16812f7ca0e01f548ede1e63047172c3675b79124f6dcdc9b27622");
     expect(createHash("sha256").update(paths.join("\n")).digest("hex"))
-      .toBe("6f8117ec7b37687b7cb4655584cd814783c1b9fb74132d241cb03859918771dc");
+      .toBe("88959acd5a798c7c1b6bebc0173051e47706e3b88228b743ce1a9304ca56f706");
     // The raw corpus tree is never bundled.
     expect(paths.some((path) => /(^|\/)(one-grung|xanathars|dungeon-masters-guide|monster-manual|players-handbook-2024|supplements|ua|unearthed-arcana)(\/|\.|$)/i.test(path))).toBe(false);
   });

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ElementLibrary } from "./library.js";
-import { buildCorpusLibrary } from "../testing/corpus.js";
+import { CORPUS_COUNTS, buildCorpusLibrary } from "../testing/corpus.js";
 
 let lib: ElementLibrary;
 
@@ -11,9 +11,10 @@ beforeAll(async () => {
 
 describe("element library (vendored corpus)", () => {
   it("ingests the corpus with pinned counts", async () => {
-    expect(lib.elementCount).toBe(25960); // includes ingest-generated proxies
+    expect(lib.elementCount).toBe(CORPUS_COUNTS.elements); // includes ingest-generated proxies
     expect(Object.keys(lib.typeCounts)).toHaveLength(47);
-    expect(lib.sources.size).toBe(136);
+    expect(lib.sources.size).toBe(CORPUS_COUNTS.sources);
+    expect(lib.fileOrder).toHaveLength(CORPUS_COUNTS.files);
     expect(lib.fileOrder[0]).toBe("system/system-elements-extended.xml");
   });
 

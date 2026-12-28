@@ -12,11 +12,14 @@ import { describe, expect, it } from "vitest";
 import {
   booksWithoutACode,
   choicesWithNothing,
+  definedTwice,
+  descriptionsShowingNothing,
   grantsOfNothing,
   hiddenFrom2024,
   mistakenEditions,
   optionsLeftOut,
   requirementsOnNothing,
+  settingsNamingNothing,
   unreadableRequirements,
   unreadContent,
 } from "../testing/content-audit.js";
@@ -27,6 +30,7 @@ import type { ElementLibrary } from "./library.js";
 type Reviewed = Readonly<Record<string, readonly string[]>>;
 
 const TO_FIX = "a fault of ours, to be fixed";
+const THEIRS = "a slip of the repository's own, which only it can put right";
 
 const LIBRARIES: ReadonlyArray<readonly [name: string, load: () => Promise<ElementLibrary>]> = [
   ["the bundled library", shippedLibrary],
@@ -103,6 +107,61 @@ const CHOICES_WITH_NOTHING: ReadonlyArray<Reviewed> = [
   },
 ];
 
+const RESTATED: Reviewed = {
+  "a core file restates what the system files supply": [
+    "ID_INTERNAL_ITEM_PROXY_COMPANION_SELECTION | Companion Selection",
+    "ID_INTERNAL_ITEM_PROXY_FAMILIAR_SELECTION | Familiar Selection",
+    "ID_INTERNAL_OPTION_ALLOW_AVERAGE_HP | Average Hit Points",
+    "ID_INTERNAL_OPTION_ALLOW_FEATS | Feats",
+    "ID_INTERNAL_OPTION_ALLOW_MULTICLASSING | Multiclassing",
+    "ID_INTERNAL_OPTION_ALLOW_SPELL_POINTS | Spell Points",
+  ],
+};
+
+const DEFINED_TWICE: ReadonlyArray<Reviewed> = [
+  RESTATED,
+  {
+    ...RESTATED,
+    [THEIRS]: [
+      // It carries the id of the 2024 Adamantine Ammunition, which is lost.
+      "ID_WOTC_DMG24_MAGIC_ITEM_AMMUNITION_ADAMANTINE | Walloping Ammunition",
+      // The 2024 Dungeon Master's Guide has it under Xanathar's id and book.
+      "ID_WOTC_XGTE_MAGIC_ITEM_STAFF_OF_FLOWERS | Staff of Flowers",
+    ],
+  },
+];
+
+const SETTINGS_NAMING_NOTHING: ReadonlyArray<Reviewed> = [
+  {},
+  {
+    [TO_FIX]: [
+      "ID_WOTC_BAM_COMPANION_CHWINGA_ASTRONAUT | traits | ID_WOTC_BAM_COMPANION_TRAIT_CHWINGA_ASTRONAUT_EVASION",
+      "ID_WOTC_BAM_COMPANION_SPACE_GUPPY | traits | ID_WOTC_BAM_COMPANION_TRAIT_SPACE_GUPPY_AIR_ENVELOPE",
+      "ID_WOTC_BAM_COMPANION_SPACE_MOLLYMAWK | traits | ID_WOTC_BAM_COMPANION_TRAIT_SPACE_MOLLYMAWK_HOLD_BREATH",
+    ],
+  },
+];
+
+const DESCRIPTIONS_SHOWING_NOTHING: ReadonlyArray<Reviewed> = [
+  {
+    "shows an entry of a book that is not bundled, and gains it when that book is imported": [
+      "ID_DMG_INTERNAL_ITEM_PROFICIENCY_PROXY_PROFICIENCY_WEAPON_MODERN_FIREARMS_PISTOL_AUTOMATIC | ID_WOTC_DMG_PROFICIENCY_WEAPON_MODERN_FIREARMS_PISTOL_AUTOMATIC",
+      "ID_DMG_INTERNAL_ITEM_PROFICIENCY_PROXY_PROFICIENCY_WEAPON_MODERN_FIREARMS_SHOTGUN | ID_WOTC_DMG_PROFICIENCY_WEAPON_MODERN_FIREARMS_SHOTGUN",
+      "ID_DMG_INTERNAL_ITEM_PROFICIENCY_PROXY_PROFICIENCY_WEAPON_RENAISSANCE_FIREARMS_PISTOL | ID_WOTC_DMG_PROFICIENCY_WEAPON_RENAISSANCE_FIREARMS_PISTOL",
+      "ID_UA20200713_INTERNAL_ITEM_FEAT_PROXY_FIGHTING_INITIATE | ID_WOTC_UA20200713_FEAT_FIGHTING_INITIATE",
+      "ID_WOTC_DMG_MAGIC_ITEM_ORB_OF_DRAGONKIND | ID_WOTC_DMG_ARTIFACT_TABLE",
+      "ID_RACE_HUMAN | ID_RACE_VARIANT_HUMAN_VARIANT",
+    ],
+  },
+  {},
+];
+
+/** "Core" and "Internal" are the names the core files carry; neither is a book. */
+const BOOKS_WITHOUT_A_CODE: ReadonlyArray<Reviewed> = [
+  { "not a book": ["Core", "Internal"] },
+  { "not a book": ["Core"], [TO_FIX]: ["Dungeon Master’s Guide (2024)"] },
+];
+
 const HIDDEN_FROM_2024: ReadonlyArray<Reviewed> = [
   { [TO_FIX]: [
       "ID_LANGUAGE_COMMON",
@@ -121,6 +180,7 @@ const HIDDEN_FROM_2024: ReadonlyArray<Reviewed> = [
 const GRANTS_OF_NOTHING: Reviewed = {
   [TO_FIX]: [
     "ID_UA20161121_ARCHETYPE_CLERIC_PROTECTION_DOMAIN",
+    "ID_WOTC_DMG24_MAGIC_ITEM_ARMOR_OF_VULNERABILITY_PIERCING",
     "ID_WOTC_MTOF_RACIAL_TRAIT_GITHYANKI_GITHYANKI_PSIONICS",
     "ID_WOTC_MTOF_RACIAL_TRAIT_GITHZERAI_GITHZERAI_PSIONICS",
     "ID_WOTC_PHB24_ARCHETYPE_FEATURE_WARLOCK_CELESTIAL_PATRON_RADIANT_SOUL",
@@ -157,6 +217,7 @@ const REQUIREMENTS_ON_NOTHING: Reviewed = {
     "ID_KBP_DMBD_CLASS_FEATURE_ANTIPALADIN_UNHOLY_SMITE",
     "ID_PHB_SPELL_ARCANA_EYE",
     "ID_WOCT_PSA_BACKGROUND_FEATURE_DISSENTER_SHELTER_OF_DISSENTERS",
+    "ID_WOTC_DMG24_ADJUSTED_ABILITY_SCORE_DECREASE_DEXTERIY",
     "ID_WOTC_DMG_ADJUSTED_ABILITY_SCORE_DECREASE_DEXTERIY",
     "ID_WOTC_PHB24_SPELL_ARCANA_EYE",
     "ID_WOTC_PHB_CLASS_FEATURE_ELDRITCH_INVOCATION_ELDRITCH_SPEAR",
@@ -210,10 +271,19 @@ describe.each(LIBRARIES.map(([name, load], index) => ({ name, load, index })))("
     expect(unreadableRequirements(await load())).toEqual([]);
   });
 
+  it("no entry takes the place of another", async () => {
+    expect(unexpected(definedTwice(await load()), DEFINED_TWICE[index]!)).toEqual(NOTHING_UNEXPECTED);
+  });
+
+  it("what a setting names and a description shows is there", async () => {
+    const library = await load();
+    expect(unexpected(settingsNamingNothing(library), SETTINGS_NAMING_NOTHING[index]!)).toEqual(NOTHING_UNEXPECTED);
+    expect(unexpected(descriptionsShowingNothing(library), DESCRIPTIONS_SHOWING_NOTHING[index]!)).toEqual(NOTHING_UNEXPECTED);
+  });
+
   it("every book gives its feats, spells and proficiencies an item, and its edition is recognised", async () => {
     const library = await load();
-    // The two names the core files carry; neither is a book.
-    expect(booksWithoutACode(library).filter((book) => book !== "Core" && book !== "Internal")).toEqual([]);
+    expect(unexpected(booksWithoutACode(library), BOOKS_WITHOUT_A_CODE[index]!)).toEqual(NOTHING_UNEXPECTED);
     expect(mistakenEditions(library)).toEqual([]);
   });
 });

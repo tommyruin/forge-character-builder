@@ -12,7 +12,7 @@ import { type ElementLibrary } from "./content/library.js";
 import { createEngineMethodHandlers, startCharacterEngineWorker } from "./worker-handlers.js";
 import { resolveCharacterSheetTemplateUrl } from "./sheet/templates.js";
 import { CHARACTER_LOAD_MANIFEST, FAST_START_MANIFEST } from "./snapshot/identities.js";
-import { buildCorpusLibrary } from "./testing/corpus.js";
+import { CORPUS_COUNTS, buildCorpusLibrary } from "./testing/corpus.js";
 import {
   buildFighter3,
   buildFullSheetCharacter,
@@ -98,7 +98,7 @@ describe("engine worker handlers", () => {
         id: "ID_WOTC_SOURCE_PLAYERS_HANDBOOK",
         name: "Player’s Handbook",
         author: "Wizards of the Coast",
-        releaseDate: "20140714",
+        releaseDate: "20140712",
         isPlaytest: false,
         hasElements: true,
         canToggle: true,
@@ -151,8 +151,6 @@ describe("engine worker handlers", () => {
     expect(core?.sources.length).toBeGreaterThan(0);
     expect(core?.sources.every((source) => source.canToggle === false)).toBe(true);
     expect(core?.sources).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: "ID_WOTC_SOURCE_DUNGEON_MASTERS_GUIDE" }),
-      expect.objectContaining({ id: "ID_WOTC_SOURCE_MONSTER_MANUAL" }),
       expect.objectContaining({ id: "ID_SOURCE_AURORA_LEGACY_ESSENTIALS" }),
     ]));
 
@@ -818,13 +816,19 @@ describe("character worker handlers against the real corpus", () => {
 });
 
 describe("snapshot worker handlers against the real corpus", () => {
+  const COUNTS = {
+    elementCount: CORPUS_COUNTS.elements,
+    sourceCount: CORPUS_COUNTS.sources,
+    fileCount: CORPUS_COUNTS.files,
+  };
+
   it("boots a fast start snapshot into a fresh library and serves content from it", async () => {
     const service = new CharacterService(undefined, library);
     const dispatcher = createEngineDispatcher(createEngineMethodHandlers(service, library));
 
     await expect(
       dispatcher.dispatch({ id: 1, method: "prepareFastStartSnapshot", args: [] }),
-    ).resolves.toMatchObject({ id: 1, ok: true, result: { elementCount: 25960, sourceCount: 136, fileCount: 742 } });
+    ).resolves.toMatchObject({ id: 1, ok: true, result: COUNTS });
     const prepared = await dispatcher.dispatch({ id: 2, method: "getFastStartSnapshotBuffer", args: [] });
     expect(prepared.ok).toBe(true);
     const body = (prepared as { result: ArrayBuffer }).result;
@@ -842,14 +846,14 @@ describe("snapshot worker handlers against the real corpus", () => {
     ).resolves.toMatchObject({
       id: 3,
       ok: true,
-      result: { elementCount: 25960, sourceCount: 136, fileCount: 742 },
+      result: COUNTS,
     });
     await expect(bootDispatcher.dispatch({ id: 4, method: "contentStatus", args: [] })).resolves.toMatchObject({
       id: 4,
       ok: true,
-      result: { elementCount: 25960, sourceCount: 136, fileCount: 742 },
+      result: COUNTS,
     });
-    expect(bootTarget.byId.size).toBe(25960);
+    expect(bootTarget.byId.size).toBe(CORPUS_COUNTS.elements);
   }, 120_000);
 
   it("round-trips a character through prepare and importWithSnapshot", async () => {

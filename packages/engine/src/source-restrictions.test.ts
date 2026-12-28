@@ -34,8 +34,8 @@ const FLAME_TONGUE = "ID_WOTC_DMG_MAGIC_ITEM_FLAME_TONGUE";
 
 /**
  * Every switchable source id except those whose names `keep` admits — the
- * list the Sources panel can produce. Required books (Dungeon Master's Guide,
- * Monster Manual and the core rules book) cannot be disabled.
+ * list the Sources panel can produce. A required book (the core rules book)
+ * cannot be disabled.
  */
 function restrictAllExcept(keep: (source: string) => boolean): string[] {
   return [...library.sources.values()]
@@ -120,21 +120,21 @@ describe("source restrictions on catalogue queries", () => {
   });
 
   it("filters contentElements to the character's sources", () => {
-    const onlyPhb = restrictAllExcept((name) => name === "Player’s Handbook");
-    const { service, id } = restrictedCharacter("catalogue", onlyPhb);
+    const kept = new Set(["Player’s Handbook", "Dungeon Master’s Guide"]);
+    const { service, id } = restrictedCharacter("catalogue", restrictAllExcept((name) => kept.has(name)));
     const handlers = createEngineMethodHandlers(service, library);
     const page = (args: Record<string, unknown>) =>
       handlers.contentElements!({ take: 5000, ...args }) as {
         items: Array<{ id: string; source: string }>;
       };
 
-    // Fizban's Sapphire Buckler is gone; the required Dungeon Master's Guide
-    // still supplies magic armor.
+    // Fizban's Sapphire Buckler is gone; the Dungeon Master's Guide still
+    // supplies magic armor.
     const armor = page({ characterId: id, itemCategory: "Magic Armor" });
     expect(armor.items.some((item) => item.id === SAPPHIRE_BUCKLER)).toBe(false);
     expect(armor.items.length).toBeGreaterThan(0);
-    const required = requiredSourceNames();
-    expect(armor.items.filter((item) => !required.has(normalizeSourceName(item.source)))).toEqual([]);
+    const enabled = new Set([...requiredSourceNames(), ...[...kept].map(normalizeSourceName)]);
+    expect(armor.items.filter((item) => !enabled.has(normalizeSourceName(item.source)))).toEqual([]);
 
     const spells = page({ characterId: id, type: "Spell" });
     expect(spells.items.length).toBeGreaterThan(0);

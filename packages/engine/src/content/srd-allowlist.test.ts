@@ -13,25 +13,27 @@ import { EDITIONS, NAMED_TYPES, scanFile, type ScannedNode } from "../../../../s
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const SRD_DIR = join(ROOT, "third-party", "srd-5.2");
-const CORPUS_DIR = join(ROOT, "third-party", "elements", "testdata", "core", "players-handbook-2024");
 
 // Mirrors the generator's normalisation, including the PDF's soft hyphens.
 const norm = (text: string): string =>
   text.replace(/[-­‐‑‒–—]+/g, "-").replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 
-async function corpusElements(root = CORPUS_DIR): Promise<Array<{ id: string; type: string; name: string; path: string }>> {
+type Edition = (typeof EDITIONS)[keyof typeof EDITIONS];
+
+/** The elements of the corpus files an edition is taken from, less the files it leaves out whole. */
+async function corpusElements(edition: Edition): Promise<Array<{ id: string; type: string; name: string; path: string }>> {
   const out: Array<{ id: string; type: string; name: string; path: string }> = [];
   const walk = async (dir: string, rel: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = rel ? `${rel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) await walk(join(dir, entry.name), path);
-      else if (entry.name.endsWith(".xml")) {
+      const path = `${rel}${entry.name}`;
+      if (entry.isDirectory()) await walk(join(dir, entry.name), `${path}/`);
+      else if (entry.name.endsWith(".xml") && !edition.excludedFiles[path]) {
         const { nodes } = scanFile(await readFile(join(dir, entry.name), "utf8"), path);
         for (const node of nodes as ScannedNode[]) if (node.kind === "element") out.push({ id: node.id, type: node.type, name: node.name, path });
       }
     }
   };
-  await walk(root, "");
+  for (const { dir, prefix } of edition.sourceDirs) await walk(dir, prefix);
   return out;
 }
 
@@ -68,7 +70,7 @@ describe("SRD 5.2.1 allowlist", () => {
 
   it("resolves every mapped id and accounts for every named corpus element", async () => {
     const map = JSON.parse(await readFile(join(SRD_DIR, "srd-5.2.1.map.json"), "utf8"));
-    const elements = await corpusElements();
+    const elements = await corpusElements(EDITIONS["5.2"]);
     const byId = new Map(elements.map((element) => [element.id, element]));
     const mapped = new Set<string>(Object.values<string[]>(map.entries).flat());
     for (const id of mapped) expect(byId.has(id), `mapped id ${id} is not in the corpus`).toBe(true);
@@ -124,14 +126,12 @@ describe("SRD 5.1 allowlist", () => {
     expect(Object.keys(map.entries).filter((key) => key.startsWith("subraces/"))).toHaveLength(4);
     expect(Object.keys(map.entries).filter((key) => key.startsWith("spells/"))).toHaveLength(319);
 
-    const elements = (await Promise.all(edition.sourceDirs.map(async ({ dir, prefix }) =>
-      (await corpusElements(dir)).map((element) => ({ ...element, path: `${prefix}${element.path}` })),
-    ))).flat();
+    const elements = await corpusElements(edition);
     const byId = new Map(elements.map((element) => [element.id, element]));
     const mapped = new Set<string>(Object.values<string[]>(map.entries).flat());
     for (const id of mapped) expect(byId.has(id), `mapped id ${id} is not in the corpus source`).toBe(true);
     const unaccounted = elements
-      .filter((element) => (NAMED_TYPES as Set<string>).has(element.type) && element.type !== "Source" && !edition.excludedFiles[element.path])
+      .filter((element) => (NAMED_TYPES as Set<string>).has(element.type) && element.type !== "Source")
       .filter((element) => !mapped.has(element.id) && !map.curated[element.id] && !map.excluded[element.id])
       .map((element) => `${element.path}: ${element.type} ${element.id}`);
     expect(unaccounted).toEqual([]);

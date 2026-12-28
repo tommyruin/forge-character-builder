@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORPUS_PROVENANCE = join(ROOT, "third-party", "elements", "testdata.provenance.json");
-const CONTENT_DIR = join(ROOT, "apps", "client", "public", "content");
+export const CONTENT_DIR = join(ROOT, "apps", "client", "public", "content");
 const SYSTEM_DIR = join(CONTENT_DIR, "system");
 const CORPUS_ROOT = join(ROOT, "third-party", "elements", "testdata", "core");
 
@@ -39,7 +39,10 @@ export const EDITIONS = {
     inventory: "srd-5.2.1.inventory.json",
     map: "srd-5.2.1.map.json",
     outputDir: "srd-5.2.1",
-    sourceDirs: [{ dir: join(CORPUS_ROOT, "players-handbook-2024"), prefix: "" }],
+    sourceDirs: [
+      { dir: join(CORPUS_ROOT, "players-handbook-2024"), prefix: "" },
+      { dir: join(CORPUS_ROOT, "monster-manual-2025"), prefix: "monsters/" },
+    ],
     sourceLabel: "the vendored public elements corpus",
     /**
      * The 2024 content grants engine-level Internal elements (race grants, the
@@ -65,6 +68,8 @@ export const EDITIONS = {
       "source.xml": "the corpus Source element carries the publisher's product description, which is not SRD text; an authored Source element ships instead",
       "backgrounds/optional-background-feature.xml": "the optional background feature rule is not part of SRD 5.2.1",
       "races/race-aasimar.xml": "Aasimar is not an SRD 5.2.1 species",
+      "companions.xml": "an earlier copy of the creatures in monster-manual-2025/creatures.xml, which the corpus index marks obsolete",
+      "monsters/source.xml": "the publisher's product description, which is not SRD text; an authored Source element ships instead",
     },
     /** Where the document's entry prose begins, per element type; everything before it is the handbook's. */
     trims: { Class: '<div class="sidebar">', Race: "<h5>", Background: "trailing-flavor" },
@@ -75,15 +80,37 @@ export const EDITIONS = {
     },
     chapterFiles: {
       metamagicOptions: /^classes\/class-sorcerer\.xml$/, eldritchInvocations: /^classes\/eldritch-invocations\.xml$/,
-      masteryProperties: /^misc\/weapon-mastery-properties\.xml$/, animals: /^companions\.xml$/, spells: /^spells\.xml$/, feats: /^feats\//,
+      masteryProperties: /^misc\/weapon-mastery-properties\.xml$/, animals: /^monsters\/creatures\.xml$/, spells: /^spells\.xml$/, feats: /^feats\//,
     },
     unmatchedReasons: {
-      animals: "SRD 5.2.1 animals without a corpus companion stat block are not published; companions.xml carries only the Find Familiar and Pact of the Chain forms",
+      animals: "SRD 5.2.1 animals without a corpus companion stat block are not published; creatures.xml carries the familiars, the mounts and what spells create",
       languages: "the standard languages ship with the 2014 core content and are shared by both editions; the corpus adds only Common Sign Language and Draconic",
     },
     unmappedChapters: {
-      magicItems: "SRD 5.2.1 magic items have no 2024 corpus source (the vendored corpus carries no 2024 Dungeon Master's Guide)",
+      magicItems: "not mapped yet: the corpus gained the 2024 Dungeon Master's Guide in 2026, and its magic items still have to be matched to the document and reviewed",
       weaponProperties: "the general weapon properties ship with the 2014 core content and are shared by both editions",
+    },
+    /**
+     * Kept without an inventory entry of the same name: weapon proficiencies,
+     * and the stat blocks spells show, which the document prints with the spell
+     * or among its monsters (those are not inventoried).
+     */
+    curatedIds: {
+      ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_MUSKET: "proficiency with the Musket, an SRD 5.2.1 martial ranged weapon",
+      ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_PISTOL: "proficiency with the Pistol, an SRD 5.2.1 martial ranged weapon",
+      ID_WOTC_PHB24_INFORMATION_ANIMATED_OBJECT: "stat block printed with the SRD 5.2.1 spell Animate Objects",
+      ID_WOTC_PHB24_INFORMATION_DRACONIC_SPIRIT_STATBLOCK: "stat block printed with the SRD 5.2.1 spell Summon Dragon",
+      ID_WOTC_PHB24_INFORMATION_GIANT_INSECT_STATBLOCK: "stat block printed with the SRD 5.2.1 spell Giant Insect",
+      ID_WOTC_PHB24_INFORMATION_OTHERWORLDLY_STEED_STATBLOCK: "stat block printed with the SRD 5.2.1 spell Find Steed",
+      ID_WOTC_PHB24_INFORMATION_PHANTOM_STEED_STATBLOCK: "the SRD 5.2.1 Riding Horse with the Speed the spell Phantom Steed gives it",
+      ID_WOTC_MM25_INFORMATION_AWAKENED_SHRUB_STATBLOCK: "SRD 5.2.1 monster the spell Awaken names",
+      ID_WOTC_MM25_INFORMATION_AWAKENED_TREE_STATBLOCK: "SRD 5.2.1 monster the spell Awaken names",
+      ID_WOTC_MM25_INFORMATION_GHAST_STATBLOCK: "SRD 5.2.1 monster the spell Create Undead names",
+      ID_WOTC_MM25_INFORMATION_GHOUL_STATBLOCK: "SRD 5.2.1 monster the spell Create Undead names",
+      ID_WOTC_MM25_INFORMATION_MUMMY_STATBLOCK: "SRD 5.2.1 monster the spell Create Undead names",
+      ID_WOTC_MM25_INFORMATION_SKELETON_STATBLOCK: "SRD 5.2.1 monster the spell Animate Dead names",
+      ID_WOTC_MM25_INFORMATION_WIGHT_STATBLOCK: "SRD 5.2.1 monster the spell Create Undead names",
+      ID_WOTC_MM25_INFORMATION_ZOMBIE_STATBLOCK: "SRD 5.2.1 monster the spells Animate Dead and Finger of Death name",
     },
     generatedDeities: false,
   },
@@ -318,6 +345,8 @@ function parseNode(kind, source, path) {
     sourceBook: decodeEntities(attr(openTag, "source") ?? ""),
     supports: [],
     grants: [],
+    /** Ids its settings name: a creature's traits and actions, a weapon's proficiency. */
+    settingIds: [],
     selects: [],
     requirements: [],
     level: undefined,
@@ -330,6 +359,7 @@ function parseNode(kind, source, path) {
     const grantId = attr(match[0], "id");
     if (grantId) node.grants.push(grantId);
   }
+  for (const match of body.matchAll(/<set\b[^>]*>([^<]*)<\/set>/g)) node.settingIds.push(...(match[1].match(/\bID_[A-Za-z0-9_]+/g) ?? []));
   for (const match of body.matchAll(/<select\b[^>]*>/g)) {
     node.selects.push({
       type: attr(match[0], "type") ?? "",
@@ -424,6 +454,10 @@ async function loadCorpus() {
   }
   return files;
 }
+
+/** The elements a description embeds or links to (`<div element="…">`, `<p element="…">`). */
+const referencesOf = (element) =>
+  [...element.source.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(?:div|p)\s+element="(ID_[A-Za-z0-9_]+)"/g)].map((match) => match[1]);
 
 const elementsOf = (files) => [...files.values()].flatMap((file) => file.nodes.filter((node) => node.kind === "element"));
 
@@ -574,6 +608,7 @@ async function draftMap(corpus, inventory) {
   // named element of the corpus.
   for (const element of elementsOf(corpus)) {
     if (element.type === "Source") continue; // the corpus Source is replaced by the authored one, not excluded
+    if (mapped.has(element.id) || curated[element.id]) continue; // another file defines it too, and that copy ships
     if (EXCLUDED_FILES[element.path] && NAMED_TYPES.has(element.type) && !excluded[element.id]) excluded[element.id] = EXCLUDED_FILES[element.path];
   }
   const map = {
@@ -735,7 +770,7 @@ async function buildOutputs(corpus, map) {
   );
   const byId = new Map(elements.map((element) => [element.id, element]));
   const retained = new Set();
-  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], emptySelects: [], denylist: [], packExtras: [], trimmed: 0 };
+  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], deadSettings: [], deadReferences: [], emptySelects: [], denylist: [], packExtras: [], trimmed: 0 };
 
   // Roots: named-type elements the map keeps. Everything else is kept only
   // when a retained element owns it — by grant id, or by a select whose
@@ -763,17 +798,19 @@ async function buildOutputs(corpus, map) {
       if (target && !retained.has(target.id) && !map.excluded[target.id]) queue.push(target);
     }
     // Requirement markers ("!ID_INTERNAL_GRANTS_TIEFLING_SUBRACE") are kept
-    // with the element that tests them; other content grants them.
-    for (const requiredId of element.requirements) {
-      const target = byId.get(requiredId);
+    // with the element that tests them; other content grants them. So are the
+    // parts a setting names (a creature's traits and actions).
+    for (const namedId of [...element.requirements, ...element.settingIds]) {
+      const target = byId.get(namedId);
       if (target && !NAMED_TYPES.has(target.type) && !retained.has(target.id) && !map.excluded[target.id]) queue.push(target);
     }
     // A description that embeds an Information element (a mount's stat block)
-    // needs it to render. It ships only when the SRD lists that creature, so
-    // stat blocks for non-SRD creatures stay dropped.
-    for (const [, referencedId] of element.source.matchAll(/<div\s+element="(ID_[A-Z0-9_]+)"/g)) {
+    // needs it to render. It ships only when the SRD lists that creature or the
+    // map keeps it, so stat blocks for non-SRD creatures stay dropped.
+    for (const referencedId of referencesOf(element)) {
       const target = byId.get(referencedId);
-      if (target?.type === "Information" && !retained.has(target.id) && !map.excluded[target.id] && statBlockNames.has(norm(target.name))) queue.push(target);
+      if (target?.type !== "Information" || retained.has(target.id) || map.excluded[target.id]) continue;
+      if (statBlockNames.has(norm(target.name)) || keepIds.has(target.id)) queue.push(target);
     }
     for (const select of element.selects) {
       if (!select.supports || select.supports.includes("$(")) continue;
@@ -790,7 +827,7 @@ async function buildOutputs(corpus, map) {
   const corpusCommit = map.corpusCommit;
   for (const [path, file] of corpus) {
     if (EXCLUDED_FILES[path]) continue;
-    const dependencyOf = file.dependency ? "core/internal.xml (engine-level Internal elements the 2024 content grants)" : null;
+    const dependencyOf = file.dependency ? `core/internal.xml (engine-level Internal elements the ${edition.key === "5.1" ? 2014 : 2024} content grants)` : null;
     const kept = [];
     let dropped = 0;
     for (const node of file.nodes) {
@@ -885,6 +922,12 @@ async function buildOutputs(corpus, map) {
   const retainedElements = elements.filter((element) => retained.has(element.id));
   for (const element of retainedElements) {
     for (const grantId of element.grants) if (!known.has(grantId)) report.unresolvedGrants.push(`${element.path}: ${element.id} grants ${grantId}`);
+    for (const namedId of element.settingIds) if (!known.has(namedId)) report.deadSettings.push(`${element.path}: ${element.id} names ${namedId}`);
+    for (const referencedId of referencesOf(element)) {
+      // What the map excludes was left out on review; the reference shows nothing.
+      if (known.has(referencedId) || map.excluded[referencedId]) continue;
+      report.deadReferences.push(`${element.path}: ${element.id} shows ${referencedId}`);
+    }
     for (const select of element.selects) {
       if (!select.supports || select.supports.includes("$(") || select.type === "List") continue;
       // A select gated on an id nothing ships can never activate (optional-rule
@@ -975,6 +1018,14 @@ function printReport(report, retained) {
     console.log(`UNRESOLVED GRANTS: ${report.unresolvedGrants.length}`);
     report.unresolvedGrants.forEach((line) => console.log(`  ${line}`));
   }
+  if (report.deadSettings.length) {
+    console.log(`SETTINGS THAT NAME SOMETHING NOT SHIPPED: ${report.deadSettings.length}`);
+    report.deadSettings.forEach((line) => console.log(`  ${line}`));
+  }
+  if (report.deadReferences.length) {
+    console.log(`DESCRIPTIONS THAT SHOW SOMETHING NOT SHIPPED: ${report.deadReferences.length}`);
+    report.deadReferences.forEach((line) => console.log(`  ${line}`));
+  }
   if (report.emptySelects.length) {
     console.log(`SELECTS WITH NO RETAINED CANDIDATE: ${report.emptySelects.length}`);
     report.emptySelects.forEach((line) => console.log(`  ${line}`));
@@ -1010,7 +1061,7 @@ async function run(key) {
   const { outputs, report, retained } = await buildOutputs(corpus, map);
   console.log(`== ${edition.title} ==`);
   printReport(report, retained);
-  const failures = report.unresolvedGrants.length + report.emptySelects.length + report.denylist.length + report.packExtras.length;
+  const failures = report.unresolvedGrants.length + report.deadSettings.length + report.deadReferences.length + report.emptySelects.length + report.denylist.length + report.packExtras.length;
   let ok = failures === 0;
   if (command === "build") {
     for (const [name] of await existingOutputs()) if (!outputs.has(name)) await unlink(join(OUTPUT_DIR, name));

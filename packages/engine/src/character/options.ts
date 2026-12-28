@@ -263,10 +263,7 @@ export function getCharacterAdjustments(state: CharacterState, library: ElementL
   for (const type of ["Item", "Magic Item"]) {
     for (const element of library.byType.get(type) ?? []) {
       const category = element.setters.find((s) => s.name === "category")?.value ?? "";
-      const hidden = element.setters.find((s) => s.name === "inventory-hidden")?.value === "true";
-      // The adjustment categories, plus the inventory-hidden mounts-and-vehicles
-      // entry (the PHB24 camel; other mounts are not listed).
-      if (!ADJUSTMENT_CATEGORIES.includes(category) && !(hidden && category === "Mounts & Vehicles")) continue;
+      if (!ADJUSTMENT_CATEGORIES.includes(category)) continue;
       if (restricted.has(element.identity.id)) continue;
       if (!isContentAllowedForCharacter(state, library, element)) continue;
       out.push({

@@ -29,7 +29,7 @@ export const GRANT_MULTICLASS_SPELLCASTING = "ID_INTERNAL_GRANTS_MULTICLASS_SPEL
  * Ruleset classification is content-driven. Precedence: an explicit "ruleset"
  * setter on the element, engine-baked ids and always-shared types, a "ruleset"
  * setter inherited from the element's Source element, edition signals the
- * content itself carries (PHB24/DMG24/MM24 id markers, source-element id
+ * content itself carries (PHB24/DMG24/MM24/MM25 id markers, source-element id
  * ending "_2024", source abbreviation ending "24", "(2024)" in the source
  * name, "5.5e" in the source information), then the legacy 2014 core-book
  * names. The abbreviation signal intentionally also catches playtest
@@ -129,7 +129,7 @@ export function classifyRuleset(
   const sourceElement = sourcesByName?.get(source) ?? sourcesByName?.get(normalizeSourceName(source));
   const inherited = rulesetSetterValue(sourceElement);
   if (inherited) return inherited;
-  if (/_(?:PHB24|DMG24|MM24)_/.test(id)) return "2024";
+  if (/_(?:PHB24|DMG24|MM24|MM25)_/.test(id)) return "2024";
   if (sourceElement?.identity.id.endsWith("_2024")) return "2024";
   const abbreviation = sourceElement?.setters?.find((setter) => setter.name === "abbreviation")?.value.trim();
   if (abbreviation?.endsWith("24")) return "2024";
@@ -560,12 +560,17 @@ export function replaceLibraryFiles(
       if (id === "") continue;
       fileElementCount += 1;
       const declaredBy = declaredIn.get(id);
-      if (declaredBy !== undefined && declaredBy !== relative) {
+      const previous = byId.get(id);
+      // A file that repeats an entry word for word loses nothing by it.
+      const repeated = declaredBy === relative && JSON.stringify(previous) === JSON.stringify(element);
+      if (declaredBy !== undefined && !repeated) {
         diagnostics.push({
           kind: "duplicate-id",
           file: relative,
           message: `duplicate element id ${id}`,
-          detail: `overrides the definition from ${declaredBy}`,
+          detail: declaredBy === relative
+            ? `replaces ${previous!.identity.name}, which has the same id in this file`
+            : `overrides the definition from ${declaredBy}`,
           elementId: id,
           elementName: element.identity.name,
         });
@@ -576,7 +581,6 @@ export function replaceLibraryFiles(
       // definition carrying its own <extras> wins, and a redefinition whose
       // type or extracted contents differ is a different pack and inherits
       // nothing.
-      const previous = byId.get(id);
       if (
         previous?.extras !== undefined &&
         element.extras === undefined &&

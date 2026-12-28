@@ -23,13 +23,12 @@ function roundTripped(payload: ContentLibraryPayload): ElementLibrary {
 }
 
 describe("content library graph codec (vendored corpus)", () => {
-  it("serializes and hydrates the full corpus with pinned counts", async () => {
+  it("serializes and hydrates the full corpus", async () => {
     const payload = serializeContentLibrary(library);
     const hydrated = roundTripped(payload);
 
-    expect(hydrated.byId.size).toBe(25960);
-    expect(hydrated.elementCount).toBe(25960);
-    expect(payload.elementTable.length).toBe(26369);
+    expect(hydrated.byId.size).toBe(library.byId.size);
+    expect(hydrated.elementCount).toBe(library.elementCount);
 
     let total = 0;
     for (const [type, list] of library.byType) {
@@ -38,12 +37,10 @@ describe("content library graph codec (vendored corpus)", () => {
       expect(hydratedList!.length, type).toBe(list.length);
       total += list.length;
     }
-    expect(total).toBe(26369);
+    expect(payload.elementTable.length).toBe(total);
     expect(hydrated.typeCounts).toEqual(library.typeCounts);
-    expect(hydrated.sources.size).toBe(136);
+    expect([...hydrated.sources.keys()]).toEqual([...library.sources.keys()]);
     expect(hydrated.fileOrder).toEqual(library.fileOrder);
-    expect(hydrated.fileOrder.length).toBe(742);
-    expect(hydrated.ruleset.size).toBe(25960);
     expect(hydrated.ruleset).toEqual(library.ruleset);
     expect(hydrated.rulesetCounts).toEqual(library.rulesetCounts);
   });

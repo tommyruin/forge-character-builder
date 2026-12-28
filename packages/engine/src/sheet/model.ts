@@ -29,7 +29,7 @@ import {
 } from "../statistics/calculator.js";
 import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
 import { buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
-import { isPhysicalEquipment, normalizeItemCategory } from "../content/equipment/categories.js";
+import { isPhysicalEquipment, MOUNTS_AND_VEHICLES, normalizeItemCategory } from "../content/equipment/categories.js";
 import { inventoryItemSignificance } from "../content/equipment/significance.js";
 import { descriptionToText, expandDescriptionReferences } from "../content/description.js";
 import { CUSTOM_OTHER_TYPE } from "../custom/schema.js";
@@ -2647,7 +2647,7 @@ function isMountOrVehicle(record: CharacterState["items"][number], library: Elem
   if (record.adorners.length > 0) return false;
   const element = library.byId.get(record.itemId);
   if (element === undefined || element.identity.type !== "Item") return false;
-  if (normalizeItemCategory(itemCategory(record, library)).toLocaleLowerCase() !== "mounts & vehicles") return false;
+  if (normalizeItemCategory(itemCategory(record, library)).toLocaleLowerCase() !== MOUNTS_AND_VEHICLES) return false;
   const type = element.setters.find((setter) => setter.name === "type")?.value.trim().toLocaleLowerCase() ?? "";
   return type === "mount" || type === "vehicle";
 }

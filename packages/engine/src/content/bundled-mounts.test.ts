@@ -16,9 +16,11 @@ import { createEngineMethodHandlers } from "../worker-handlers.js";
 const bundled = (edition: string, file: string): URL =>
   new URL(`../../../../apps/client/public/content/${edition}/${file}`, import.meta.url);
 
-async function loadLibrary(edition: string, file: string): Promise<ElementLibrary> {
+async function loadLibrary(edition: string, ...files: string[]): Promise<ElementLibrary> {
   const library = createEmptyLibrary();
-  replaceLibraryFiles(library, new Map([[`testdata/${edition}/${file}`, await readFile(fileURLToPath(bundled(edition, file)), "utf8")]]), false);
+  const contents = files.map(async (file) =>
+    [`testdata/${edition}/${file}`, await readFile(fileURLToPath(bundled(edition, file)), "utf8")] as const);
+  replaceLibraryFiles(library, new Map(await Promise.all(contents)), false);
   return library;
 }
 
@@ -35,7 +37,7 @@ function mountRows(library: ElementLibrary): Row[] {
   return result.items;
 }
 
-const ANIMALS_2024 = ["Elephant", "Horse, Draft", "Horse, Riding", "Mastiff", "Mule", "Pony", "Warhorse"];
+const ANIMALS_2024 = ["Camel", "Elephant", "Horse, Draft", "Horse, Riding", "Mastiff", "Mule", "Pony", "Warhorse"];
 const ANIMALS_2014 = ["Camel", "Donkey", "Elephant", "Horse, Draft", "Horse, Riding", "Mastiff", "Pony", "Warhorse"];
 const UNWRITTEN_GEAR = ["Carriage", "Cart", "Chariot", "Sled", "Wagon", "Feed (per day)"];
 
@@ -49,17 +51,16 @@ function expectStatLines(rows: Row[], names: readonly string[]): void {
 
 describe("bundled Mounts & Vehicles list", () => {
   describe("SRD 5.2.1", () => {
+    let library: ElementLibrary;
     let rows: Row[];
-    let hiddenItemNames: string[];
     beforeAll(async () => {
-      const library = await loadLibrary("srd-5.2.1", "items/items-mounts-vehicles.xml");
+      library = await loadLibrary("srd-5.2.1", "items/items-mounts-vehicles.xml", "monsters/creatures.xml");
       rows = mountRows(library);
-      hiddenItemNames = [...library.byId.values()]
-        .filter((element) => element.identity.type === "Item" && element.setters.some((s) => s.name === "inventory-hidden"))
-        .map((element) => element.identity.name);
     });
 
-    it("lists the animals", () => {
+    // The content marks them to be left off the sheet's list of what a
+    // character carries, which does not make them any less for sale.
+    it("lists the animals, marked hidden or not", () => {
       const names = rows.map((row) => row.name);
       for (const animal of ANIMALS_2024) expect(names, animal).toContain(animal);
     });
@@ -68,18 +69,18 @@ describe("bundled Mounts & Vehicles list", () => {
       for (const animal of ANIMALS_2024) {
         const row = rows.find((candidate) => candidate.name === animal);
         expect(row?.description, animal).toBeTruthy();
-        expect(row!.description!.replace(/<[^>]*>/g, "").trim().length, animal).toBeGreaterThan(0);
+        expect(row!.description!.replace(/<[^>]*>/g, " "), animal).toMatch(/\bHP\b.*\d+/s);
       }
+    });
+
+    it("does not offer an animal as a switch among the additional features", () => {
+      const service = new CharacterService(undefined, library);
+      service.createCharacter("mounts");
+      expect(service.getCharacterControls("mounts").filter((control) => ANIMALS_2024.includes(control.name))).toEqual([]);
     });
 
     it("shows a stat line for the land vehicles and feed, which have no prose", () => {
       expectStatLines(rows, UNWRITTEN_GEAR);
-    });
-
-    it("leaves out only the inventory-hidden Camel, which the corpus marks hidden", () => {
-      const names = new Set(rows.map((row) => row.name));
-      expect(hiddenItemNames).toEqual(["Camel"]);
-      expect(names.has("Camel")).toBe(false);
     });
   });
 

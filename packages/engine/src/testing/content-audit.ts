@@ -22,6 +22,44 @@ export function grantsOfNothing(library: ElementLibrary): string[] {
   return [...new Set(missingGrantDiagnostics(library).map((finding) => finding.elementId!))];
 }
 
+/** Entries that take the place of another from the same set of files: one of the two is lost. */
+export function definedTwice(library: ElementLibrary): string[] {
+  const imported = (path: string): boolean => path.includes("imports/");
+  return (library.diagnostics ?? [])
+    .filter((finding) => finding.kind === "duplicate-id")
+    .filter((finding) => finding.detail!.startsWith("replaces ") || imported(finding.file) === imported(finding.detail!))
+    .map((finding) => `${finding.elementId} | ${finding.elementName}`);
+}
+
+/** The ids a text names. */
+const idsIn = (text: string): string[] => text.match(/\bID_[A-Za-z0-9_]+/g) ?? [];
+
+/** Settings that name an element nothing defines: a creature's action, a weapon's proficiency. */
+export function settingsNamingNothing(library: ElementLibrary): string[] {
+  const out: string[] = [];
+  for (const element of library.byId.values()) {
+    for (const setter of element.setters) {
+      for (const named of setter.value.split(/[,|]/).map((part) => part.trim())) {
+        if (library.byId.has(named)) continue;
+        for (const id of idsIn(named)) if (!library.byId.has(id)) out.push(`${element.identity.id} | ${setter.name} | ${id}`);
+      }
+    }
+  }
+  return out;
+}
+
+/** Descriptions that show an element nothing defines, which leaves a gap where it should be. */
+export function descriptionsShowingNothing(library: ElementLibrary): string[] {
+  const out: string[] = [];
+  for (const element of library.byId.values()) {
+    const shown = (element.descriptionXml ?? "").replace(/<!--[\s\S]*?-->/g, "");
+    for (const [, id] of shown.matchAll(/<(?:div|p)\s+element="([^"]*)"/g)) {
+      if (!library.byId.has(id!)) out.push(`${element.identity.id} | ${id}`);
+    }
+  }
+  return out;
+}
+
 /** The element's own rules and those of its multiclass block. */
 function rulesOf(element: ParsedElement): Rule[] {
   return [...element.rules, ...(element.multiclass?.rules ?? [])];
@@ -134,7 +172,7 @@ export function requirementsOnNothing(library: ElementLibrary): string[] {
   const out = new Set<string>();
   for (const element of everyElement(library)) {
     for (const text of requirementsOf(element)) {
-      for (const [id] of text.matchAll(/\bID_[A-Za-z0-9_]+/g)) if (!defined.has(id)) out.add(id);
+      for (const id of idsIn(text)) if (!defined.has(id)) out.add(id);
     }
   }
   return [...out];
@@ -154,15 +192,15 @@ export function booksWithoutACode(library: ElementLibrary): string[] {
   return [...books].sort();
 }
 
-/** Books with 2024 in their name whose content is taken for the 2014 rules. */
+/** Books named for the 2024 rules whose content is not taken for 2024 content. */
 export function mistakenEditions(library: ElementLibrary): string[] {
-  const books = new Set<string>();
-  for (const element of library.byId.values()) {
-    if (/\(2024\)$/.test(element.identity.source) && library.ruleset.get(element.identity.id) === "2014") {
-      books.add(element.identity.source);
-    }
+  const books = new Map<string, Set<string>>();
+  for (const { identity } of library.byId.values()) {
+    if (!/\((?:2024|2025)\)$/.test(identity.source)) continue;
+    const editions = books.get(identity.source) ?? new Set<string>();
+    books.set(identity.source, editions.add(library.ruleset.get(identity.id)!));
   }
-  return [...books].sort();
+  return [...books].filter(([, editions]) => editions.has("2014") || !editions.has("2024")).map(([book]) => book).sort();
 }
 
 /** The element types both editions choose from alike. */

@@ -5,7 +5,7 @@ import { createFastStartController, type FastStartController } from "./fast-star
 import { FAST_START_MANIFEST } from "./identities.js";
 import { canonicalParse, gunzipBounded, gzipToBuffer, CONTENT_DECOMPRESSED_LIMIT } from "./codec.js";
 import type { BootFromSnapshotRequestDto } from "@forge-cb/api";
-import { buildCorpusLibrary } from "../testing/corpus.js";
+import { CORPUS_COUNTS, buildCorpusLibrary } from "../testing/corpus.js";
 
 
 let library: ElementLibrary;
@@ -79,10 +79,10 @@ describe("fast start controller", () => {
     expect(prepared.codec).toBe("gzip-json");
     expect(prepared.libraryKind).toBe("fcb-fast-start-library");
     expect(prepared.schemaVersion).toBe(2);
-    expect(prepared.elementCount).toBe(25960);
-    expect(prepared.sourceCount).toBe(136);
-    expect(prepared.fileCount).toBe(742);
-    expect(Object.values(prepared.typeCounts).reduce((sum, n) => sum + n, 0)).toBe(26369);
+    expect(prepared.elementCount).toBe(CORPUS_COUNTS.elements);
+    expect(prepared.sourceCount).toBe(CORPUS_COUNTS.sources);
+    expect(prepared.fileCount).toBe(CORPUS_COUNTS.files);
+    expect(prepared.typeCounts).toEqual(library.typeCounts);
     expect(prepared.orderedLibraryDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(prepared.diagnosticsDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(prepared.serializedBytes).toBeGreaterThan(0);
@@ -115,16 +115,16 @@ describe("fast start controller", () => {
     const bootController = createFastStartController(bootTarget);
     const result = await bootController.boot(await bootRequest(body));
 
-    expect(result.elementCount).toBe(25960);
-    expect(result.sourceCount).toBe(136);
-    expect(result.fileCount).toBe(742);
-    expect(Object.values(result.typeCounts).reduce((sum, n) => sum + n, 0)).toBe(26369);
+    expect(result.elementCount).toBe(CORPUS_COUNTS.elements);
+    expect(result.sourceCount).toBe(CORPUS_COUNTS.sources);
+    expect(result.fileCount).toBe(CORPUS_COUNTS.files);
+    expect(result.typeCounts).toEqual(library.typeCounts);
     expect(result.validationMs).toBeGreaterThanOrEqual(0);
     expect(result.hydrationMs).toBeGreaterThanOrEqual(0);
     expect(result.totalMs).toBeGreaterThanOrEqual(0);
-    expect(bootTarget.elementCount).toBe(25960);
-    expect(bootTarget.byId.size).toBe(25960);
-    expect(bootTarget.sources.size).toBe(136);
+    expect(bootTarget.elementCount).toBe(CORPUS_COUNTS.elements);
+    expect(bootTarget.byId.size).toBe(CORPUS_COUNTS.elements);
+    expect(bootTarget.sources.size).toBe(CORPUS_COUNTS.sources);
     expect(bootTarget.fileOrder).toEqual(library.fileOrder);
     expect(bootTarget.typeCounts).toEqual(library.typeCounts);
     expect(bootTarget.rulesetCounts).toEqual(library.rulesetCounts);

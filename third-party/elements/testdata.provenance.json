@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/AuroraLegacy/elements",
-  "commit": "4fc7b24e762599f45d2836f3fc7814658d407315",
-  "acceptedFileCount": 796,
+  "commit": "09f9d735cdb3c944bbe45f836b9e47d39c556b0e",
+  "acceptedFileCount": 818,
   "manifest": "AuroraLegacy.manifest.sha256",
   "acceptedExtensions": [
     ".xml",

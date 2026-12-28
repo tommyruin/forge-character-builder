@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ElementLibrary } from "./library.js";
-import { buildCorpusLibrary } from "../testing/corpus.js";
+import { CORPUS_COUNTS, buildCorpusLibrary } from "../testing/corpus.js";
 
 let lib: ElementLibrary;
 
@@ -10,44 +10,35 @@ beforeAll(async () => {
 
 
 /**
- * Content gate — per-type element counts of the built library.
+ * Content gate — per-type element counts of the library built from the pinned
+ * copy. Items and magic items include the ones the library generates: an
+ * "Additional ..." item per grantable element and a scroll per spell, the
+ * scrolls listed once for each edition of the spell.
  *
- * Pinned counts, with the recorded artifacts called out:
- * - the library's per-type counts, EXCEPT for the recorded artifacts:
- *   - Spell: 1079 distinct ids (corpus duplicates MYSTIC_CROWN_OF_DISGUST in
- *     one file) — status artifact, recorded.
- *   - Grants: 1130 vs 1131 (all 58 grants verified as type Grants in
- *     the library) — status artifact, recorded.
- *   - Feat Feature / Companion: status 379/132 vs library 381/133 —
- *     artifact, recorded.
- *   - Item / Magic Item: the library generates ingest-time proxies at build
- *     (13,548 "Additional ..." Item proxies + 1,079 per-spell "Spell Scroll"
- *     Magic Item candidates + 2 authored companion/familiar items), so the
- *     pins equal the generated counts (14,309 / 2,370 — the Magic Item count
- *     keeps the duplicate scroll list entries).
- * Changing any pin is a deliberate content-library change, not a rebaseline.
+ * Changing any pin is a deliberate content-library change, not a rebaseline:
+ * it follows a refreshed copy (docs/content.md) or a change to what is generated.
  */
 const PINNED_TYPE_COUNTS: Record<string, number> = {
   "Archetype Feature": 1916,
-  "Magic Item": 2370, // 1835 static + 535 generated scrolls
-  Spell: 1079, // distinct ids (corpus duplicates MYSTIC_CROWN_OF_DISGUST in one file)
-  Grants: 1130, // distinct ids
-  "Class Feature": 1260,
+  "Magic Item": 2920,
+  Spell: 1079,
+  Grants: 1131,
+  "Class Feature": 1269,
   "Racial Trait": 998,
-  Item: 14309, // 768 static + 13541 generated proxies
-  "Feat Feature": 381, // status artifact: 379 reported, 381 in library (2 verified)
+  Item: 14461,
+  "Feat Feature": 381,
   Feat: 320,
   Deity: 296,
   Archetype: 272,
-  Proficiency: 195,
-  "Ability Score Improvement": 141,
+  Proficiency: 203,
+  "Ability Score Improvement": 153,
   Race: 139,
-  Background: 117,
+  Background: 118,
   "Class": 29,
   Support: 29,
   Level: 20,
   "Damage Type": 14,
-  "Weapon Property": 36,
+  "Weapon Property": 44,
   Condition: 39,
   "Weapon Group": 11,
   Option: 10,
@@ -65,10 +56,7 @@ describe("content gate — library type counts", () => {
     for (const [type, expected] of Object.entries(PINNED_TYPE_COUNTS)) {
       expect(lib.typeCounts[type], type).toBe(expected);
     }
-    // byId size (26,366 also counts the 409 duplicate scroll list entries,
-    // and the Feat Feature/Companion counts differ by the 3 recorded
-    // artifacts).
-    expect(lib.elementCount).toBe(25960);
+    expect(lib.elementCount).toBe(CORPUS_COUNTS.elements);
   });
 
   it("resolves the authored system elements", async () => {

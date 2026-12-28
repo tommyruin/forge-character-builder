@@ -161,8 +161,8 @@ describe("character mapping", () => {
     const s = mapFixture("test.dnd5e");
     expect(s.level).toBe(1);
     expect(s.registeredCount).toBe(6);
-    expect(s.sum.elementCount).toBe(88);
-    expect(s.sum.elements).toHaveLength(88);
+    expect(s.sum.elementCount).toBe(96);
+    expect(s.sum.elements).toHaveLength(96);
     expect(s.sum.elements[0]).toEqual({ type: "Level", id: "ID_LEVEL_1" });
     // Option wrappers precede the level wrappers in the elements tree.
     const level = s.elements.find((node) => node.type === "Level")!;

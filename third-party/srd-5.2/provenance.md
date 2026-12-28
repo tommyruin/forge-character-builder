@@ -2,9 +2,10 @@
 
 Everything under `third-party/srd-5.2/` is the derivation record for the 2024 rules
 content the browser ships. The content itself is sliced from the vendored
-AuroraLegacy/elements corpus (`../elements/testdata/core/players-handbook-2024/`),
-not from this document; this directory decides which of those elements the
-System Reference Document covers.
+AuroraLegacy/elements corpus (`players-handbook-2024/` and
+`monster-manual-2025/` under `../elements/testdata/core/`), not from this
+document; this directory decides which of those elements the System Reference
+Document covers.
 
 ## Source
 
@@ -49,7 +50,10 @@ System Reference Document covers.
 
 ## What is not included
 
-- Magic items and monsters: the vendored corpus has no 2024 Dungeon Master's
-  Guide or Monster Manual content, so there is nothing to publish for those
-  chapters. The Animals appendix is used only to check the familiar and
-  companion stat blocks the corpus carries.
+- Magic items: the corpus has carried the 2024 Dungeon Master's Guide since the
+  commit pinned in December 2026, but its magic items have not been matched to
+  the document yet.
+- Most monsters. `../elements/testdata/core/monster-manual-2025/creatures.xml`
+  gives the familiars and companions (mapped by the Animals appendix) and the
+  stat blocks that mounts and spells show; `curated` names each creature that
+  the appendix does not list, and the entry that shows it.

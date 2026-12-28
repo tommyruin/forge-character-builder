@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "inventoryDigest": "b4c8c5ffbe3d61227157b50728de58bd8dc74974d83adcfaacff37066f60dc71",
-  "corpusCommit": "4fc7b24e762599f45d2836f3fc7814658d407315",
+  "corpusCommit": "09f9d735cdb3c944bbe45f836b9e47d39c556b0e",
   "excludedFiles": {
     "deities.xml": "the corpus pantheon is not SRD 5.1 content; the document's Celtic, Greek, Egyptian and Norse pantheons are generated into this file instead",
     "source.xml": "the corpus Source element carries the publisher's product description; the core baseline ships the Source element",
@@ -3182,7 +3182,7 @@
     "ID_WOTC_DMG_PROFICIENCY_WEAPON_MODERN_FIREARMS_RIFLE_AUTOMATIC": "firearms are not SRD 5.1 content",
     "ID_WOTC_DMG_PROFICIENCY_WEAPON_MODERN_FIREARMS_RIFLE_HUNTING": "firearms are not SRD 5.1 content",
     "ID_WOTC_DMG_PROFICIENCY_WEAPON_MODERN_FIREARMS_SHOTGUN": "firearms are not SRD 5.1 content",
-    "ID_WOTC_DMG_PROFICIENCY_WEAPON_FUTURISTIC_FIREARMS_LASTER_PISTOL": "firearms are not SRD 5.1 content",
+    "ID_WOTC_DMG_PROFICIENCY_WEAPON_FUTURISTIC_FIREARMS_LASER_PISTOL": "firearms are not SRD 5.1 content",
     "ID_WOTC_DMG_PROFICIENCY_WEAPON_FUTURISTIC_FIREARMS_ANTIMATTER_RIFLE": "firearms are not SRD 5.1 content",
     "ID_WOTC_DMG_PROFICIENCY_WEAPON_FUTURISTIC_FIREARMS_LASER_RIFLE": "firearms are not SRD 5.1 content",
     "ID_WOTC_DMG_WEAPON_PROPERTY_FIREARM_AMMUNITION": "firearms are not SRD 5.1 content",

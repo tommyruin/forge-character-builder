@@ -118,19 +118,29 @@ function isAdjustmentProxy(element: ParsedElement, category: string): boolean {
   );
 }
 
+/** The category of what a character owns and does not carry: a horse, a wagon. */
+export const MOUNTS_AND_VEHICLES = "mounts & vehicles";
+
+/**
+ * Whether the content marks an item as one the sheet's inventory leaves out.
+ * That is how it writes a switch, and it says the same of the 2024 mounts,
+ * which nobody carries and which are bought and owned like any other.
+ */
+function isMarkedHidden(element: ParsedElement, category: string): boolean {
+  if (category === MOUNTS_AND_VEHICLES) return false;
+  const hidden = setterValue(element, "inventory-hidden")?.trim().toLocaleLowerCase();
+  return hidden === "" || hidden === "true";
+}
+
 export function isPhysicalEquipment(element: ParsedElement): boolean {
   if (element.identity.type === "Weapon" || element.identity.type === "Armor") return true;
   if (element.identity.type !== "Item" && element.identity.type !== "Magic Item") return false;
 
-  const hidden = setterValue(element, "inventory-hidden");
-  if (hidden === undefined || (hidden.trim() !== "" && hidden.toLocaleLowerCase() !== "true")) {
-    const category = normalizeItemCategory(setterValue(element, "category"));
-    if (category.toLocaleLowerCase().startsWith("additional ")) return false;
-    if (CONTROL_CATEGORIES.has(category.toLocaleLowerCase())) return false;
-    if (isAdjustmentProxy(element, category.toLocaleLowerCase())) return false;
-    return true;
-  }
-  return false;
+  const category = normalizeItemCategory(setterValue(element, "category")).toLocaleLowerCase();
+  return !isMarkedHidden(element, category)
+    && !category.startsWith("additional ")
+    && !CONTROL_CATEGORIES.has(category)
+    && !isAdjustmentProxy(element, category);
 }
 
 function nonEmptyDescription(description: string | undefined): string | null {
@@ -270,8 +280,6 @@ export function equipmentStatBlock(
   if (element.identity.type === "Armor") return armorStatLines(element);
   return "";
 }
-
-const MOUNTS_AND_VEHICLES = "mounts & vehicles";
 
 /** True for the dash a table prints in an empty cell ("—", "–" or "-"). */
 function isDashCell(value: string): boolean {

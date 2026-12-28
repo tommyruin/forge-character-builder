@@ -43,11 +43,11 @@ describe("feedback regressions with uploaded corpus content", () => {
   it.each(["DRUID", "CLERIC", "PALADIN"])("limits the %s preparation list to PHB 2024", className => {
     const { service, id } = character(className);
     // Every switchable book except PHB 2024 — what the Sources panel can send;
-    // required books (DMG, MM and the core rules book) cannot be disabled.
+    // a required book (the core rules book) cannot be disabled.
     const restrictedSourceIds = [...library.sources.values()]
       .filter(s => !isRequiredSource(s) && s.identity.name !== "Player’s Handbook (2024)")
       .map(s => s.identity.id);
-    expect(restrictedSourceIds).not.toContain("ID_WOTC_SOURCE_DUNGEON_MASTERS_GUIDE");
+    expect(restrictedSourceIds).not.toContain("ID_WOTC_SOURCE_PLAYERS_HANDBOOK_2024");
     expect(restrictedSourceIds).toContain("ID_WOTC_SOURCE_PLAYERS_HANDBOOK");
     void createEngineMethodHandlers(service, library).setCharacterSources!(id, { restrictedSourceIds });
     const spells = service.getSpellcasting(id)[0]!.knownSpells;

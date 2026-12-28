@@ -1,11 +1,13 @@
 {
   "schemaVersion": 1,
   "inventoryDigest": "f1f6ab7647d16a2779d99af2f1239451ff2333dfbc7fe2db89cdfa9dad5c3883",
-  "corpusCommit": "4fc7b24e762599f45d2836f3fc7814658d407315",
+  "corpusCommit": "09f9d735cdb3c944bbe45f836b9e47d39c556b0e",
   "excludedFiles": {
     "source.xml": "the corpus Source element carries the publisher's product description, which is not SRD text; an authored Source element ships instead",
     "backgrounds/optional-background-feature.xml": "the optional background feature rule is not part of SRD 5.2.1",
-    "races/race-aasimar.xml": "Aasimar is not an SRD 5.2.1 species"
+    "races/race-aasimar.xml": "Aasimar is not an SRD 5.2.1 species",
+    "companions.xml": "an earlier copy of the creatures in monster-manual-2025/creatures.xml, which the corpus index marks obsolete",
+    "monsters/source.xml": "the publisher's product description, which is not SRD text; an authored Source element ships instead"
   },
   "renames": {
     "Bigby’s Hand": "Arcane Hand",
@@ -74,6 +76,48 @@
       "from": "Explorer's Pack, and ll GP; or (B) 50 GP",
       "to": "Explorer's Pack, and 11 GP; or (B) 50 GP",
       "why": "the corpus prints the monk's starting gold as 'll'; the pack note and the SRD text say 11 GP"
+    },
+    "riding-horse-carrying-capacity": {
+      "file": "items/items-mounts-vehicles.xml",
+      "from": "\t\t\t\t<li style=\"margin-bottom:-1em\"><strong>Speed</strong> 60 ft.</li>\n\t\t\t\t<li style=\"text-align:right; margin-top:-1em\"><strong>Carrying Capacity</strong> 450 lb.</li>",
+      "to": "\t\t\t\t<li style=\"margin-bottom:-1em\"><strong>Speed</strong> 60 ft.</li>\n\t\t\t\t<li style=\"text-align:right; margin-top:-1em\"><strong>Carrying Capacity</strong> 480 lb.</li>",
+      "why": "the SRD 5.2.1 Mounts and Other Animals table gives the riding horse 480 lb.; the corpus repeats the camel's 450"
+    },
+    "riding-horse-hit-points": {
+      "file": "monsters/creatures.xml",
+      "from": "<li><b>HP</b> 13 (2d10)</li>",
+      "to": "<li><b>HP</b> 13 (2d10 + 2)</li>",
+      "why": "2d10 averages 11; SRD 5.2.1 prints 13 (2d10 + 2)"
+    },
+    "draft-horse-hooves": {
+      "file": "monsters/creatures.xml",
+      "from": "<p><i><b>Bite.</b> Melee Attack Roll:</i> +6, reach 5 ft. <i>Hit:</i> 6 (1d4 + 4) Bludgeoning damage.</p>",
+      "to": "<p><i><b>Hooves.</b> Melee Attack Roll:</i> +6, reach 5 ft. <i>Hit:</i> 6 (1d4 + 4) Bludgeoning damage.</p>",
+      "why": "SRD 5.2.1 gives the draft horse Hooves, as the damage type says"
+    },
+    "ghast-and-ghoul-passive-perception": {
+      "file": "monsters/creatures.xml",
+      "from": "Passive Perception 8</li>\n\t\t\t\t<li><b>Languages</b> Common</li>",
+      "to": "Passive Perception 10</li>\n\t\t\t\t<li><b>Languages</b> Common</li>",
+      "why": "Wisdom 10 without the Perception skill gives 10, as SRD 5.2.1 prints; the corpus repeats the zombie's 8"
+    },
+    "jackal-bite-damage": {
+      "file": "monsters/creatures.xml",
+      "from": "Hit: 3 (1d4 - 1) Piercing damage.",
+      "to": "Hit: 1 (1d4 - 1) Piercing damage.",
+      "why": "1d4 - 1 averages 1, as the description above it says"
+    },
+    "vulture-passive-perception": {
+      "file": "monsters/creatures.xml",
+      "from": "<set name=\"skills\">Perception +3</set>\n\t\t\t<set name=\"senses\">Passive Perception 15</set>",
+      "to": "<set name=\"skills\">Perception +3</set>\n\t\t\t<set name=\"senses\">Passive Perception 13</set>",
+      "why": "Perception +3 gives 13, as SRD 5.2.1 prints"
+    },
+    "vulture-pack-tactics": {
+      "file": "monsters/creatures.xml",
+      "from": "The vulture has Advantage on an attack roll against a creature if at least one of the hyena's allies",
+      "to": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies",
+      "why": "the corpus copied the sentence from the hyena"
     }
   },
   "packExtras": {
@@ -272,9 +316,9 @@
     "ID_WOTC_PHB24_CLASS_FEATURE_ELDRITCH_INVOCATION_PACT_OF_THE_TOME": "selects spells by a 'Ritual' supports tag that no corpus spell carries (the engine derives ritual casting from the spell's setter instead); empty with the full corpus too"
   },
   "unmappedChapters": {
-    "magicItems": "SRD 5.2.1 magic items have no 2024 corpus source (the vendored corpus carries no 2024 Dungeon Master's Guide)",
+    "magicItems": "not mapped yet: the corpus gained the 2024 Dungeon Master's Guide in 2026, and its magic items still have to be matched to the document and reviewed",
     "weaponProperties": "the general weapon properties ship with the 2014 core content and are shared by both editions",
-    "animals": "SRD 5.2.1 animals without a corpus companion stat block are not published; companions.xml carries only the Find Familiar and Pact of the Chain forms",
+    "animals": "SRD 5.2.1 animals without a corpus companion stat block are not published; creatures.xml carries the familiars, the mounts and what spells create",
     "languages": "the standard languages ship with the 2014 core content and are shared by both editions; the corpus adds only Common Sign Language and Draconic"
   },
   "unmatchedInventory": {
@@ -2207,6 +2251,9 @@
     "spells/zone of truth": [
       "ID_WOTC_PHB24_SPELL_ZONE_OF_TRUTH"
     ],
+    "animals/baboon": [
+      "ID_WOTC_MM25_COMPANION_BABOON"
+    ],
     "animals/badger": [
       "ID_WOTC_MM25_COMPANION_BADGER"
     ],
@@ -2219,14 +2266,29 @@
     "animals/crab": [
       "ID_WOTC_MM25_COMPANION_CRAB"
     ],
+    "animals/deer": [
+      "ID_WOTC_MM25_COMPANION_DEER"
+    ],
+    "animals/eagle": [
+      "ID_WOTC_MM25_COMPANION_EAGLE"
+    ],
     "animals/frog": [
       "ID_WOTC_MM25_COMPANION_FROG"
+    ],
+    "animals/giant fire beetle": [
+      "ID_WOTC_MM25_COMPANION_GIANT_FIRE_BEETLE"
     ],
     "animals/goat": [
       "ID_WOTC_MM25_COMPANION_GOAT"
     ],
     "animals/hawk": [
       "ID_WOTC_MM25_COMPANION_HAWK"
+    ],
+    "animals/hyena": [
+      "ID_WOTC_MM25_COMPANION_HYENA"
+    ],
+    "animals/jackal": [
+      "ID_WOTC_MM25_COMPANION_JACKAL"
     ],
     "animals/lizard": [
       "ID_WOTC_MM25_COMPANION_LIZARD"
@@ -2237,6 +2299,9 @@
     "animals/owl": [
       "ID_WOTC_MM25_COMPANION_OWL"
     ],
+    "animals/piranha": [
+      "ID_WOTC_MM25_COMPANION_PIRANHA"
+    ],
     "animals/rat": [
       "ID_WOTC_MM25_COMPANION_RAT"
     ],
@@ -2246,11 +2311,17 @@
     "animals/scorpion": [
       "ID_WOTC_MM25_COMPANION_SCORPION"
     ],
+    "animals/seahorse": [
+      "ID_WOTC_MM25_COMPANION_SEAHORSE"
+    ],
     "animals/spider": [
       "ID_WOTC_MM25_COMPANION_SPIDER"
     ],
     "animals/venomous snake": [
       "ID_WOTC_MM25_COMPANION_VENOMOUS_SNAKE"
+    ],
+    "animals/vulture": [
+      "ID_WOTC_MM25_COMPANION_VULTURE"
     ],
     "animals/weasel": [
       "ID_WOTC_MM25_COMPANION_WEASEL"
@@ -2296,7 +2367,22 @@
     "ID_WOTC_PHB24_INSTRUMENT_PANFLUTE": "instance of the SRD 5.2.1 Musical Instrument tool entry (generic instrument name)",
     "ID_WOTC_PHB24_INSTRUMENT_SHAWM": "instance of the SRD 5.2.1 Musical Instrument tool entry (generic instrument name)",
     "ID_WOTC_PHB24_INSTRUMENT_VIOL": "instance of the SRD 5.2.1 Musical Instrument tool entry (generic instrument name)",
-    "ID_WOTC_PHB24_ITEM_BARDING": "listed in the SRD 5.2.1 Mounts and Vehicles table at a multiple of the armor's cost, so it carries no coin cell to extract"
+    "ID_WOTC_PHB24_ITEM_BARDING": "listed in the SRD 5.2.1 Mounts and Vehicles table at a multiple of the armor's cost, so it carries no coin cell to extract",
+    "ID_WOTC_PHB24_INFORMATION_ANIMATED_OBJECT": "stat block printed with the SRD 5.2.1 spell Animate Objects",
+    "ID_WOTC_PHB24_INFORMATION_DRACONIC_SPIRIT_STATBLOCK": "stat block printed with the SRD 5.2.1 spell Summon Dragon",
+    "ID_WOTC_PHB24_INFORMATION_GIANT_INSECT_STATBLOCK": "stat block printed with the SRD 5.2.1 spell Giant Insect",
+    "ID_WOTC_PHB24_INFORMATION_OTHERWORLDLY_STEED_STATBLOCK": "stat block printed with the SRD 5.2.1 spell Find Steed",
+    "ID_WOTC_PHB24_INFORMATION_PHANTOM_STEED_STATBLOCK": "the SRD 5.2.1 Riding Horse with the Speed the spell Phantom Steed gives it",
+    "ID_WOTC_MM25_INFORMATION_AWAKENED_SHRUB_STATBLOCK": "SRD 5.2.1 monster the spell Awaken names",
+    "ID_WOTC_MM25_INFORMATION_AWAKENED_TREE_STATBLOCK": "SRD 5.2.1 monster the spell Awaken names",
+    "ID_WOTC_MM25_INFORMATION_GHAST_STATBLOCK": "SRD 5.2.1 monster the spell Create Undead names",
+    "ID_WOTC_MM25_INFORMATION_GHOUL_STATBLOCK": "SRD 5.2.1 monster the spell Create Undead names",
+    "ID_WOTC_MM25_INFORMATION_MUMMY_STATBLOCK": "SRD 5.2.1 monster the spell Create Undead names",
+    "ID_WOTC_MM25_INFORMATION_SKELETON_STATBLOCK": "SRD 5.2.1 monster the spell Animate Dead names",
+    "ID_WOTC_MM25_INFORMATION_WIGHT_STATBLOCK": "SRD 5.2.1 monster the spell Create Undead names",
+    "ID_WOTC_MM25_INFORMATION_ZOMBIE_STATBLOCK": "SRD 5.2.1 monster the spells Animate Dead and Finger of Death name",
+    "ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_MUSKET": "proficiency with the Musket, an SRD 5.2.1 martial ranged weapon",
+    "ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_PISTOL": "proficiency with the Pistol, an SRD 5.2.1 martial ranged weapon"
   },
   "excluded": {
     "ID_WOTC_PHB24_ITEM_TOOL_DRAGONCHESS_SET": "gaming set named for a publisher-specific game; SRD 5.2.1 lists Gaming Set generically",
@@ -2355,7 +2441,6 @@
     "ID_WOTC_PHB24_BACKGROUND_WAYFARER": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BLESSED_WARRIOR": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_DRUIDIC_WARRIOR": "not in SRD 5.2.1",
-    "ID_WOTC_MM25_COMPANION_SLAAD_TADPOLE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_ENERGY_RESISTANCE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_FORTITUDE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_RECOVERY": "not in SRD 5.2.1",
@@ -2431,8 +2516,6 @@
     "ID_WOTC_PHB24_ITEM_BACKGROUND_EQUIPMENT_PACK_SAILOR": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_ITEM_BACKGROUND_EQUIPMENT_PACK_SCRIBE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_ITEM_BACKGROUND_EQUIPMENT_PACK_WAYFARER": "not in SRD 5.2.1",
-    "ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_MUSKET": "not in SRD 5.2.1",
-    "ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_PISTOL": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_PROFICIENCY_GROUP_POLEARMS": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_SPELL_ARCANE_GATE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_SPELL_ARCANE_VIGOR": "not in SRD 5.2.1",
@@ -2486,6 +2569,7 @@
     "ID_WOTC_PHB24_SPELL_WORD_OF_RADIANCE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_SPELL_WRATHFUL_SMITE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_SPELL_YOLANDES_REGAL_PRESENCE": "not in SRD 5.2.1",
+    "ID_WOTC_MM25_COMPANION_SLAAD_TADPOLE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_RACE_AASIMAR": "Aasimar is not an SRD 5.2.1 species"
   }
 }
