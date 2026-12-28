@@ -31,6 +31,7 @@
     "verify:compression": "node scripts/verify-compression.mjs",
     "verify:browser": "node scripts/verify-browser.mjs",
     "corpus:fetch": "node scripts/fetch-corpus.mjs",
+    "corpus:changes": "node scripts/corpus-changes.mjs",
     "coverage:gate": "node scripts/coverage-gate.mjs",
     "content:extract-srd-inventory": "node scripts/extract-srd-inventory.mjs --report && node scripts/extract-srd51-inventory.mjs --report",
     "content:build-srd": "node scripts/build-srd-content.mjs build --edition all",

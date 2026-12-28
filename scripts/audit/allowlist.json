@@ -32,6 +32,11 @@
       "reason": "element id from the corpus"
     },
     {
+      "path": "scripts/corpus-changes.mjs",
+      "pattern": "AuroraLegacy",
+      "reason": "the public corpus repository's name, in the record kept beside the fetched files"
+    },
+    {
       "path": "scripts/fetch-corpus.mjs",
       "pattern": "AuroraLegacy",
       "reason": "the public corpus repository's name and download URL"

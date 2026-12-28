@@ -38,6 +38,22 @@ byte-verified (`npm run corpus:fetch`), never committed, and nothing outside
 the reviewed maps ever reaches the bundle. Users may upload further content
 themselves; the engine treats it exactly like the bundled files.
 
+Players import the repository as it is on the day, so the pinned copy must not
+fall far behind. Before a release:
+
+1. `npm run corpus:changes` lists the commits and content files changed since
+   the pin, and marks the files the bundled subsets are taken from.
+2. `npm run corpus:changes -- --pin <commit>` moves the pin. It fetches only the
+   files that differ and checks each against the hash its commit records.
+3. `npm run content:build-srd`, then read the diff of
+   `apps/client/public/content`. It fails when a kept entry grants, names or
+   shows something that does not ship: add the missing entry to the reviewed
+   map with its reason, or correct a slip of the corpus under `edits`. When the
+   diff is right, `node scripts/build-srd-content.mjs draft-map --edition <5.1|5.2>`
+   records the new commit in the map; build once more.
+4. Run the engine tests. `content-audit.test.ts` names every new tag, id or book
+   the engine cannot use, and every reviewed exception that no longer applies.
+
 ## Content offered by the server
 
 A self-hosted builder can offer content files to every browser that opens it,
