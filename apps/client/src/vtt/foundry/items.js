@@ -84,17 +84,14 @@ function spellItem(spell, caster) {
   };
 }
 
+/** A flat total has no die to roll, so it exports as the number itself. */
+const damageFormula = (dmg) => (dmg.denomination === 0 ? `${dmg.flat}` : `${dmg.number}d${dmg.denomination}${dmg.bonus}`);
+
 function weaponItem(attack) {
-  const dmg = parseDamage(attack.damage);
-  // A flat total has no die to roll, so it exports as the number itself and
-  // carries no dice base.
-  const isFlat = dmg !== null && dmg.denomination === 0;
-  const formula = dmg === null
-    ? null
-    : isFlat
-      ? `${dmg.flat}`
-      : `${dmg.number}d${dmg.denomination}${dmg.bonus}`;
-  const parts = formula === null ? [] : [[formula, dmg.types[0] || '']];
+  // "1d8+3 slashing + 1d6 cold": the weapon's own damage, then what is added to
+  // it. Added dice without a type deal the weapon's own.
+  const damage = String(attack.damage ?? '').split(/\s\+\s(?=\d+d\d)/i).map(parseDamage).filter(Boolean);
+  const own = damage[0];
   return {
     _id: foundryId(`weapon:${attack.name}`),
     name: attack.name,
@@ -102,9 +99,10 @@ function weaponItem(attack) {
     system: {
       equipped: true,
       damage: {
-        parts,
-        base: dmg && !isFlat
-          ? { number: dmg.number, denomination: dmg.denomination, types: dmg.types }
+        parts: damage.map((dmg) => [damageFormula(dmg), dmg.types[0] || own.types[0] || '']),
+        // A flat total carries no dice base.
+        base: own && own.denomination > 0
+          ? { number: own.number, denomination: own.denomination, types: own.types }
           : undefined,
       },
       range: {},

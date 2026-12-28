@@ -246,7 +246,7 @@ describe("buildVttes", () => {
   });
 });
 
-describe("foundry weapon items for unarmed strikes", () => {
+describe("foundry weapon items", () => {
   const itemsFor = (damage) =>
     buildItems({
       attacks: [{ name: "Unarmed Strike", range: "5 ft", bonus: "+4 vs AC", damage, description: "" }],
@@ -272,6 +272,17 @@ describe("foundry weapon items for unarmed strikes", () => {
     const [weapon] = itemsFor("1+2 bludgeoning");
     expect(weapon.system.damage.parts).toEqual([["3", "bludgeoning"]]);
     expect(weapon.system.damage.base).toBeUndefined();
+  });
+
+  it("exports added damage as parts of its own, the weapon keeping its one type", () => {
+    const [weapon] = itemsFor("1d8+4 slashing + 1d6 cold + 2d6");
+    expect(weapon.system.damage.parts).toEqual([["1d8+4", "slashing"], ["1d6", "cold"], ["2d6", "slashing"]]);
+    expect(weapon.system.damage.base).toEqual({ number: 1, denomination: 8, types: ["slashing"] });
+  });
+
+  it("reads a typed row with spaces around its bonus as one term, and leaves out text without dice", () => {
+    expect(itemsFor("1d8 + 3 piercing")[0].system.damage.parts).toEqual([["1d8+3", "piercing"]]);
+    expect(itemsFor("special").at(0).system.damage).toEqual({ parts: [], base: undefined });
   });
 });
 
