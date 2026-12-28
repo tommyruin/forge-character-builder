@@ -35,16 +35,29 @@ export async function shippedFiles(): Promise<Map<string, string>> {
   return new Map((await collectCorpusXml(BUNDLED_ROOT)).map((file) => [file.path, decoder.decode(file.bytes)]));
 }
 
-/** Every file of the fetched repository, at the path an import gives it. */
+/** The files the repository's indexes mark obsolete, and do not list elsewhere as current. */
+function obsoleteFiles(indexes: readonly string[]): Set<string> {
+  const marked = new Map<string, Set<string>>([["file", new Set()], ["obsolete", new Set()]]);
+  for (const index of indexes) {
+    const active = index.replace(/<!--[\s\S]*?-->/g, "");
+    for (const [, tag, path] of active.matchAll(/<(file|obsolete)\b[^>]*\burl="[^"]*\/master\/([^"]*)"/g)) marked.get(tag!)!.add(path!);
+  }
+  return new Set([...marked.get("obsolete")!].filter((path) => !marked.get("file")!.has(path)));
+}
+
+/** The files an import takes from the fetched repository, at the path it gives them. */
 export async function repositoryFiles(): Promise<Map<string, string>> {
   const root = join(CORPUS_ROOT, "testdata");
   const names = (await readdir(root, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".xml"))
+    .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
     .sort();
+  const read = (name: string): Promise<string> => readFile(join(root, name), "utf8");
+  const obsolete = obsoleteFiles(await Promise.all(names.filter((name) => name.endsWith(".index")).map(read)));
   const files = new Map<string, string>();
   for (const name of names) {
-    files.set(`${IMPORT_PREFIX}${name}`, (await readFile(join(root, name), "utf8")).replace(/^\uFEFF/, ""));
+    if (!name.endsWith(".xml") || obsolete.has(name)) continue;
+    files.set(`${IMPORT_PREFIX}${name}`, (await read(name)).replace(/^\uFEFF/, ""));
   }
   return files;
 }

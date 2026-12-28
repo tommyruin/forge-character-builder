@@ -607,6 +607,18 @@ async function resolveGitHubRepository(
   return { candidates, branch: repository.default_branch, revision: tree.sha };
 }
 
+/** Where in a GitHub repository an index's address for an entry points, if it does. */
+function rawGitHubLocationOf(entry, file) {
+  if (!entry.url) return null;
+  try {
+    return describeRawGitHubLocation(
+      new URL(entry.url, file.originUrl || undefined).href
+    );
+  } catch {
+    return null;
+  }
+}
+
 async function resolveIndexReferences(
   initialFiles,
   {
@@ -624,6 +636,11 @@ async function resolveIndexReferences(
   const resolved = new Map();
   const queue = [];
   const seenUrls = new Map();
+  // The files an index still lists, and those one has withdrawn. A whole
+  // repository or folder is read before its indexes are, so the withdrawn
+  // files arrive with the rest.
+  const listed = new Set();
+  const withdrawn = new Set();
   for (const candidate of initialFiles) {
     enforceFileLimit(candidate.relativePath, candidate.bytes);
     const validated = validateCandidate(candidate);
@@ -651,13 +668,25 @@ async function resolveIndexReferences(
       dirname(file.relativePath),
       basename(file.relativePath).replace(/\.index$/i, '')
     );
+    /** The entry's file is `found`, which was read already. */
+    const takeKnownFile = (found) => {
+      listed.add(found.relativePath);
+      if (found.kind === 'index') queue.push({ file: found, depth: depth + 1 });
+    };
     for (const entry of parseIndexEntries(file.text)) {
-      if (entry.obsolete) continue;
       const targetPath = normalizeImportPath(joinPath(folder, entry.name));
+      const rawGitHubLocation = rawGitHubLocationOf(entry, file);
+      // A raw GitHub address still names a path; when that path was read, it is the entry.
+      const fileAtAddress = rawGitHubLocation
+        ? resolved.get(rawGitHubLocation.relativePath)
+        : undefined;
+      if (entry.obsolete) {
+        const old = fileAtAddress ?? resolved.get(targetPath);
+        if (old) withdrawn.add(old.relativePath);
+        continue;
+      }
       if (resolved.has(targetPath)) {
-        if (extensionOf(targetPath) === '.index') {
-          queue.push({ file: resolved.get(targetPath), depth: depth + 1 });
-        }
+        takeKnownFile(resolved.get(targetPath));
         continue;
       }
       // A hand-picked selection is flat: the files that satisfy an index sit
@@ -667,9 +696,7 @@ async function resolveIndexReferences(
         ? resolved.get(normalizeImportPath(entry.name))
         : null;
       if (flatMatch) {
-        if (flatMatch.kind === 'index') {
-          queue.push({ file: flatMatch, depth: depth + 1 });
-        }
+        takeKnownFile(flatMatch);
         continue;
       }
       // Published packs nest files in subfolders the index does not spell out
@@ -686,31 +713,13 @@ async function resolveIndexReferences(
         if (lower.endsWith(entrySuffix)) localMatches.push(candidate);
       }
       if (localMatches.length === 1) {
-        if (localMatches[0].kind === 'index') {
-          queue.push({ file: localMatches[0], depth: depth + 1 });
-        }
+        takeKnownFile(localMatches[0]);
         continue;
       }
       if (!followRemote) {
-        // A raw GitHub address still names a path; when that path was read, it is the entry.
         // Nothing is ever downloaded from the address itself.
-        let rawGitHubLocation = null;
-        if (entry.url) {
-          try {
-            rawGitHubLocation = describeRawGitHubLocation(
-              new URL(entry.url, file.originUrl || undefined).href
-            );
-          } catch {
-            rawGitHubLocation = null;
-          }
-        }
-        const knownFile = rawGitHubLocation
-          ? resolved.get(rawGitHubLocation.relativePath)
-          : null;
-        if (knownFile) {
-          if (knownFile.kind === 'index') {
-            queue.push({ file: knownFile, depth: depth + 1 });
-          }
+        if (fileAtAddress) {
+          takeKnownFile(fileAtAddress);
           continue;
         }
         notify(
@@ -736,14 +745,8 @@ async function resolveIndexReferences(
         );
       }
       ensureAllowedRemoteUrl(remoteUrl, pageOrigin);
-      const rawGitHubLocation = describeRawGitHubLocation(remoteUrl);
-      const repositoryFile = rawGitHubLocation
-        ? resolved.get(rawGitHubLocation.relativePath)
-        : null;
-      if (repositoryFile) {
-        if (repositoryFile.kind === 'index') {
-          queue.push({ file: repositoryFile, depth: depth + 1 });
-        }
+      if (fileAtAddress) {
+        takeKnownFile(fileAtAddress);
         continue;
       }
       const belongsToRepository =
@@ -794,12 +797,13 @@ async function resolveIndexReferences(
         { required: true }
       );
       resolved.set(targetPath, validated);
-      if (validated.kind === 'index') {
-        queue.push({ file: validated, depth: depth + 1 });
-      }
+      takeKnownFile(validated);
       enforceCollectionLimits(Array.from(resolved.values()));
     }
   }
+  // A withdrawn file would put its old entries back over the current ones. One
+  // that another entry lists is in use whatever the first says.
+  for (const path of withdrawn) if (!listed.has(path)) resolved.delete(path);
   const files = Array.from(resolved.values()).map((file) => ({
     name: file.name,
     relativePath: file.relativePath,

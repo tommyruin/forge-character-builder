@@ -204,6 +204,40 @@ describe('source resolution', () => {
     ]);
   });
 
+  it('leaves out a file an index has withdrawn, and keeps one that is still listed', async () => {
+    const raw = 'https://raw.githubusercontent.com/example/rules/main';
+    const result = await resolveFolderSource(
+      [
+        fakeFile(
+          'core.index',
+          indexXml(
+            '<obsolete name="creatures-old.xml" url="' + raw + '/core/monsters/creatures-old.xml" />' +
+              '<obsolete name="languages.xml" />' +
+              '<file name="creatures.xml" url="' + raw + '/core/monsters/creatures.xml" />' +
+              // Withdrawn under one name, listed under its own.
+              '<obsolete name="items-magic.xml" url="' + raw + '/core/spells.xml" />' +
+              '<file name="spells.xml" url="' + raw + '/core/spells.xml" />'
+          ),
+          'collection/core.index'
+        ),
+        fakeFile('creatures.xml', elementsXml('Wolf'), 'collection/core/monsters/creatures.xml'),
+        fakeFile('creatures-old.xml', elementsXml('Wolf'), 'collection/core/monsters/creatures-old.xml'),
+        fakeFile('languages.xml', elementsXml('Tongue'), 'collection/core/languages.xml'),
+        fakeFile('languages.xml', elementsXml('Speech'), 'collection/other/languages.xml'),
+        fakeFile('spells.xml', elementsXml('Light'), 'collection/core/spells.xml'),
+      ],
+      { fetchImpl: vi.fn() }
+    );
+
+    expect(result.files.map((file) => file.relativePath).sort()).toEqual([
+      'core.index',
+      'core/monsters/creatures.xml',
+      'core/spells.xml',
+      'other/languages.xml',
+    ]);
+    expect(result.source.fileCount).toBe(4);
+  });
+
   it('imports only valid DM Forge files from a GitHub repository tree', async () => {
     const fetchImpl = vi.fn(async (url) => {
       if (url.endsWith('/repos/example/rules')) {
