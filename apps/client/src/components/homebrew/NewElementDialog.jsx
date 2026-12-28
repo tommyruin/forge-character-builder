@@ -128,7 +128,7 @@ function RawTypeStep({ onBack, onCreate }) {
         <button type="button" className="fcb-button mr-auto" onClick={onBack}>
           Back
         </button>
-        <button type="submit" className="fcb-button fcb-status-complete" disabled={type.trim() === '' || name.trim() === ''}>
+        <button type="submit" className="fcb-button fcb-button-primary" disabled={type.trim() === '' || name.trim() === ''}>
           Add element
         </button>
       </DialogFooter>
@@ -226,7 +226,7 @@ export default function NewElementDialog({ pack, api, startAt, onClose, onCreate
             <button type="button" className="fcb-button mr-auto" onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className="fcb-button fcb-status-complete" data-testid="hb-template-create" disabled={!route} onClick={create}>
+            <button type="button" className="fcb-button fcb-button-primary" data-testid="hb-template-create" disabled={!route} onClick={create}>
               {makesNow ? 'Add element' : 'Next'}
             </button>
           </DialogFooter>

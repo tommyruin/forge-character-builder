@@ -8,7 +8,7 @@ import useSheetAbilitySetting from '../../../hooks/useSheetAbilitySetting';
 import useSheetLayoutOptionsSetting from '../../../hooks/useSheetLayoutOptionsSetting';
 import { effectiveSheetLayout } from '../../../sheetLayoutOptionsSetting.js';
 import FilterSelect from '../../FilterSelect';
-import Icon from '../../Icon';
+import InfoTip from '../../InfoTip';
 import { ensureSheetFontFaces, sheetFaceFontFamily } from '../../../sheetFontFaces.js';
 import { useWorkspace } from '../../WorkspaceContext';
 
@@ -55,15 +55,13 @@ function swatchStyle(rgb) {
   return /** @type {import('react').CSSProperties} */ ({ '--fcb-swatch': cssColor(rgb) });
 }
 
-/** A heading with an explanatory tip on hover and for assistive technology. */
+/** A heading with an (i) beside it that explains the choices below. */
 function TipHeading({ label, tip }) {
   return (
-    <h3 className="fcb-sheet-colour-part">
-      {label}
-      <span className="fcb-info-tip" title={tip} aria-label={tip} role="img">
-        <Icon name="info" className="fcb-info-tip-icon" />
-      </span>
-    </h3>
+    <div className="fcb-sheet-colour-part">
+      <h3>{label}</h3>
+      <InfoTip label={label} text={tip} />
+    </div>
   );
 }
 
@@ -160,6 +158,7 @@ function ItemCardSettings({ workspace }) {
   };
   return (
     <div className="fcb-sheet-item-cards space-y-2">
+      <p className="fcb-muted-copy text-sm">On the full sheet, a mount with complete stats gets a companion page in place of its card.</p>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -299,26 +298,28 @@ export default function SheetSettingsPanel() {
       <section className="fcb-panel">
         <header className="fcb-panel-header">
           <h2 className="fcb-panel-title">Sheet pages</h2>
+          <span className="fcb-section-count" title="Optional sections included" aria-live="polite">
+            {pageNames.filter((name) => pages[name]).length} / {pageNames.length}
+          </span>
         </header>
         <div className="fcb-panel-body space-y-3">
           <p className="fcb-muted-copy text-sm">
-            Untick a page to leave it out of the sheet, the split-view preview and every
-            export. The remaining pages keep their numbering.
+            Include these sections in previews and exports.
           </p>
           <div className="fcb-sheet-page-toggles space-y-2" role="group" aria-label="Sheet pages">
             {pageNames.map((name) => (
-              <label key={name} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={pages[name]}
-                  onChange={() => togglePage(name)}
-                  aria-label={pageLabels[name]}
-                />
-                <span>{pageLabels[name]}</span>
-                <span className="fcb-info-tip" title={pageTips[name]} aria-label={pageTips[name]} role="img">
-                  <Icon name="info" className="fcb-info-tip-icon" />
-                </span>
-              </label>
+              <div key={name} className="flex items-center gap-1 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={pages[name]}
+                    onChange={() => togglePage(name)}
+                    aria-label={pageLabels[name]}
+                  />
+                  <span>{pageLabels[name]}</span>
+                </label>
+                <InfoTip label={pageLabels[name]} text={pageTips[name]} />
+              </div>
             ))}
           </div>
           <ItemCardSettings workspace={workspace} />

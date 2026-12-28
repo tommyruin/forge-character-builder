@@ -145,8 +145,8 @@ describe('library-backed picker refreshes', () => {
     expect(equipmentSource).toContain('categoryKey');
     expect(equipmentSource).toContain('debouncedSearch');
     expect(equipmentSource).toContain('skip');
-    expect(equipmentSource).toContain('searchRequestGeneration');
-    expect(equipmentSource).toContain('categoryPageRequestGeneration');
+    expect(equipmentSource).toContain('pageRequestGeneration');
+    expect(equipmentSource).toContain('ensureLibraryRevisionReady(libraryRevision, active)');
     expect(equipmentSource).toContain('Refreshing equipment');
 
     expect(migrationSource).toContain('libraryRevision');

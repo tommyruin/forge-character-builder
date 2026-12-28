@@ -20,7 +20,7 @@ import {
 import { CHARACTER_LOAD_MANIFEST, FAST_START_MANIFEST, queueKindFor } from "@forge-cb/api";
 import { localStore as defaultStore } from "./localStore.js";
 import { contentStoragePath, createContentSourceId } from "./contentStorage.js";
-import { bundledPacks, packStoredPath, restoreBundledPacks } from "./packBundle.js";
+import { bundledPacks, packStoredPath, previewBundledPacks, restoreBundledPacks } from "./packBundle.js";
 import { findMatchingContentSources, fingerprintContentSource } from "./contentDuplicates.js";
 import {
   createFastStartIdentity,
@@ -29,11 +29,12 @@ import {
   validateFastStartRecord,
 } from "./fastStartSnapshot.js";
 import { stableHash } from "../cloud/librarySnapshot.js";
+import { forgetPlayData } from "../play/playStore.js";
 import {
   normalizeRestrictedSourceIds,
   readDefaultRestrictedSourceIds,
 } from "../sourcePreferences.js";
-import { readDefaultRulesetMode } from "../rulesetPreferences.js";
+import { normalizeRulesetMode, readDefaultRulesetMode } from "../rulesetPreferences.js";
 import { ACCEPTED_CHARACTER_PACKAGE_TOKENS, CHARACTER_PACKAGE_TOKEN } from "../storageNames.js";
 
 type AnyRecord = Record<string, unknown>;
@@ -331,7 +332,7 @@ function parseCharacterPackage(text: string): { id: string | null; xml: string; 
   }
   const content = (Array.isArray(envelope.content) ? envelope.content : [])
     .map((entry) => entry as AnyRecord)
-    .filter((entry) => typeof entry.path === "string" && typeof entry.base64 === "string")
+    .filter((entry) => entry && typeof entry.path === "string" && typeof entry.base64 === "string")
     .map((entry) => ({ path: String(entry.path), base64: String(entry.base64) }));
   const packs = Array.isArray(envelope.packs) ? envelope.packs : [];
   return { id: typeof character.id === "string" ? character.id : null, xml: character.xml, content, packs };
@@ -349,6 +350,38 @@ function characterNameFromXml(xml: string, fallback: string): string {
     if (value) return value;
   }
   return fallback.trim() || "Imported character";
+}
+
+function characterFile(text: string, filename: string) {
+  const pkg = parseCharacterPackage(text);
+  const xml = pkg ? pkg.xml : text;
+  const requestedName = characterNameFromXml(xml, filename.replace(/\.dnd5e(?:-pkg)?$/i, ""));
+  return { pkg, xml, requestedName };
+}
+
+function availableCharacterId(name: string, existing: AnyRecord[]): string {
+  const used = new Set(existing.map((record) => String(record.id)));
+  let id = name;
+  for (let suffix = 2; used.has(id); suffix++) id = `${name} (${suffix})`;
+  return id;
+}
+
+// Inspect the same envelope, identity and display fields as the importer,
+// without contacting the worker or installing any of the bundled content.
+export async function previewCharacterFile(file: File, existing: AnyRecord[], store = defaultStore) {
+  const { pkg, xml, requestedName } = characterFile(await file.text(), file.name);
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.documentElement?.localName !== "character" || doc.querySelector("parsererror")) {
+    throw new Error("Choose a .dnd5e character or a .dnd5e-pkg package.");
+  }
+  const id = availableCharacterId(requestedName, existing);
+  const { race, level, class: characterClass, background } = summaryFromXml(id, xml);
+  return {
+    id, requestedName, race, level, class: characterClass, background,
+    rulesetMode: normalizeRulesetMode(doc.querySelector("character > ruleset")?.getAttribute("mode")),
+    files: pkg?.content.map((entry) => entry.path) ?? [],
+    packs: await previewBundledPacks(store, pkg?.packs ?? []),
+  };
 }
 
 function isUnavailable(error: unknown): boolean {
@@ -1007,6 +1040,22 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     if (latestWrite.get(id) !== started) return;
     await writeDocument(id, xml, generation);
   };
+
+  const nameConflict = (id: string) =>
+    new Error(`A character named “${id}” already exists. Open it below or choose another name.`);
+
+  async function saveNewCharacter(engine: EngineClient, id: string): Promise<void> {
+    const xml = await exportEngineDocument(engine, id);
+    try {
+      const record = { id, xml, summary: summaryFromXml(id, xml) };
+      if (store.addCharacter) await store.addCharacter(record);
+      else await store.putCharacter(record);
+    } catch (error) {
+      engineDocuments.delete(id);
+      if (error instanceof Error && error.name === "ConstraintError") throw nameConflict(id);
+      throw error;
+    }
+  }
 
   // Debounced persistence: the deployed app's mutations return before the IndexedDB
   // write lands, so a choice never waits on the store round trip. The
@@ -1812,27 +1861,41 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     },
     onLoadProgress(callback: (state: ProgressState) => void) { characterSubscribers.add(callback); callback(characterState); return () => { characterSubscribers.delete(callback); }; },
     getLoadState: () => characterState,
-    list: async () => (await store.listCharacters()).map((record: AnyRecord) => record.summary ?? { id: record.id, name: record.id, race: "", class: "", background: "", level: "", portraitBase64: null }),
-    create: async (name: string) => {
+    list: async ({ includeRules = false } = {}) => (await store.listCharacters()).map((record: AnyRecord) => {
+      if (!includeRules) return record.summary ?? summaryFromXml(String(record.id), String(record.xml ?? ""));
+      // Read the edition from the existing document, including older saves
+      // and imports. The persisted card summary and file format stay intact.
+      const xml = typeof record.xml === "string" ? record.xml : "";
+      const mode = xml.match(/<ruleset\b[^>]*?\bmode=["']([^"']+)["']/i)?.[1];
+      return {
+        ...((record.summary as CharacterSummary | undefined) ?? summaryFromXml(String(record.id), xml)),
+        rulesetMode: normalizeRulesetMode(mode) ?? "all",
+      };
+    }),
+    create: async (name: string, selectedMode?: string) => {
+      const characterId = name.trim();
+      if (!characterId) throw new Error("Enter a character name.");
+      if (await store.getCharacter(characterId)) throw nameConflict(characterId);
       const engine = await ensureContentReady();
-      const detail = await invoke(engine, "createCharacter", name);
-      const characterId = String(detail.id);
-      loadedId = characterId;
       const restrictedSourceIds = await readDefaultRestrictedSourceIds(store);
-      if (restrictedSourceIds.length || typeof engine.setCharacterSources === "function") {
-        await invoke(engine, "setCharacterSources", characterId, { restrictedSourceIds });
+      const rulesetMode = normalizeRulesetMode(selectedMode) ?? await readDefaultRulesetMode(store);
+      await invoke(engine, "createCharacter", characterId);
+      try {
+        if (restrictedSourceIds.length || typeof engine.setCharacterSources === "function") {
+          await invoke(engine, "setCharacterSources", characterId, { restrictedSourceIds });
+        }
+        if (rulesetMode === "2014" || rulesetMode === "2024") {
+          await invoke(engine, "setRulesetMode", characterId, { mode: rulesetMode });
+        }
+        const created = withPortrait(await invoke(engine, "getCharacter", characterId), null);
+        await saveNewCharacter(engine, characterId);
+        loadedId = characterId;
+        portraitBase64 = null;
+        return created;
+      } catch (error) {
+        await invoke(engine, "deleteCharacter", characterId).catch(() => undefined);
+        throw error;
       }
-      // A saved rules-version default. "all" is what the engine already starts
-      // from, so only an explicit edition is worth a write - and the character
-      // is still empty, so nothing has to be repaired.
-      const rulesetMode = await readDefaultRulesetMode(store);
-      if (rulesetMode === "2014" || rulesetMode === "2024") {
-        await invoke(engine, "setRulesetMode", characterId, { mode: rulesetMode });
-      }
-      portraitBase64 = null;
-      const created = withPortrait(await invoke(engine, "getCharacter", characterId), null);
-      await persist(characterId);
-      return created;
     },
     get: async (id: string) => ensureLoaded(id),
     sources: (id: string) => invoke(getClient(), "getCharacterSources", id),
@@ -1842,7 +1905,23 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     setRuleset: (id: string, mode: string) => mutateDetail(id, "setRulesetMode", [id, { mode }]),
     adjustments: (id: string) => invoke(getClient(), "getCharacterAdjustments", id),
     setCharacterControl: (id: string, key: string, enabled: boolean) => mutateDetail(id, "setCharacterControl", [id, { key, enabled }]),
-    remove: async (id: string) => { const engine = await ensureBooted(); if (loadedId === id) await invoke(engine, "deleteCharacter", id).catch(() => undefined); await store.deleteCharacter(id); await Promise.all([store.deleteMeta?.(`play:${id}`), store.deleteMeta?.(`playlog:${id}`)]).catch(() => undefined); undoStacks.delete(id); forgetDirty(id); if (loadedId === id) { loadedId = null; portraitBase64 = null; } return null; },
+    remove: async (id: string) => {
+      const engine = await ensureBooted();
+      clearTimeout(debounceTimers.get(id));
+      debounceTimers.delete(id);
+      await persistInFlight.get(id);
+      await store.deleteCharacter(id);
+      latestWrite.set(id, ++writeSequence);
+      if (loadedId === id) {
+        await invoke(engine, "deleteCharacter", id).catch(() => undefined);
+        loadedId = null;
+        portraitBase64 = null;
+      }
+      await forgetPlayData(id, { delete: async (key) => store.deleteMeta?.(key) });
+      undoStacks.delete(id);
+      forgetDirty(id);
+      return null;
+    },
     // Portrait changes persist immediately: the character grid re-reads the
     // stored summary on the upload's completion callback, so a debounced
     // write would make a successful upload look like a silent no-op. They are
@@ -2010,8 +2089,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       return { filename: `${id}.dnd5e-pkg`, blob: new Blob([JSON.stringify(envelope)], { type: "application/json" }) };
     },
     import: async (file: File) => {
-      const text = await file.text();
-      const pkg = parseCharacterPackage(text);
+      const { pkg, xml, requestedName } = characterFile(await file.text(), file.name);
       // A package carries its custom content; ingest it before the character
       // XML so the document's selections resolve against a complete library.
       // A duplicate verdict means this exact source is already stored — skip.
@@ -2034,13 +2112,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       if (bundled.length > 0) {
         await uploadContent(bundled.map((entry) => ({ relativePath: entry.path, base64: entry.base64 })));
       }
-      const xml = pkg ? pkg.xml : text;
-      const requestedName = characterNameFromXml(xml, file.name.replace(/\.dnd5e(?:-pkg)?$/i, ""));
-      const existing = await store.listCharacters();
-      const usedIds = new Set(existing.map((record: AnyRecord) => String(record.id)));
-      let id = requestedName;
-      let suffix = 2;
-      while (usedIds.has(id)) id = `${requestedName} (${suffix++})`;
+      // Recheck on confirmation in case another tab has saved a copy.
+      const id = availableCharacterId(requestedName, await store.listCharacters());
 
       const engine = await ensureContentReady();
       const previousPortrait = portraitBase64;
@@ -2050,7 +2123,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         await invoke(engine, "createCharacter", id);
         await invoke(engine, "importCharacterXml", id, utf8ToBase64(xml));
         portraitBase64 = portraitFromXml(xml);
-        await persist(id);
+        await saveNewCharacter(engine, id);
         committed = true;
         loadedId = id;
         updateCharacter({ active: false, percentage: 100, message: "Character ready", error: null });

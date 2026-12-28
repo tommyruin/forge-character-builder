@@ -60,9 +60,7 @@ describe('I2 band stacking', () => {
   it('draws one edge under the whole band stack, not one per band', () => {
     // Two stacked bands each drawing a bottom hairline puts a line between
     // them, which is the "gap" between the sub-tab bar and the rail.
-    // A general sibling, not an adjacent one: Equipment carries its hidden
-    // narrow-viewport category select between the bar and the rail, and `+`
-    // silently stops matching when a tab does that.
+    // Use a general sibling in case another control sits between the two.
     expect(collapsedAny).toMatch(
       /\.fcb-subtab-bar:has\(\s*~\s*\.fcb-left-nav\s*\)\s*\{[^}]*border-bottom-color:\s*transparent;/s,
     );
@@ -82,18 +80,18 @@ describe('I5 scroller inset', () => {
 });
 
 describe('I3 content offset', () => {
-  it('offsets the content region of every tab shape by one band gap', () => {
+  it('adds one gap below a band without doubling the inset on unbanded tabs', () => {
     const rule = collapsed.match(
       /([^{}]*)\{\s*margin-top:\s*var\(--fcb-band-gap\)/s,
     )?.[1];
     expect(rule, 'a rule sets margin-top from --fcb-band-gap').toBeDefined();
-    // Every wrapper a tab can put under its band stack, including the
-    // two-panel grid Equipment/Inventory hangs directly off the tab root.
+    // An unbanded grid like Equipment already has the shell's top padding.
+    expect(rule).not.toContain('.fcb-workspace-tab > .fcb-two-panel-grid');
     for (const selector of [
       '.fcb-builder-layout > .fcb-builder-grid',
       '.fcb-builder-layout > .fcb-two-panel-grid',
       '.fcb-builder-layout > .fcb-manage-content',
-      '.fcb-workspace-tab > .fcb-two-panel-grid',
+      '.fcb-workspace-tab.fcb-has-subtabs > .fcb-two-panel-grid',
     ]) {
       expect(rule, selector).toContain(selector);
     }
@@ -253,13 +251,7 @@ describe('shell adoption', () => {
   });
 
   it('lets a rail scroll rather than spill past the pane, in every tab', () => {
-    // A rail's length is content's to decide: Equipment publishes seventeen
-    // categories from the SRD alone and a full caster's Magic rail reaches
-    // ten. A rail that outgrows its column would spill past the pane, which
-    // clips — and with neither the rail nor the pane scrolling, the entries
-    // past the edge could not be reached at all. Keyed on the rail, not on
-    // any one tab, so Equipment and Magic
-    // still clipped a 9th-level row at 768px.
+    // A short pane can clip the last section if the shared rail cannot scroll.
     const desktop = css.slice(css.lastIndexOf('@media (min-width: 821px)'));
     const wide = desktop.slice(
       desktop.indexOf('@container fcb-pane (min-width: 1081px)'),

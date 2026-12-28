@@ -89,6 +89,14 @@ export default function App() {
     activeSection === 'characters' && characterSurface === 'collection';
   const globalTabs = getGlobalNavigationTabs(openCharacterId);
 
+  // A direct rules link opens the library even with a character saved.
+  // Once the user leaves it, reloading should resume their normal workspace.
+  useEffect(() => {
+    if (window.location.hash === '#play' || (activeSection !== 'content' && window.location.hash === '#rules')) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+  }, [navigation, activeSection]);
+
   // Warm the workspace chunk while the rules engine starts so opening a newly created
   // character does not leave the navigation absent during the first browser interaction.
   useEffect(() => {
@@ -130,6 +138,21 @@ export default function App() {
   const deactivateTransientSurfaces = useCallback(() => {
     for (const handler of sectionDeactivateHandlers.current) handler();
   }, []);
+
+  // A fragment-only navigation reuses this document. Follow the same routes
+  // as a fresh visit, keeping the current character and its drafts mounted.
+  useEffect(() => {
+    const followShortcut = () => {
+      const hash = window.location.hash;
+      if (hash !== '#rules' && hash !== '#play') return;
+      deactivateTransientSurfaces();
+      dispatchNavigation(hash === '#rules'
+        ? { type: 'select-section', section: 'content' }
+        : { type: 'show-play' });
+    };
+    window.addEventListener('hashchange', followShortcut);
+    return () => window.removeEventListener('hashchange', followShortcut);
+  }, [deactivateTransientSurfaces]);
 
   const selectSection = (section) => {
     if (section === 'content') void loadContentManager();
@@ -211,9 +234,7 @@ export default function App() {
       return;
     }
     if (tab.characterSurface === 'workspace') {
-      deactivateTransientSurfaces();
-      setNotice(null);
-      dispatchNavigation({ type: 'show-workspace' });
+      openCharacter(openCharacterId);
       return;
     }
     selectSection(tab.section);
@@ -446,7 +467,9 @@ export default function App() {
             <CharacterList
               active={characterListActive}
               libraryRevision={libraryRevision}
+              beforeCreate={guardUnsavedChanges}
               onDeleted={characterDeleted}
+              onContentImported={characterContentChanged}
               onOpen={openCharacter}
               onPreloadWorkspace={loadCharacterWorkspace}
             />
@@ -520,6 +543,8 @@ export default function App() {
               remounts it rather than leaving the previous one on screen. */}
           <CharacterWorkspace
             key={openCharacterId}
+            tab={navigation.workspaceTab}
+            onTabChange={(tab) => dispatchNavigation({ type: 'select-workspace-tab', tab })}
             active={workspaceActive}
             id={openCharacterId}
             libraryCharacterReloadRequired={libraryCharacterReloadRequired}
@@ -539,6 +564,12 @@ export default function App() {
           <p>
             Characters are stored in this browser and travel as{' '}
             <code>.dnd5e</code> files.
+          </p>
+          <p>
+            Emblems by Delapouite and Lorc from{' '}
+            <a href="https://game-icons.net/about.html" target="_blank" rel="noreferrer">Game-icons.net</a>,
+            recoloured under{' '}
+            <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.
           </p>
           <p>
             Sheet styling uses assets from the{' '}

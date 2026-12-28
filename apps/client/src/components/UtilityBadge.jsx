@@ -29,7 +29,7 @@ export default function UtilityBadge({ state }) {
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth="1.6"
+        strokeWidth="1.8"
         viewBox="0 0 12 12"
       >
         {GLYPHS[state] ?? GLYPHS.off}

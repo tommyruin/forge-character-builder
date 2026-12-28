@@ -174,7 +174,7 @@ describe("character sources panel", () => {
       /\.fcb-character-sources-panel\s*\{[\s\S]*?gap:\s*16px;/,
     );
     expect(css).toMatch(
-      /\.fcb-source-groups-scroll\s*\{[\s\S]*?padding:\s*16px;/,
+      /\.fcb-source-groups-scroll\s*\{[^}]*padding:\s*var\(--fcb-panel-pad\);/,
     );
   });
 
@@ -206,7 +206,7 @@ describe("character sources panel", () => {
       /@media \(max-width:\s*820px\),\s*\(max-height:\s*700px\)\s*\{[\s\S]*?\.fcb-sources-header,[\s\S]*?\.fcb-sources-intro,[\s\S]*?\.fcb-source-actions-help,[\s\S]*?\{[\s\S]*?display:\s*none;/,
     );
     expect(css).toMatch(
-      /@media \(max-width:\s*820px\),\s*\(max-height:\s*700px\)\s*\{[\s\S]*?\.fcb-character-sources-panel[\s\S]*?gap:\s*8px;[\s\S]*?\.fcb-source-groups-scroll[\s\S]*?padding:\s*8px;/,
+      /@media \(max-width:\s*820px\),\s*\(max-height:\s*700px\)\s*\{[\s\S]*?\.fcb-character-sources-panel[\s\S]*?gap:\s*8px;[\s\S]*?\.fcb-source-groups-scroll\s*\{[^}]*padding-block:\s*8px;/,
     );
     expect(css).toMatch(
       /@media \(max-width:\s*460px\)\s*\{[\s\S]*?\.fcb-sources-controls-row[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\);/,

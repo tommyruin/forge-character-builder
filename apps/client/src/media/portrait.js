@@ -46,7 +46,7 @@ const browserRenderer = async (file, { maxDimension }) => {
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d', { alpha: true });
-    if (!context) {
+    if (!context || !('drawImage' in context)) {
       throw new Error('Canvas rendering is unavailable');
     }
     context.clearRect(0, 0, width, height);

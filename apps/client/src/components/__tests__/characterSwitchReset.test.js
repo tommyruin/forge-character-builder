@@ -9,6 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createNavigationState, navigationReducer } from '../../appNavigation.js';
 
 const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8');
 const workspace = readFileSync(
@@ -26,7 +27,11 @@ describe('switching the open character', () => {
   });
 
   it('starts a freshly mounted workspace on the Build tab', () => {
-    expect(workspace).toContain('useState("build")');
+    const previous = { ...createNavigationState(), workspaceTab: 'play', openCharacterId: 'First' };
+    const next = navigationReducer(previous, { type: 'open-character', id: 'Second' });
+    expect(next.workspaceTab).toBe('build');
+    expect(app).toContain('tab={navigation.workspaceTab}');
+    expect(workspace).toContain('tab = "build"');
   });
 
   it('drops the previous character\'s attack rows before fetching', () => {

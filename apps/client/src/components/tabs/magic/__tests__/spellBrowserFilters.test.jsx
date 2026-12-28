@@ -48,6 +48,23 @@ function Browser({ rule }) {
 }
 
 describe('spell browser filters', () => {
+  it('shows a level switch only while the choice offers multiple levels', async () => {
+    characters.spellBrowse.mockResolvedValueOnce(choiceA).mockResolvedValueOnce(choiceB);
+    const { root } = await mount(<Browser rule={{ identifier: 'A' }} />);
+    await settle();
+    expect(byLabel('Spell levels')).not.toBeNull();
+    await click($('[data-testid="spell-level-tab-2"]'));
+    expect(rows()).toHaveLength(2);
+
+    await act(async () => root.render(<Browser rule={{ identifier: 'B' }} />));
+    await settle();
+    expect(byLabel('Spell levels')).toBeNull();
+    expect(rows()).toHaveLength(2);
+    expect(rows().map((row) => row.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('ward'), expect.stringContaining('shield')]),
+    );
+  });
+
   it('starts a new spell choice unfiltered rather than carrying a hidden School pick over', async () => {
     characters.spellBrowse.mockImplementation(async (_id, rule) => (rule === 'A' ? choiceA : choiceB));
     const { root } = await mount(<Browser rule={{ identifier: 'A' }} />);
@@ -62,6 +79,24 @@ describe('spell browser filters', () => {
 
     expect(rows()).toHaveLength(2);
     expect(byLabel('Filter by school')).toBeNull();
+  });
+
+  it('counts filtered spells and clears the search and school with the filters closed', async () => {
+    characters.spellBrowse.mockResolvedValue(choiceA);
+    await mount(<Browser rule={{ identifier: 'A' }} />);
+    await settle();
+    const toggle = $('.fcb-filter-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await click(toggle);
+    await choose(byLabel('Filter by school'), 'Evocation');
+    await type(byLabel('Filter spells'), '  fire  ');
+    await click(toggle);
+    expect($('.fcb-content-summary [role="status"]').textContent).toBe('5 of 10 spells');
+    await click(byLabel('Clear filters'));
+    expect(rows()).toHaveLength(10);
+    expect(byLabel('Filter spells').value).toBe('');
+    expect(byLabel('Filter by school').value).toBe('');
+    expect(byLabel('Clear filters')).toBeNull();
   });
 
   it('keeps the text filter on screen while it narrows a level of 8 spells or fewer', async () => {

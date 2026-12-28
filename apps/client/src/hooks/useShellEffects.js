@@ -5,7 +5,7 @@ const effectsApi = shell.effects;
 
 /**
  * The host's "Reduce effects" switch as `{ reduced, onChange }`, or null when
- * the shell does not offer one (the default shell has no animated background).
+ * the shell does not offer one (the default shell has no moving artwork).
  * The setting is applied to the document, stored, and followed across tabs.
  */
 export default function useShellEffects() {

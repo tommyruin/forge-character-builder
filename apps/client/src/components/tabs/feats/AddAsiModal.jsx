@@ -103,7 +103,7 @@ export default function AddAsiModal({ id, open, onClose }) {
         </button>
         <button
           type="button"
-          className="fcb-button fcb-status-complete"
+          className="fcb-button fcb-button-primary"
           onClick={apply}
           disabled={busy || used === 0}
         >

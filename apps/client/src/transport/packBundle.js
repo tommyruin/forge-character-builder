@@ -36,6 +36,22 @@ export const packStoredPath = (packId) => contentStoragePath(`homebrew-${packId}
 const isPack = (value) =>
   value && typeof value === 'object' && typeof value.id === 'string' && value.id !== '' && typeof value.name === 'string' && Array.isArray(value.elements);
 
+async function packAction(store, pack) {
+  const existing = await store.getHomebrew?.(pack.id);
+  if (!existing) return 'add';
+  return packVersion(existing) >= packVersion(pack) ? 'keep' : 'replace';
+}
+
+export async function previewBundledPacks(store, entries) {
+  const packs = [];
+  for (const entry of entries) {
+    const pack = entry?.pack;
+    if (!isPack(pack)) continue;
+    packs.push({ name: pack.name, action: await packAction(store, pack) });
+  }
+  return packs;
+}
+
 /**
  * Puts a package's packs into the device's pack store. A pack the device already has is kept when
  * its own copy is as new or newer, so opening an old package never undoes later edits. A pack is
@@ -50,8 +66,7 @@ export async function restoreBundledPacks(store, entries, contentPaths = new Set
   for (const entry of entries) {
     const pack = entry?.pack;
     if (!isPack(pack)) continue;
-    const existing = typeof store.getHomebrew === 'function' ? await store.getHomebrew(pack.id) : undefined;
-    if (existing && packVersion(existing) >= packVersion(pack)) {
+    if (await packAction(store, pack) === 'keep') {
       results.push({ id: pack.id, name: pack.name, written: false });
       continue;
     }

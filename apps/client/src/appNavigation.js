@@ -40,7 +40,8 @@ export function getGlobalNavigationTabs(openCharacterId) {
   ];
 }
 
-export function createNavigationState() {
+export function createNavigationState(hash = globalThis.location?.hash) {
+  const browseRules = hash === '#rules';
   let savedCharacterId = null;
   try {
     savedCharacterId = globalThis.localStorage?.getItem(ACTIVE_CHARACTER_STORAGE_KEY) || null;
@@ -48,12 +49,13 @@ export function createNavigationState() {
     // Storage can be unavailable in privacy mode and in non-browser tests.
   }
   return {
-    activeSection: 'characters',
+    activeSection: browseRules ? 'content' : 'characters',
     characterSurface: savedCharacterId ? 'workspace' : 'collection',
     openCharacterId: savedCharacterId,
+    workspaceTab: hash === '#play' && savedCharacterId ? 'play' : 'build',
     cloudOpen: false,
     visitedSections: {
-      content: false,
+      content: browseRules,
       homebrew: false,
     },
   };
@@ -81,6 +83,16 @@ export function navigationReducer(state, action) {
         activeSection: 'characters',
         characterSurface: 'workspace',
         openCharacterId: action.id,
+        workspaceTab: action.id === state.openCharacterId ? state.workspaceTab : 'build',
+      };
+    case 'select-workspace-tab':
+      return { ...state, workspaceTab: action.tab };
+    case 'show-play':
+      return {
+        ...state,
+        activeSection: 'characters',
+        characterSurface: state.openCharacterId ? 'workspace' : 'collection',
+        workspaceTab: state.openCharacterId ? 'play' : 'build',
       };
     case 'show-collection':
       try {

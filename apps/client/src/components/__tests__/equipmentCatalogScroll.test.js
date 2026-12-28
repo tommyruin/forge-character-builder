@@ -65,15 +65,12 @@ describe('equipment catalog scrolling', () => {
     );
   });
 
-  // The rail carries every equipment category the loaded content publishes —
-  // seventeen on the public base alone — which is more than a 1080p pane is
-  // tall. With `overflow-y: hidden` the categories past the pane's bottom edge
-  // would be unreachable, so the scrolling belongs to the shared rail rule, which every tab's rail
-  // takes — see workspaceLayoutContract.test.js — so what this checks is that
-  // the category rail is not carved back out of it.
-  it('leaves the category rail inside the shared scrolling rail rule', () => {
-    expect(desktop).not.toMatch(/\.fcb-equipment-category-nav\s*\{[^}]*overflow-y:\s*hidden;/s);
-    expect(desktop).not.toMatch(/:not\(\.fcb-equipment-category-nav\)/);
+  it('keeps category selection and search outside the scrolling result rows', () => {
+    const results = source.indexOf('fcb-equipment-results"');
+    for (const control of ['type="search"', 'label="Equipment category"']) {
+      expect(source.indexOf(control)).toBeGreaterThan(-1);
+      expect(source.indexOf(control)).toBeLessThan(results);
+    }
   });
 
   it('registers the item list as the scroll owner, not the pane', () => {

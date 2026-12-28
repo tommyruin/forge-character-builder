@@ -26,7 +26,7 @@ describe('safe progression delevel UI', () => {
   });
 
   it('shows chronological history and both removal modes', () => {
-    expect(flyout).toContain('Level History');
+    expect(flyout).toContain('Level history');
     expect(flyout).toContain('levelHistory.map');
     expect(flyout).toContain('Undo latest level');
     expect(flyout).toContain('Lower ${classProgression.className}');

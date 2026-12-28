@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PEN } from '../../icons/pen';
 import Icon, { ICON_NAMES } from '../Icon';
 
 describe('Icon registry', () => {
@@ -35,9 +36,11 @@ describe('Icon registry', () => {
     for (const name of ICON_NAMES) {
       const markup = renderToStaticMarkup(<Icon name={name} />);
       expect(markup, name).toContain('viewBox="0 0 24 24"');
+      // An inked outline: filled, then lined, both in the text colour.
+      expect(markup, name).toContain('fill="currentColor"');
       expect(markup, name).toContain('stroke="currentColor"');
-      expect(markup, name).toContain('stroke-width="1.8"');
-      expect(markup, name).toContain('fill="none"');
+      expect(markup, name).toContain(`stroke-width="${PEN.line}"`);
+      expect(markup, name).toMatch(/ d="M[-0-9.\sMLCZ]+"/);
       expect(markup, name).toContain('aria-hidden="true"');
       expect(markup, name).toContain('class="fcb-icon"');
     }
@@ -63,21 +66,24 @@ describe('Icon registry', () => {
 });
 
 describe('icon duplication', () => {
-  const files = [
-    '../TopbarUtilities.jsx',
-    '../WorkspaceNavigation.jsx',
-    '../tabs/EquipmentTab.jsx',
-    '../tabs/ManageTab.jsx',
-  ];
+  // The badge over a top-bar utility is the one drawing that isn't an icon:
+  // at 10 px it needs plain lines.
+  const DRAWS_ITS_OWN = ['UtilityBadge.jsx'];
 
-  it('keeps the trash path in the registry alone', () => {
-    const trash = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
-    const holders = files.filter((file) =>
-      readFileSync(new URL(file, import.meta.url), 'utf8').includes(trash),
-    );
-    expect(holders).toEqual([]);
-    expect(
-      readFileSync(new URL('../Icon.jsx', import.meta.url), 'utf8'),
-    ).toContain(trash);
+  it('draws every icon through the registry', () => {
+    const folder = new URL('../', import.meta.url);
+    const holders = readdirSync(folder, { recursive: true })
+      .map(String)
+      .filter((file) => file.endsWith('.jsx') && !file.includes('__tests__'))
+      .filter((file) => readFileSync(new URL(file, folder), 'utf8').includes('<svg'))
+      .sort();
+    expect(holders).toEqual(['Icon.jsx', ...DRAWS_ITS_OWN]);
+  });
+
+  it('leaves the pen to weight the strokes, with no stylesheet overrides', () => {
+    for (const sheet of ['../../index.css', '../../workspace.css']) {
+      const css = readFileSync(new URL(sheet, import.meta.url), 'utf8');
+      expect(css, sheet).not.toMatch(/^\s*(?:fill|stroke[a-z-]*):/m);
+    }
   });
 });

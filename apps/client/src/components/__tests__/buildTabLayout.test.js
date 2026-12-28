@@ -18,7 +18,7 @@ describe('BuildTab panel header actions', () => {
 
   it('passes the section key into incomplete-reminder decisions and rule cards', () => {
     expect(source).toMatch(
-      /hasIncompleteRequiredSelection\(s\.rules,\s*\{\s*sectionKey:\s*s\.key,\s*\}\)/s,
+      /requiredChoices\(s\.rules,\s*\{\s*sectionKey:\s*s\.key\s*\}\)/s,
     );
     expect(source).toContain('sectionKey={active.key}');
     expect(source).not.toContain("s.key !== 'abilities'");

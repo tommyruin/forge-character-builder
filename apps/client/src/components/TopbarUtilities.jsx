@@ -4,35 +4,9 @@ import useShellEffects from "../hooks/useShellEffects";
 import useShellTheme from "../hooks/useShellTheme";
 import useAutosaveSetting from "../hooks/useAutosaveSetting";
 import AutosaveToggle from "./AutosaveToggle";
+import Icon from "./Icon";
 import ThemeMenu from "./ThemeMenu";
 import UtilityBadge from "./UtilityBadge";
-
-export function HeaderIcon({ name }) {
-  /** @type {import('react').SVGProps<SVGSVGElement>} */
-  const commonProps = {
-    "aria-hidden": true,
-    fill: "none",
-    stroke: "currentColor",
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    strokeWidth: 2,
-    viewBox: "0 0 24 24",
-  };
-
-  if (name === "cloud") {
-    return (
-      <svg {...commonProps}>
-        <path d="M7.5 18H17a4 4 0 0 0 .5-8 6 6 0 0 0-11.4-1.7A4.9 4.9 0 0 0 7.5 18Z" />
-        <path d="m9 14 3-3 3 3m-3-3v8" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...commonProps}>
-      <path d="M7 8h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V8Zm10 2h1a2 2 0 1 1 0 4h-1M5 21h14" />
-    </svg>
-  );
-}
 
 // What the Drive sync control says about the connection, in words and as a
 // badge glyph.
@@ -78,7 +52,7 @@ export function TopbarUtilities({ leading = null, onCloudOpen }) {
         title={`Drive sync: ${driveState.label}`}
         type="button"
       >
-        <HeaderIcon name="cloud" />
+        <Icon name="cloud" />
         <UtilityBadge state={driveState.badge} />
       </button>
       <AutosaveToggle enabled={autosaveEnabled} onToggle={toggleAutosave} />
@@ -100,7 +74,7 @@ export function TopbarUtilities({ leading = null, onCloudOpen }) {
           target="_blank"
           title={supportName}
         >
-          <HeaderIcon name="support" />
+          <Icon name="support" />
         </a>
       ) : null}
     </div>

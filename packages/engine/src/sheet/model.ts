@@ -1,3 +1,4 @@
+import { mountBlock } from "./mount.js";
 import { mergeSheetSpellcasters } from "./spell-groups.js";
 /**
  * Pure character-sheet model.
@@ -30,7 +31,7 @@ import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
 import { buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
 import { isPhysicalEquipment, normalizeItemCategory } from "../content/equipment/categories.js";
 import { inventoryItemSignificance } from "../content/equipment/significance.js";
-import { descriptionToText } from "../content/description.js";
+import { descriptionToText, expandDescriptionReferences } from "../content/description.js";
 import { CUSTOM_OTHER_TYPE } from "../custom/schema.js";
 import { escapeHtml, itemNote } from "./item-summary.js";
 import { customNameOf, recordDisplayName, ruleName } from "../inventory/names.js";
@@ -404,6 +405,27 @@ export function buildCharacterSheetModel(
   if (wants("background")) pages.push(buildPage2(state, library));
   const companion = buildCompanionDto(state, library, values);
   if (companion !== null) pages.push(buildCompanionPage(companion, pages.length + 1));
+  // The full sheet uses the existing Card choice. A mount with complete
+  // stats takes a companion page in place of its small item card.
+  const printedMounts = new Set<string>();
+  const mountFields: Record<string, string> = {};
+  if (options.mode === "full" && wants("itemCards") && !options.canonical) {
+    for (const item of state.items) {
+      if (!item.card || !isMountOrVehicle(item, library) || isHiddenInventoryItem(item, library)) continue;
+      const block = mountBlock(state, library, library.byId.get(item.itemId)!, itemDisplayName(item, library));
+      if (!block) continue;
+      const page = pages.length + 1;
+      printedMounts.add(item.identifier);
+      for (const [key, value] of Object.entries(block.fields)) mountFields[`mount.${page}.${key}`] = value;
+      pages.push({
+        page, templateKind: "companion",
+        sections: [
+          { title: "companion-features", rows: [{ kind: "lines", lines: block.features }] },
+          { title: "companion-statistics", rows: [{ kind: "lines", lines: block.statistics }] },
+        ],
+      });
+    }
+  }
   const inventoryNotes = options.inventoryNotes === true;
   pages.push(buildInventoryPage(state, library, values, options.canonical === true, inventoryNotes));
   if (options.mode === "full" && wants("notes") && notesFitDedicatedPage(state)) {
@@ -418,7 +440,7 @@ export function buildCharacterSheetModel(
     pages.push(...buildSpellDescriptionPages(state, library, spellCards, options.canonical === true, options.bodyFace));
   }
   if (options.mode === "full" && wants("itemCards")) {
-    const itemPage = buildItemDescriptionPage(state, library, options.canonical === true, options.bodyFace);
+    const itemPage = buildItemDescriptionPage(state, library, options.canonical === true, printedMounts, options.bodyFace);
     if (itemPage !== null) pages.push(itemPage);
   }
   // The page builders each carry their own idea of where they sit (the
@@ -427,6 +449,7 @@ export function buildCharacterSheetModel(
   const numbered: SheetPage[] = pages.map((page, index) => ({ ...page, page: index + 1 }));
   const formValues = {
     ...buildFormValues(state, library, values, spellcasters, attacks, inline, inventoryNotes, resources),
+    ...mountFields,
     ...(companion !== null ? companionFormValues(companion, values) : {}),
   };
   // The templates' portrait frames are image buttons; an absent portrait must
@@ -3496,23 +3519,25 @@ function buildItemDescriptionPage(
   state: CharacterState,
   library: ElementLibrary,
   canonical: boolean,
+  printedMounts: ReadonlySet<string>,
   bodyFace?: string,
 ): SheetPage | null {
   const items: Array<{ name: string; category: string; description: string; descriptionHtml: string; weight: string; source: string }> = [];
   for (const item of state.items) {
-    if (!item.card) continue;
+    if (!item.card || printedMounts.has(item.identifier)) continue;
     if (isHiddenInventoryItem(item, library)) continue;
     const base = library.byId.get(item.itemId);
     const element = effectiveItemElement(item, library);
     if (base === undefined || element === undefined) continue;
-    const rawDescription = stripXml(element.descriptionXml ?? "");
+    const descriptionHtml = canonical ? element.descriptionXml ?? "" : expandDescriptionReferences(library, element.descriptionXml);
+    const rawDescription = stripXml(descriptionHtml);
     const weightSetter = base.setters.find((s) => s.name === "weight")?.value;
     const categorySetter = base.setters.find((s) => s.name === "category")?.value;
     items.push({
       name: itemDisplayName(item, library),
       category: categorySetter ?? "",
       description: rawDescription,
-      descriptionHtml: element.descriptionXml ?? "",
+      descriptionHtml,
       weight: weightSetter ?? "",
       source: element.identity.source,
     });

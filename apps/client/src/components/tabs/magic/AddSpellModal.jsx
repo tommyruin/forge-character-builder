@@ -198,7 +198,7 @@ export default function AddSpellModal({
                         </span>
                         <button
                           type="button"
-                          className="fcb-button fcb-status-complete"
+                          className="fcb-button fcb-button-primary"
                           onClick={() => {
                             onCreate({ name: search.trim(), caster });
                             onClose();

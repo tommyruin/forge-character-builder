@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { api, MAGIC_RULE_TYPES } from "../api";
@@ -34,6 +35,7 @@ import Icon from './Icon';
 import SaveButton from "./SaveButton";
 import UndoButton from "./UndoButton";
 import WorkspaceStatPills from "./WorkspaceStatPills";
+import useCharacterPlayStore from "../hooks/useCharacterPlayStore";
 import useAutosaveSetting from "../hooks/useAutosaveSetting";
 import useUnsavedChanges from "../hooks/useUnsavedChanges";
 import useUndoAvailable from "../hooks/useUndoAvailable";
@@ -114,8 +116,10 @@ export function createLibraryPickerRefreshController(initialRevision = null) {
 }
 
 // The per-character shell: the main tab strip, the persistent action bar
-// (Level Up & XP, character badge) and the live statistics ribbon.
+// (Level up & XP, character badge) and the live statistics ribbon.
 export default function CharacterWorkspace({
+  tab = "build",
+  onTabChange,
   active = true,
   id,
   libraryCharacterReloadRequired,
@@ -127,7 +131,10 @@ export default function CharacterWorkspace({
   onDismissNotice,
   registerSectionDeactivate,
 }) {
-  const [tab, setTab] = useState("build");
+  // Keep unsaved text while panels unmount. The workspace is keyed by character.
+  const manageDraft = useState({});
+  const playStore = useCharacterPlayStore(id);
+  const remainingHp = useSyncExternalStore(playStore.subscribe, () => playStore.getSnapshot().state.hp);
   const [detail, setDetail] = useState(null);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState(null);
@@ -146,7 +153,11 @@ export default function CharacterWorkspace({
   // Sheet generation occupies the same serialized worker as edits. Keep it opt-in for new
   // workspaces so a low-priority PDF cannot sit ahead of user input; stored choices persist.
   const [splitView, setSplitView] = useState(() => {
-    return splitViewPreference(localStorage.getItem(SPLIT_VIEW_KEY));
+    try {
+      return splitViewPreference(localStorage.getItem(SPLIT_VIEW_KEY));
+    } catch {
+      return false;
+    }
   });
   const [splitFits, setSplitFits] = useState(false);
   // Bumped after every successful mutation; the live sheet preview regenerates from it.
@@ -555,7 +566,11 @@ export default function CharacterWorkspace({
   const toggleSplitView = () => {
     setSplitView((current) => {
       const next = !current;
-      localStorage.setItem(SPLIT_VIEW_KEY, next ? "1" : "0");
+      try {
+        localStorage.setItem(SPLIT_VIEW_KEY, next ? "1" : "0");
+      } catch {
+        // Still honour the change in this tab when storage is unavailable.
+      }
       return next;
     });
   };
@@ -568,7 +583,7 @@ export default function CharacterWorkspace({
       );
     }
     activeTabRef.current = nextTab;
-    setTab(nextTab);
+    onTabChange(nextTab);
     if (!isMobileViewport()) return;
     window.requestAnimationFrame(() => {
       mainRef.current?.scrollTo({ top: 0, behavior: "auto" });
@@ -576,6 +591,7 @@ export default function CharacterWorkspace({
   };
 
   useEffect(() => {
+    activeTabRef.current = tab;
     if (isMobileViewport()) return undefined;
     const handle = window.requestAnimationFrame(() => {
       if (primaryScrollRef.current) {
@@ -621,6 +637,7 @@ export default function CharacterWorkspace({
     <WorkspaceContext.Provider
       value={{
         id,
+        playStore,
         detail,
         stats,
         busy: busy || libraryBusy,
@@ -651,12 +668,14 @@ export default function CharacterWorkspace({
         registerPrimaryScroll,
         registerDetailsScroll,
         resetPrimaryScroll: () => {
+          if (mainRef.current) mainRef.current.scrollTop = 0;
           if (primaryScrollRef.current) primaryScrollRef.current.scrollTop = 0;
         },
       }}
     >
       <div
         className="fcb-workspace"
+        data-split-view={splitFits && splitView}
         data-testid="migration-contract"
         hidden={!active}
         ref={workspaceRef}
@@ -681,56 +700,24 @@ export default function CharacterWorkspace({
                 />
               )}
               <button
-                aria-label="Level Up & XP"
+                aria-label="Level up & XP"
                 className="fcb-button fcb-level-up-button"
                 disabled={libraryBusy}
                 onClick={() => setLevelUpOpen(true)}
-                title="Level Up & XP"
+                title="Level up & XP"
               >
-                <span className="fcb-level-up-label">Level Up & XP</span>
-                <svg
-                  aria-hidden="true"
-                  className="fcb-level-up-icon"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M11 18V5m0 0-5 5m5-5 5 5" />
-                  <path d="M19 15v6m-3-3h6" />
-                </svg>
+                <span className="fcb-level-up-label">Level up & XP</span>
+                <Icon name="level-up" className="fcb-level-up-icon" />
               </button>
               {splitFits && (
                 <button
                   onClick={toggleSplitView}
-                  className={`fcb-icon-button ${splitView ? "fcb-status-complete" : ""}`}
+                  className="fcb-icon-button"
                   aria-pressed={splitView}
                   aria-label="Split View"
                   title="Show the character sheet beside the editor"
                 >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <rect
-                      x="1.5"
-                      y="2.5"
-                      width="5"
-                      height="11"
-                      rx="1"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    />
-                    <rect
-                      x="9.5"
-                      y="2.5"
-                      width="5"
-                      height="11"
-                      rx="1"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    />
-                  </svg>
+                  <Icon name="split-view" />
                 </button>
               )}
             </div>,
@@ -752,7 +739,10 @@ export default function CharacterWorkspace({
               badges={tabBadges}
             />
             {detail && (
-              <WorkspaceStatPills detail={detail} hp={statValue("hp")} />
+              <WorkspaceStatPills
+                detail={detail}
+                hp={remainingHp == null ? statValue("hp") : Math.min(remainingHp, statValue("hp") ?? remainingHp)}
+              />
             )}
           </div>
         </div>
@@ -802,7 +792,7 @@ export default function CharacterWorkspace({
                   ? "choice needs"
                   : "choices need"}{" "}
                 attention after a content update
-                <span className="ml-auto text-xs font-bold uppercase tracking-wide">
+                <span className="ml-auto text-xs font-bold">
                   Review
                 </span>
               </button>
@@ -832,11 +822,11 @@ export default function CharacterWorkspace({
               className={`fcb-workspace-content ${splitActive ? "fcb-split-layout" : ""}`}
             >
               <div className={`fcb-editor-pane fcb-editor-pane--${tab}`}>
-                {tab === "build" && <BuildTab />}
+                <BuildTab visible={tab === "build"} />
                 <Suspense fallback={panelFallback}>
                   {tab === "magic" && <MagicTab />}
                   {tab === "equipment" && <EquipmentTab />}
-                  {tab === "manage" && <ManageTab />}
+                  {tab === "manage" && <ManageTab draftState={manageDraft} />}
                   {tab === "play" && <PlayTab />}
                   {tab === "sheet" && active && <SheetTab />}
                 </Suspense>

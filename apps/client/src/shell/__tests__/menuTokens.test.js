@@ -20,7 +20,7 @@ const MENU_TOKENS = {
   "--fcb-menu-focus-ring": ["--dmf-focus-ring", "--fcb-primary"],
   "--fcb-menu-selected-text": ["--dmf-primary-text", "--fcb-selected-text"],
   "--fcb-menu-divider": ["--dmf-surface-border", "--fcb-border-soft"],
-  "--fcb-menu-switch-border": ["--dmf-border-strong", "--fcb-border"],
+  "--fcb-switch-border": ["--dmf-border-strong", "--fcb-border"],
 };
 
 describe("top-bar menu tokens", () => {
@@ -46,6 +46,6 @@ describe("top-bar menu tokens", () => {
     expect(rule(".fcb-topbar-menu-item:focus-visible")).toMatch(/var\(--fcb-menu-focus-ring\)/);
     expect(rule('.fcb-topbar-menu-item[aria-checked="true"]')).toMatch(/var\(--fcb-menu-selected-text\)/);
     expect(rule(".fcb-topbar-menu-divider")).toMatch(/var\(--fcb-menu-divider\)/);
-    expect(rule(".fcb-switch.fcb-menu-switch")).toMatch(/var\(--fcb-menu-switch-border\)/);
+    expect(rule(".fcb-switch")).toMatch(/border: 1px solid var\(--fcb-switch-border\)/);
   });
 });

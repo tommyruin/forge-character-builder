@@ -7,6 +7,8 @@ const RELATION_TEXT = {
 };
 
 export default function PackImportPanel({ plan, outcome, busy, onApply, onCancel, onDismiss }) {
+  if (plan?.kind !== 'update' && !outcome) return null;
+
   return (
     <div className="space-y-2" data-testid="hb-pack-import">
       {plan && plan.kind === 'update' && (

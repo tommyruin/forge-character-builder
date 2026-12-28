@@ -379,7 +379,7 @@ export default function ContentImportControls({
                 <span className="fcb-file-row-copy" title={source.location}>
                   <strong>{source.label}</strong>
                   <span>
-                    {sourceKindLabel(source.kind)} · {source.fileCount} files ·{' '}
+                    {sourceKindLabel(source.kind)} · {source.fileCount} {source.fileCount === 1 ? 'file' : 'files'} ·{' '}
                     {importedAtLabel(source.importedAt)}
                   </span>
                 </span>

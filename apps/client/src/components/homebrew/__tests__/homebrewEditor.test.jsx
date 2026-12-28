@@ -102,6 +102,20 @@ async function openPack(record, props = {}) {
 
 const elementRow = (name) => $$('.fcb-homebrew-element-row button.fcb-homebrew-nav-row').find((button) => button.textContent.includes(name));
 
+it('starts with actionable pack choices and shows save status only after creating a pack', async () => {
+  await mount(<HomebrewEditor />);
+  await settle();
+  expect($('[data-testid="hb-import-pack"]').disabled).toBe(false);
+  expect($('[data-testid="hb-save-ingest"]')).toBeNull();
+  expect($('.fcb-homebrew-status')).toBeNull();
+  expect($('[data-testid="hb-main-editor"]')).toBeNull();
+  await click($('[data-testid="hb-new-pack"]'));
+  await settle();
+  expect($('[data-testid="hb-main-editor"]')).toBeTruthy();
+  expect($('.fcb-homebrew-status')).toBeTruthy();
+  expect(h.records.size).toBe(1);
+});
+
 describe('the New element template picker', () => {
   async function pick(templateId, extra = {}) {
     const onCreate = vi.fn();

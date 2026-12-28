@@ -40,9 +40,9 @@ export interface ShellTheme {
 }
 
 /**
- * An optional "Reduce effects" setting for hosts with an animated background.
- * When present, the theme menu shows a "Reduce effects" switch. The host's
- * `Background` must stay idle while it is on.
+ * An optional "Reduce effects" setting for hosts with moving artwork, such as
+ * an animated background. When present, the theme menu shows a "Reduce effects"
+ * switch. The host's artwork must stay still while it is on.
  */
 export interface ShellEffects {
   /** localStorage key of the setting; a `storage` event for it re-reads it. */

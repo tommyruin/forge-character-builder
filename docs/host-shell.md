@@ -24,16 +24,17 @@ short, the directory exports (from `index.jsx`) a frozen `shell` object with:
 
 ### Optional effects
 
-A host with an animated `Background` can offer a "Reduce effects" switch by
-supplying `effects`: `storageKey` (the localStorage key), `read(storage?)`
-(true when reduced; false when nothing is stored), `store(value, storage?)`
+A host with moving artwork, such as an animated `Background`, can offer a
+"Reduce effects" switch by supplying `effects`: `storageKey` (the localStorage
+key), `read(storage?)` (true when reduced; false when nothing is stored),
+`store(value, storage?)`
 (returns the value stored) and `apply(value, target?)` (writes the setting onto
 the document root, for example `data-effects="reduced"`). When it is present the
 theme menu ends with a "Reduce effects" switch; the builder applies the stored
 setting at start-up, writes changes, and follows `storage` events from other
-tabs. The host's `Background` must stay idle while the setting is on (and should
-also honour `prefers-reduced-motion`). Hosts that leave `effects` out get no
-switch; the default shell leaves it out because it has no background.
+tabs. The host's artwork must stay still while the setting is on (and should also
+honour `prefers-reduced-motion`). Hosts that leave `effects` out get no
+switch; the default shell leaves it out because it has no moving artwork.
 
 ### Optional links
 
@@ -77,9 +78,17 @@ The top bar's menus (theme and Tools) also read a few optional tokens:
 `--dmf-surface-border` (menu border and divider), `--dmf-panel-radius`,
 `--dmf-control-height-compact` (item height), `--dmf-font-ui`,
 `--dmf-focus-ring`, `--dmf-primary-text` (the checked theme) and
-`--dmf-border-strong` (the "Reduce effects" switch). A host that defines them
+`--dmf-border-strong` (the edge of a switch). A host that defines them
 gets a menu matching its own; the default shell leaves them out and the menus
 fall back to the builder's tokens.
+
+An empty character list, homebrew editor or spell list is drawn as a room on a
+dungeon map. A host can colour the drawing for each theme with
+`--dmf-ink-rock`, `--dmf-ink-floor`, `--dmf-ink-wall`, `--dmf-ink-hatch`,
+`--dmf-ink-square`, `--dmf-ink-mark` and `--dmf-ink-door`. Without them it uses
+the theme's own background, surface, text and border colours.
+
+`--dmf-scrim`, also optional, dims the page behind dialogs and drawers.
 
 ## Build-time variables
 

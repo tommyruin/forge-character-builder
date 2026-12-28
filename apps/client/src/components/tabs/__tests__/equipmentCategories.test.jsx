@@ -42,6 +42,11 @@ describe("equipment category UI payloads", () => {
     expect(new Set(categories.map((category) => category.key)).size).toBe(categories.length);
   });
 
+  it("keeps imported categories distinct from the unfiltered option", () => {
+    const [category] = normalizeEquipmentCategories([{ label: "All equipment" }]);
+    expect(category.key).not.toBe("all-equipment");
+  });
+
   it("uses each structured category field when loading its page", () => {
     expect(equipmentSource).toContain("if (activeCategory.elementType)");
     expect(equipmentSource).toContain("params.equipSetter = activeCategory.equipSetter");

@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react';
+
 /**
  * Shared section navigation for workspace tabs: a sidebar on wide editor
  * panes that the container queries collapse into a horizontal pill strip.
@@ -16,8 +18,29 @@
  * }} props
  */
 export default function SectionNav({ ariaLabel, items, activeKey, onSelect, className }) {
+  const rail = useRef(null);
+  useLayoutEffect(() => {
+    const nav = rail.current;
+    const reveal = () => {
+      if (nav.scrollWidth <= nav.clientWidth) return;
+      const selected = nav.querySelector('[aria-current="page"]');
+      if (!selected) return;
+      const box = nav.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(nav).paddingLeft) || 0;
+      if (item.left < box.left + inset || item.right > box.right - inset) {
+        nav.scrollLeft += item.left + item.width / 2 - box.left - box.width / 2;
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [activeKey]);
+
   return (
     <nav
+      ref={rail}
       className={className ? `fcb-left-nav ${className}` : 'fcb-left-nav'}
       aria-label={ariaLabel}
     >

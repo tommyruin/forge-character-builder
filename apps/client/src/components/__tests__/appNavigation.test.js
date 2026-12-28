@@ -6,6 +6,28 @@ import {
 } from '../../appNavigation.js';
 
 describe('persistent Character Builder navigation', () => {
+  it('opens the library from a direct rules link without changing the normal start page', () => {
+    expect(createNavigationState('#rules')).toMatchObject({
+      activeSection: 'content', visitedSections: { content: true },
+    });
+    expect(createNavigationState('#unknown').activeSection).toBe('characters');
+  });
+
+  it('follows Play within the current document and retains the tab for the same character', () => {
+    const initial = createNavigationState();
+    expect(navigationReducer(initial, { type: 'show-play' })).toMatchObject({
+      characterSurface: 'collection', workspaceTab: 'build',
+    });
+    const opened = navigationReducer(initial, { type: 'open-character', id: 'Mira' });
+    const rules = navigationReducer(opened, { type: 'select-section', section: 'content' });
+    const play = navigationReducer(rules, { type: 'show-play' });
+    expect(play).toMatchObject({
+      activeSection: 'characters', characterSurface: 'workspace', openCharacterId: 'Mira', workspaceTab: 'play',
+    });
+    const edit = navigationReducer(play, { type: 'select-workspace-tab', tab: 'manage' });
+    expect(navigationReducer(edit, { type: 'open-character', id: 'Mira' }).workspaceTab).toBe('manage');
+  });
+
   it('splits the character collection and open character into separate tabs', () => {
     expect(getGlobalNavigationTabs('Arannis')).toEqual([
       expect.objectContaining({

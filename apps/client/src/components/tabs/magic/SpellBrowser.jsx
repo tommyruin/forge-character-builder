@@ -3,6 +3,7 @@ import { api } from '../../../api';
 import { useWorkspace } from '../../WorkspaceContext';
 import Modal from '../../Modal';
 import Icon from '../../Icon';
+import ListFilters from '../../ListFilters';
 import {
   InformationButton,
   InspectableItemButton,
@@ -21,8 +22,6 @@ export default function SpellBrowser({
   onInspect,
   onSpellDetails,
   onLearned,
-  status,
-  action,
 }) {
   const {
     id,
@@ -194,9 +193,6 @@ export default function SpellBrowser({
   const freeSlot = browse.slots.find((s) => !s.spellId);
   const picked = browse.slots.filter((s) => s.spellId);
   const gated = browse.activeSpellLevels.length > 0;
-  // Whether the facts row has anything of its own to show. Without this the
-  // row still renders for the pick count alone, which puts the count on a
-  // line above the level pills rather than beside them.
   const hasSpellFacts = gated || picked.length > 0;
   const activeLevelSpells = browse.spells.filter(
     (spell) => spell.level === activeLevel,
@@ -253,7 +249,7 @@ export default function SpellBrowser({
 
   const visible = activeLevelSpells.filter(
     (spell) =>
-      spell.name.toLowerCase().includes(filter.toLowerCase()) &&
+      spell.name.toLowerCase().includes(filter.trim().toLowerCase()) &&
       (schoolFilter === '' || spell.school === schoolFilter) &&
       (sourceFilter === '' || spell.source === sourceFilter),
   );
@@ -350,97 +346,99 @@ export default function SpellBrowser({
               {picked.map((s) => s.spellName).join(' · ')}
             </span>
           )}
-          {/* The pick count belongs on this row, opposite the spell facts. */}
-          {(status || action) && (
-            <span className="fcb-spell-browser-status">
-              {status}
-              {action}
-            </span>
-          )}
         </div>
       )}
 
-      {/* With no facts to sit opposite, the count would be alone on a row
-          above the level pills. It rides the pill row instead. */}
-      <div className="fcb-spell-level-row">
-      <nav className="fcb-spell-level-tabs" aria-label="Spell levels">
-        {levels.map((l) => {
-          const anyLearnable = browse.spells.some(
-            (s) => s.level === l && s.status === 'learnable',
-          );
-          const overCap = gated && l > browse.maxSpellLevel && l !== 0;
-          return (
-            <button
-              key={l}
-              aria-current={activeLevel === l ? 'page' : undefined}
-              className={`fcb-spell-level-tab ${activeLevel === l ? 'is-active' : ''} ${!anyLearnable ? 'is-exhausted' : ''} ${overCap ? 'is-locked' : ''}`}
-              title={overCap ? `Requires level ${l} spell slots` : undefined}
-              onClick={() => setLevel(l)}
-              data-testid={`spell-level-tab-${l}`}
-            >
-              {spellLevelLabel(l)}
-              {overCap && <span aria-hidden="true"> 🔒</span>}
-            </button>
-          );
-        })}
-        {lockedLevelCount > 0 && (
-          <span className="fcb-spell-level-locked-note">
-            +{lockedLevelCount} locked
-          </span>
-        )}
-      </nav>
-        {!hasSpellFacts && (status || action) && (
-          <span className="fcb-spell-browser-status">
-            {status}
-            {action}
-          </span>
-        )}
-      </div>
+      {levels.length > 1 && (
+        <nav className="fcb-spell-level-tabs" aria-label="Spell levels">
+          {levels.map((l) => {
+            const anyLearnable = browse.spells.some(
+              (s) => s.level === l && s.status === 'learnable',
+            );
+            const overCap = gated && l > browse.maxSpellLevel && l !== 0;
+            return (
+              <button
+                key={l}
+                aria-current={activeLevel === l ? 'page' : undefined}
+                className={`fcb-spell-level-tab ${activeLevel === l ? 'is-active' : ''} ${!anyLearnable ? 'is-exhausted' : ''} ${overCap ? 'is-locked' : ''}`}
+                title={overCap ? `Requires level ${l} spell slots` : undefined}
+                onClick={() => setLevel(l)}
+                data-testid={`spell-level-tab-${l}`}
+              >
+                {spellLevelLabel(l)}
+                {overCap && <span aria-hidden="true"> 🔒</span>}
+              </button>
+            );
+          })}
+          {lockedLevelCount > 0 && (
+            <span className="fcb-spell-level-locked-note">
+              +{lockedLevelCount} locked
+            </span>
+          )}
+        </nav>
+      )}
 
       {(showTextFilter || showSchoolFilter || showSourceFilter) && (
-        <div className="fcb-toolbar mb-3 flex-wrap">
+        <div>
           {showTextFilter && (
-            <input
-              className="fcb-input"
-              placeholder="Filter spells…"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
+            <label className="fcb-library-search block mb-2">
+              <Icon name="search" />
+              <input
+                type="search"
+                className="fcb-input"
+                aria-label="Filter spells"
+                placeholder="Filter spells…"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </label>
           )}
-          {(showSchoolFilter || showSourceFilter) && (
-            <div className="fcb-spell-filter-row">
-              {showSchoolFilter && (
-                <select
-                  className="fcb-select"
-                  aria-label="Filter by school"
-                  value={schoolFilter}
-                  onChange={(e) => setSchoolFilter(e.target.value)}
-                >
-                  <option value="">All schools</option>
-                  {schoolOptions.map((school) => (
-                    <option key={school} value={school}>
-                      {school}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {showSourceFilter && (
-                <select
-                  className="fcb-select"
-                  aria-label="Filter by source"
-                  value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value)}
-                >
-                  <option value="">All sources</option>
-                  {sourceOptions.map((source) => (
-                    <option key={source} value={source}>
-                      {sourceLabel(source, 'Built in')}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
+          <ListFilters
+            key={rule.identifier}
+            summary={<><strong>{visible.length}</strong> of {activeLevelSpells.length} spells</>}
+            count={[schoolFilter, sourceFilter].filter(Boolean).length}
+            hasSearch={Boolean(filter)}
+            onClear={() => {
+              setFilter('');
+              setSchoolFilter('');
+              setSourceFilter('');
+            }}
+          >
+            {(showSchoolFilter || showSourceFilter) && (
+              <div className="fcb-spell-filter-row">
+                {showSchoolFilter && (
+                  <select
+                    className="fcb-select"
+                    aria-label="Filter by school"
+                    value={schoolFilter}
+                    onChange={(e) => setSchoolFilter(e.target.value)}
+                  >
+                    <option value="">All schools</option>
+                    {schoolOptions.map((school) => (
+                      <option key={school} value={school}>
+                        {school}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {showSourceFilter && (
+                  <select
+                    className="fcb-select"
+                    aria-label="Filter by source"
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                  >
+                    <option value="">All sources</option>
+                    {sourceOptions.map((source) => (
+                      <option key={source} value={source}>
+                        {sourceLabel(source, 'Built in')}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </ListFilters>
         </div>
       )}
 

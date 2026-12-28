@@ -31,7 +31,7 @@ function render(props) {
 }
 
 function activeMode(markup) {
-  const match = /fcb-mode-button is-active[^>]*>([^<]+)</.exec(markup);
+  const match = /fcb-mode-button is-active[^>]*>.*?<\/svg>([^<]+)</.exec(markup);
   return match ? match[1] : null;
 }
 
@@ -41,33 +41,39 @@ describe('ability editor generation method persistence', () => {
     expect(modeFromGenerationOption(3)).toBe('pointBuy');
     expect(modeFromGenerationOption(1)).toBe('bestOfRolls');
     expect(modeFromGenerationOption(2)).toBe('custom');
-    expect(modeFromGenerationOption(0)).toBe('custom');
+    expect(modeFromGenerationOption(0)).toBe('bestOfRolls');
     expect(modeFromGenerationOption(undefined)).toBe('custom');
   });
 
   it('opens on Point Buy when the character stored generation option 3', () => {
     const markup = render({ generationOption: 3 });
-    expect(activeMode(markup)).toBe('Point Buy');
+    expect(activeMode(markup)).toBe('Point buy');
     expect(markup).toContain('Points remaining');
   });
 
-  it('opens on Best of Rolls with the saved scores still visible', () => {
+  it('opens on Roll dice with the saved scores still visible', () => {
     const markup = render({ generationOption: 1 });
-    expect(activeMode(markup)).toBe('Best of Rolls');
+    expect(activeMode(markup)).toBe('Roll dice');
     // The saved scores render read-only until new rolls are generated.
     expect(markup).toContain('Strength saved score');
-    expect(markup).toContain('Generate scores to assign them.');
+    expect(markup).toContain('Generate scores');
   });
 
   it('opens on Custom for fresh or manually entered characters', () => {
-    const markup = render({ generationOption: 2 });
+    const markup = render({ generationOption: 2, abilities: abilitiesFixture([10, 10, 10, 10, 10, 10]) });
     expect(activeMode(markup)).toBe('Custom');
+  });
+
+  it('recognises a saved array in any order without changing the file format', () => {
+    const markup = render({ generationOption: 2, abilities: abilitiesFixture([10, 12, 13, 15, 8, 14]) });
+    expect(activeMode(markup)).toBe('Standard array');
+    expect(markup).toContain('Dexterity array score');
   });
 
   it('seeds Point Buy from the stored scores instead of resetting to 8s', () => {
     const markup = render({ generationOption: 3 });
     // 15/14/13/12/10/8 costs 9+7+5+4+2+0 = 27 of the 27-point budget.
-    expect(markup).toMatch(/Points remaining<\/span><strong[^>]*>0</);
+    expect(markup).toMatch(/Points remaining<\/span>.*?<strong[^>]*>0 \/ 27</);
     expect(markup).not.toContain('is-warning');
   });
 });
@@ -79,8 +85,8 @@ describe('ability editor with imported point-buy scores', () => {
 
   it('prices scores above 15 on the extended curve instead of flagging them', () => {
     const markup = render(imported);
-    expect(activeMode(markup)).toBe('Point Buy');
-    expect(markup).toMatch(/Points remaining<\/span><strong[^>]*>0</);
+    expect(activeMode(markup)).toBe('Point buy');
+    expect(markup).toMatch(/Points remaining<\/span>.*?<strong[^>]*>0 \/ 27</);
     expect(markup).toContain('fcb-ability-cost">11<');
     expect(markup).not.toContain('fcb-ability-cost">!<');
     expect(markup).not.toContain('is-warning');

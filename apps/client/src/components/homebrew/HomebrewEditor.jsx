@@ -33,6 +33,7 @@ import { CHARACTER_PACK_PREFIX, convertToFeature, elementForDraft, elementIdOf, 
 import { makePackFormServices } from "./packServices";
 import Icon from "../Icon";
 import Disclosure from "../Disclosure";
+import EmptyRoom from "../EmptyRoom";
 import { ToastStack, useToasts } from "../Toasts";
 import {
   buildCollectionXml,
@@ -827,99 +828,94 @@ const HomebrewEditor = forwardRef(
         </div>
       )}
 
-      <div className={`fcb-homebrew-workspace is-mobile-${mobilePane}`}>
-        <HomebrewNavigator
-          draft={characterView ? null : draft}
-          characterView={characterView}
-          characterEntries={characterContent?.entries ?? []}
-          characterName={characterId}
-          busy={busy}
-          problemCount={problemCount}
-          healthStatus={health.status}
-          selectedElementId={selectedElementId}
-          elementSearch={elementSearch}
-          visibleElements={visibleElements}
-          onPackDetails={selectPackDetails}
-          onElementSearch={setElementSearch}
-          onAddElement={() => setNewElementOpen(true)}
-          onSelectElement={selectElement}
-          onRemoveElement={removeElement}
-        />
+      {(draft || characterView) && (
+        <div className={`fcb-homebrew-workspace is-mobile-${mobilePane}`}>
+          <HomebrewNavigator
+            draft={characterView ? null : draft}
+            characterView={characterView}
+            characterEntries={characterContent?.entries ?? []}
+            characterName={characterId}
+            busy={busy}
+            problemCount={problemCount}
+            healthStatus={health.status}
+            selectedElementId={selectedElementId}
+            elementSearch={elementSearch}
+            visibleElements={visibleElements}
+            onPackDetails={selectPackDetails}
+            onElementSearch={setElementSearch}
+            onAddElement={() => setNewElementOpen(true)}
+            onSelectElement={selectElement}
+            onRemoveElement={removeElement}
+          />
 
-        <section
-          id="hb-main-editor"
-          className="fcb-homebrew-editor min-w-0"
-          data-testid="hb-main-editor"
-          aria-label="Homebrew editor"
-          onBlur={flushIfPending}
-        >
-          <button
-            type="button"
-            data-testid="hb-mobile-back"
-            className="fcb-button fcb-homebrew-mobile-back"
-            onClick={() => setMobilePane("library")}
+          <section
+            id="hb-main-editor"
+            className="fcb-homebrew-editor min-w-0"
+            data-testid="hb-main-editor"
+            aria-label="Homebrew editor"
+            onBlur={flushIfPending}
           >
-            Back to elements
-          </button>
-          {!draft && !characterView && (
-            <section className="fcb-panel">
-              <div className="fcb-panel-body">
-                <p className="fcb-empty-copy">Create or select a pack to edit its contents.</p>
+            <button
+              type="button"
+              data-testid="hb-mobile-back"
+              className="fcb-button fcb-homebrew-mobile-back"
+              onClick={() => setMobilePane("library")}
+            >
+              Back to elements
+            </button>
+            {characterView && (
+              <CharacterPackView
+                characterName={characterId}
+                content={characterContent}
+                busy={busy}
+                notice={characterNotice}
+                onCopy={copyCharacterEntry}
+                onEdit={openCharacterEntry}
+                onPromote={startCharacterPromotion}
+              />
+            )}
+            {draft && !characterView && !selectedElement && (
+              <div className="space-y-4">
+                <PackHealthCard pack={draft} health={health} busy={busy} onFix={applyFix} />
+                <PackDetails pack={draft} busy={busy} onFieldChange={setPackField} onOpenContent={onOpenContent} />
               </div>
-            </section>
-          )}
-          {characterView && (
-            <CharacterPackView
-              characterName={characterId}
-              content={characterContent}
-              busy={busy}
-              notice={characterNotice}
-              onCopy={copyCharacterEntry}
-              onEdit={openCharacterEntry}
-              onPromote={startCharacterPromotion}
-            />
-          )}
-          {draft && !characterView && !selectedElement && (
-            <div className="space-y-4">
-              <PackHealthCard pack={draft} health={health} busy={busy} onFix={applyFix} />
-              <PackDetails pack={draft} busy={busy} onFieldChange={setPackField} onOpenContent={onOpenContent} />
-            </div>
-          )}
-          {draft && !characterView && selectedElement && (
-            <ElementEditor
-              key={selectedElement.localId}
-              element={selectedElement}
-              pack={draft}
-              api={api}
-              disabled={busy}
-              showIssues={showIssues}
-              identityReport={identityReport}
-              onChange={changeElement}
-              onCopyToPack={() => startElementPromotion(selectedElement)}
-            />
-          )}
-          {draft && !characterView && (
-            <HomebrewPackTools
-              busy={busy || packImport.busy}
-              onRawElement={() => setRawStart(true)}
-              onOpenContent={onOpenContent ? () => onOpenContent() : undefined}
-            />
-          )}
-        </section>
+            )}
+            {draft && !characterView && selectedElement && (
+              <ElementEditor
+                key={selectedElement.localId}
+                element={selectedElement}
+                pack={draft}
+                api={api}
+                disabled={busy}
+                showIssues={showIssues}
+                identityReport={identityReport}
+                onChange={changeElement}
+                onCopyToPack={() => startElementPromotion(selectedElement)}
+              />
+            )}
+            {draft && !characterView && (
+              <HomebrewPackTools
+                busy={busy || packImport.busy}
+                onRawElement={() => setRawStart(true)}
+                onOpenContent={onOpenContent ? () => onOpenContent() : undefined}
+              />
+            )}
+          </section>
 
-        <HomebrewInspector
-          draft={characterView ? { name: `${characterId}'s pack` } : draft}
-          selectedElement={characterView ? null : selectedElement}
-          previewElement={previewElement}
-          inspectorView={characterView ? "xml" : inspectorView}
-          xmlScope={characterView ? "collection" : xmlScope}
-          inspectorXml={inspectorXml}
-          copyStatus={copyStatus}
-          onViewChange={setInspectorView}
-          onScopeChange={setXmlScope}
-          onCopy={copyInspectorXml}
-        />
-      </div>
+          <HomebrewInspector
+            draft={characterView ? { name: `${characterId}'s pack` } : draft}
+            selectedElement={characterView ? null : selectedElement}
+            previewElement={previewElement}
+            inspectorView={characterView ? "xml" : inspectorView}
+            xmlScope={characterView ? "collection" : xmlScope}
+            inspectorXml={inspectorXml}
+            copyStatus={copyStatus}
+            onViewChange={setInspectorView}
+            onScopeChange={setXmlScope}
+            onCopy={copyInspectorXml}
+          />
+        </div>
+      )}
 
       {(newElementOpen || rawStart) && draft && (
         <NewElementDialog
@@ -1014,8 +1010,7 @@ function HomebrewToolbar({
     draftSaveState === "saving" ? "Saving…" : draftSaveState === "error" ? "Save failed" : "Saved locally";
   const value = characterView ? `${CHARACTER_PACK_PREFIX}${characterId}` : (draft?.id ?? "");
 
-  return (
-    <header className="fcb-panel fcb-homebrew-toolbar" role="toolbar" aria-label="Homebrew pack actions">
+  const picker = (
       <label className="fcb-homebrew-collection-picker">
         <span className="fcb-homebrew-collection-label">Pack</span>
         <select
@@ -1043,6 +1038,46 @@ function HomebrewToolbar({
           </optgroup>
         </select>
       </label>
+  );
+
+  if (!draft && !characterView) {
+    return (
+      <EmptyRoom
+        glyph="book"
+        title="Start a homebrew pack"
+        aria-label="Homebrew pack actions"
+        actions={
+          <>
+            <button
+              type="button"
+              data-testid="hb-new-pack"
+              className="fcb-button fcb-button-primary"
+              onClick={onNewPack}
+              disabled={busy || !packs}
+            >
+              <Icon name="add" />Create new pack
+            </button>
+            <button
+              type="button"
+              data-testid="hb-import-pack"
+              className="fcb-button"
+              onClick={onImport}
+              disabled={busy}
+            >
+              <Icon name="import" />Import pack
+            </button>
+          </>
+        }
+      >
+        <p>Group your rules in a pack, then load it into the builder or share it with your table.</p>
+        {(characterId || packs?.length > 0) && picker}
+      </EmptyRoom>
+    );
+  }
+
+  return (
+    <header className="fcb-panel fcb-homebrew-toolbar" role="toolbar" aria-label="Homebrew pack actions">
+      {picker}
       <button
         type="button"
         data-testid="hb-new-pack"
@@ -1116,12 +1151,7 @@ function HomebrewToolbar({
           aria-label="Delete pack"
           title="Delete pack"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h16" />
-            <path d="M9 7V4h6v3" />
-            <path d="m7 7 1 13h8l1-13" />
-            <path d="M10 11v5m4-5v5" />
-          </svg>
+          <Icon name="delete" className="fcb-icon-lg" />
         </button>
       </div>
     </header>
@@ -1311,12 +1341,7 @@ function HomebrewNavigator({
                 aria-label={`Delete ${element.name || element.type}`}
                 title={`Delete ${element.name || element.type}`}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 7h16" />
-                  <path d="M9 7V4h6v3" />
-                  <path d="m7 7 1 13h8l1-13" />
-                  <path d="M10 11v5m4-5v5" />
-                </svg>
+                <Icon name="delete" />
               </button>
             </div>
           ))}

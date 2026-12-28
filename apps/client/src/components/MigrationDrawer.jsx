@@ -386,7 +386,7 @@ export default function MigrationDrawer({ onClose, onDismissAll }) {
                   data-testid="migration-item"
                   className="fcb-card p-3"
                 >
-                  <div className="text-xs font-semibold uppercase tracking-wide text-[var(--fcb-text-faint)]">
+                  <div className="text-xs font-semibold text-[var(--fcb-text-faint)]">
                     {KIND_LABELS[issue.kind] ?? 'Could not be restored'}
                   </div>
                   <div className="mt-1">{issue.message}</div>

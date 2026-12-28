@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ContentElementsQueryDto, CustomEntryDraft, CustomPackDraft, EngineClient, TrackerDef } from "@forge-cb/api";
 import { createEngineApi, type EngineTransportOptions } from "../engineTransport.js";
+import { forgetPlayData, playStoreFor } from "../../play/playStore.js";
 
 // A host's users may hold packages written under its earlier format token;
 // the shell lists those, and the importer accepts them. This file runs with
@@ -290,6 +291,22 @@ describe("typed FCB nested adapter", () => {
     // drains it deterministically.
     await api.characters.flushPendingSaves();
     expect(store.putCharacter).toHaveBeenCalled();
+  });
+
+  it("removes the cached Play store and its saved records when a character is deleted", async () => {
+    const { client } = fakeClient();
+    const store = fakeStore();
+    store.deleteMeta = vi.fn(async () => undefined);
+    const api = createEngineApi({ client, store });
+    const storage = { get: store.getMeta, put: store.putMeta, delete: store.deleteMeta };
+    await api.characters.create("Ada");
+    const original = playStoreFor("Ada", storage);
+    await api.characters.remove("Ada");
+    expect(store.deleteMeta).toHaveBeenCalledWith("play:Ada");
+    expect(store.deleteMeta).toHaveBeenCalledWith("playlog:Ada");
+    await api.characters.create("Ada");
+    expect(playStoreFor("Ada", storage)).not.toBe(original);
+    await forgetPlayData("Ada", storage);
   });
 
   describe("manual save", () => {
@@ -636,6 +653,57 @@ describe("typed FCB nested adapter", () => {
     expect(api.characters.canUndo("Ada")).toBe(true);
     await api.characters.saveCharacter("Ada");
     expect(store.putCharacter).toHaveBeenCalled();
+  });
+
+  it("honours a per-character edition including all without changing the saved default", async () => {
+    const { client, calls } = fakeClient();
+    const store = fakeStore();
+    vi.mocked(store.getMeta).mockImplementation(async (key) =>
+      key === "character-default-ruleset-mode" ? { version: 1, mode: "2024" } : []);
+    const api = createEngineApi({ client, store });
+    await api.characters.create("One", "2014");
+    await api.characters.create("Two", "all");
+    await api.characters.create("Three");
+    expect(calls.filter(([name]) => name === "setRulesetMode")).toEqual([
+      ["setRulesetMode", "One", { mode: "2014" }],
+      ["setRulesetMode", "Three", { mode: "2024" }],
+    ]);
+  });
+
+  it("rejects duplicate names before replacing an existing character in memory or storage", async () => {
+    const { client } = fakeClient();
+    const store = fakeStore();
+    const api = createEngineApi({ client, store });
+    await api.characters.create("Ada");
+    const before = await store.getCharacter("Ada");
+    await expect(api.characters.create(" Ada ")).rejects.toThrow(/already exists/);
+    expect(client.createCharacter).toHaveBeenCalledTimes(1);
+    expect(await store.getCharacter("Ada")).toBe(before);
+  });
+
+  it("does not overwrite a concurrent insert from another tab", async () => {
+    const { client } = fakeClient();
+    const store = fakeStore();
+    store.addCharacter = vi.fn(async () => { throw new DOMException("Duplicate", "ConstraintError"); });
+    const api = createEngineApi({ client, store });
+    await expect(api.characters.create("Ada")).rejects.toThrow(/already exists/);
+    expect(store.putCharacter).not.toHaveBeenCalled();
+    expect(client.deleteCharacter).toHaveBeenCalledWith("Ada");
+  });
+
+  it("cancels a queued autosave when deleting a character", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore();
+      const api = createEngineApi({ client: fakeClient().client, store });
+      await api.characters.create("Ada");
+      await api.characters.updateDetails("Ada", { name: "A" });
+      await api.characters.remove("Ada");
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await store.getCharacter("Ada")).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("starts a new character in the saved default rules version", async () => {

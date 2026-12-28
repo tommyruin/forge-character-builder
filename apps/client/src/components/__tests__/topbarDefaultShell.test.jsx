@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { shell } from '@shell';
+import { GLYPHS } from '../../icons/glyphs';
+import { ink } from '../../icons/pen';
 import { TopbarUtilities, describeDriveState } from '../TopbarUtilities.jsx';
 import ToolsNav from '../ToolsNav.jsx';
 import ThemeMenu, { themeLabel } from '../ThemeMenu.jsx';
@@ -91,8 +93,7 @@ describe('top bar with the default shell', () => {
     expect(items.map((item) => item.textContent)).toEqual(['Retro', 'Dark', 'Light']);
     expect(items[1].getAttribute('aria-checked')).toBe('true');
     // The theme in use carries a plain tick, not the circled check, and the others none.
-    expect(items[1].querySelector('path')?.getAttribute('d')).toBe('M20 6 9 17l-5-5');
-    expect(items[1].querySelector('circle')).toBeNull();
+    expect(items[1].querySelector('path')?.getAttribute('d')).toBe(ink(GLYPHS.check));
     expect(items[0].querySelector('svg')).toBeNull();
     // Focus starts on the theme in use.
     expect(document.activeElement).toBe(items[1]);
@@ -129,7 +130,7 @@ describe('top bar with the default shell', () => {
     await act(async () => trigger.click());
     const item = container.querySelector('[role="menuitemcheckbox"]');
     expect(item.textContent).toBe('Reduce effects');
-    expect(item.getAttribute('title')).toBe('Stops animations and the animated background');
+    expect(item.getAttribute('title')).toBe('Stops animations and transitions');
     expect(item.getAttribute('aria-checked')).toBe('false');
     // The switch joins the arrow-key order after the themes.
     const radios = [...container.querySelectorAll('[role="menuitemradio"]')];
@@ -173,10 +174,10 @@ describe('top bar with the default shell', () => {
     }
   });
 
-  it('styles the section tabs as 14 px sentence-case tiles', () => {
-    expect(css).toMatch(
-      /\.fcb-global-tabs \.fcb-tab\s*\{[^}]*border-radius:\s*var\(--fcb-control-radius\);[^}]*font-size:\s*var\(--dmf-type-control, 14px\);[^}]*text-transform:\s*none;/s,
-    );
+  it('styles the section tabs as 14 px labels in the case they are written', () => {
+    const tab = css.match(/\.fcb-global-tabs \.fcb-tab\s*\{([^}]*)\}/s)?.[1];
+    expect(tab).toMatch(/font-size:\s*var\(--dmf-type-control, 14px\);/);
+    expect(tab).not.toContain('text-transform');
   });
 
   it('keeps the library buttons flat with no glow', () => {

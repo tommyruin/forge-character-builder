@@ -19,16 +19,27 @@ export function suppressesIncompleteSelectionReminder(
   );
 }
 
-/**
- * @param {{ isOptional?: boolean, hasAvailableOptions?: boolean, hasSelection?: boolean }[]} rules
- * @param {{ sectionKey?: string }} [options]
- */
+// A grouped rule's hasSelection means *any* slot is filled. Count the
+// actual picks so one of two languages never clears the reminder.
+export function requiredChoices(rules, options = {}) {
+  let total = 0;
+  let done = 0;
+  let firstMissing = null;
+  for (const rule of rules) {
+    if (suppressesIncompleteSelectionReminder(rule, options)) continue;
+    const count = Math.max(1, rule.selectionCount ?? 1);
+    const filled = count === 1
+      ? Number(Boolean(rule.hasSelection))
+      : Math.min(count, (rule.selectedElementIds ?? []).filter(Boolean).length);
+    total += count;
+    done += filled;
+    if (filled < count) firstMissing ??= rule;
+  }
+  return { total, done, firstMissing };
+}
+
 export function hasIncompleteRequiredSelection(rules, options = {}) {
-  return rules.some(
-    (rule) =>
-      !suppressesIncompleteSelectionReminder(rule, options) &&
-      !rule.hasSelection,
-  );
+  return Boolean(requiredChoices(rules, options).firstMissing);
 }
 
 export function shouldShowSelectionOptionsLoading({ isMulti, options, error }) {

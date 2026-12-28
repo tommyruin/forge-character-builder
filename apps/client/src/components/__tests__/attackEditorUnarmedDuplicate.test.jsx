@@ -79,14 +79,14 @@ function mount(attacks, onSave = vi.fn()) {
 }
 
 function chooseTab(label) {
-  const tab = [...container.querySelectorAll('[role="tab"]')].find(
+  const tab = [...document.body.querySelectorAll('[role="tab"]')].find(
     (candidate) => candidate.textContent === label,
   );
   act(() => tab.click());
 }
 
 const addButton = () =>
-  [...container.querySelectorAll('button[type="submit"]')].find(
+  [...document.body.querySelectorAll('button[type="submit"]')].find(
     (button) => button.textContent === 'Add Attack',
   );
 
@@ -94,7 +94,7 @@ describe('attack editor unarmed strike duplicate guard', () => {
   it('shows a notice and disables Add when an unarmed row exists', () => {
     const onSave = mount([row({ kind: 'unarmed', name: 'Unarmed Strike' })]);
     chooseTab('Unarmed strike');
-    expect(container.textContent).toContain(NOTICE);
+    expect(document.body.textContent).toContain(NOTICE);
     expect(addButton().disabled).toBe(true);
     act(() => addButton().click());
     expect(onSave).not.toHaveBeenCalled();
@@ -103,21 +103,21 @@ describe('attack editor unarmed strike duplicate guard', () => {
   it('treats a row named Unarmed Strike as the existing unarmed row', () => {
     mount([row({ kind: 'manual', name: ' unarmed strike ' })]);
     chooseTab('Unarmed strike');
-    expect(container.textContent).toContain(NOTICE);
+    expect(document.body.textContent).toContain(NOTICE);
     expect(addButton().disabled).toBe(true);
   });
 
   it('enables Add on the Unarmed tab when there is no unarmed row', () => {
     mount([row()]);
     chooseTab('Unarmed strike');
-    expect(container.textContent).not.toContain(NOTICE);
+    expect(document.body.textContent).not.toContain(NOTICE);
     expect(addButton().disabled).toBe(false);
   });
 
   it('keeps the other tabs usable when an unarmed row exists', () => {
     mount([row({ kind: 'unarmed', name: 'Unarmed Strike' })]);
     chooseTab('Manual');
-    expect(container.textContent).not.toContain(NOTICE);
+    expect(document.body.textContent).not.toContain(NOTICE);
     expect(addButton().disabled).toBe(false);
   });
 
@@ -131,7 +131,7 @@ describe('attack editor unarmed strike duplicate guard', () => {
 describe('attack editor mode tabs', () => {
   it('wraps the five mode tabs instead of squeezing them into one row', () => {
     mount([]);
-    const tablist = container.querySelector('[role="tablist"]');
+    const tablist = document.body.querySelector('[role="tablist"]');
     const tabs = [...tablist.querySelectorAll('[role="tab"]')];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Owned weapon',

@@ -3259,15 +3259,22 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       continue;
     }
     if (modelPage.templateKind === "companion") {
+      // Mounts share the template but each has its own field values.
+      const prefix = `mount.${modelPage.page}.`;
+      const mount = values[prefix + "companion_name"] !== undefined;
+      const pageValues = mount
+        ? Object.fromEntries(Object.entries(values).filter(([key]) => key.startsWith(prefix))
+            .map(([key, value]) => [key.slice(prefix.length), value]))
+        : values;
       const { page, fieldRects, overflow } = await fill("companion", bundle.companion, {
-        ...values,
+        ...pageValues,
         // The writer flows these boxes' text itself.
         ...Object.fromEntries(COMPANION_TEXT_BOXES.map(({ field }) => [field, ""])),
       });
       const companionLabels = bundle.labels[files.companion];
       drawTemplateText(page, companionLabels, fonts, labelInk);
       await timed("brandImage", () => drawBrandImage(output, page, fieldRects, brandImage, colours));
-      await timed("portrait", () => drawFieldImage(output, page, fieldRects, "companion_portrait_image", images["companion_portrait_image"] ?? ""));
+      if (!mount) await timed("portrait", () => drawFieldImage(output, page, fieldRects, "companion_portrait_image", images["companion_portrait_image"] ?? ""));
       const rest = timed("richText:companion", () => drawCompanionRichText(page, modelPage, fonts, fieldRects, companionLabels));
       drawSheetFooter(page, fonts, footerText);
       addFeatureContinuationPages(output, [...rest, ...fieldContinuations(overflow, fieldRects, companionLabels)],

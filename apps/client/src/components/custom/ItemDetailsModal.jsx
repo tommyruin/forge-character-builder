@@ -83,7 +83,7 @@ export default function ItemDetailsModal({ item, busy = false, onClose, onSave }
           <button type="button" className="fcb-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="fcb-button fcb-status-complete" disabled={busy || unchanged || nameTooLong || notesTooLong}>
+          <button type="submit" className="fcb-button fcb-button-primary" disabled={busy || unchanged || nameTooLong || notesTooLong}>
             {busy ? 'Saving…' : 'Save changes'}
           </button>
         </DialogFooter>

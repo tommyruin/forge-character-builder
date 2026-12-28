@@ -7,7 +7,10 @@ import Modal, { DialogFooter } from '../Modal';
 import { useWorkspace } from '../WorkspaceContext';
 import useMobileDescriptionNavigation from '../../hooks/useMobileDescriptionNavigation';
 import usePlay from './play/usePlay';
-import { rollError } from '../../play/dice';
+import QuickRoll from './play/QuickRoll';
+import './play/PlayControls.css';
+import { adjustPlayState, d20Penalty, previewDice } from '../../play/performAction';
+import { diceExpression, rollError } from '../../play/dice';
 import {
   concentrationDc,
   currentHp,
@@ -49,18 +52,18 @@ const MODES = [
   ['disadvantage', 'Disadvantage', 'Dis'],
 ];
 
-const TEMPORARY_HINT = 'Sets temporary hit points to the amount; with no amount, clears them';
+const TEMPORARY_HINT = 'Enter an amount to set temporary hit points. Leave it blank to clear them.';
 
 const signed = (value) => (value >= 0 ? `+${value}` : `${value}`);
 
-const diceLabel = (terms) => {
-  const dice = terms.map((term) => term.dice).filter(Boolean).join('+');
-  const bonus = terms.reduce((sum, term) => sum + term.bonus, 0);
-  if (dice === '') return `${bonus}`;
-  return `${dice}${bonus === 0 ? '' : signed(bonus)}`;
-};
+const bonus = (spec, sheet, state) => signed(spec.toHit.modifier - d20Penalty(sheet, state));
 
-const breakdown = (parts) => parts.map((part) => `${part.label} ${signed(part.value)}`).join(', ');
+const breakdown = (spec, sheet, state) => {
+  const parts = spec.toHit.contributions.map((part) => `${part.label} ${signed(part.value)}`);
+  const penalty = d20Penalty(sheet, state);
+  if (penalty) parts.push(`Exhaustion −${penalty}`);
+  return parts.join(', ');
+};
 
 function Empty({ children }) {
   return <p className="fcb-muted-copy fcb-play-empty">{children}</p>;
@@ -75,14 +78,18 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
   const [expanded, setExpanded] = useState(false);
   const popoverRef = useRef(null);
   const moreRef = useRef(null);
+  const savesRef = useRef(null);
   // The conditions popover closes on Escape or a press anywhere outside it.
   useEffect(() => {
     if (!expanded) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key === 'Escape') {
+        setExpanded(false);
+        moreRef.current?.focus();
+      }
     };
     const onPointer = (event) => {
-      if (popoverRef.current?.contains(event.target) || moreRef.current?.contains(event.target)) return;
+      if (popoverRef.current?.contains(event.target) || moreRef.current?.contains(event.target) || savesRef.current?.contains(event.target)) return;
       setExpanded(false);
     };
     document.addEventListener('keydown', onKey);
@@ -93,32 +100,40 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
     };
   }, [expanded]);
   const hp = currentHp(state, sheet);
-  const value = Number.parseInt(amount, 10);
-  const usable = Number.isFinite(value) && value > 0;
+  const value = Number(amount);
+  const usable = /^\d+$/.test(amount) && Number.isSafeInteger(value) && value > 0;
+  const canClear = amount === '' && state.tempHp > 0;
+  const invalid = amount !== '' && !usable;
   const apply = (change) => {
     if (!usable) return;
-    store.update((current) => change(current, sheet, value));
+    adjustPlayState(store, change === damage ? 'damage' : 'healing', (current) => change(current, sheet, value));
     setAmount('');
   };
   const setTemporary = () => {
-    store.update((current) => setTempHp(current, usable ? value : 0));
+    if (!usable && !canClear) return;
+    adjustPlayState(store, 'temporary hit points', (current) => setTempHp(current, usable ? value : 0));
     setAmount('');
+    setExpanded(false);
   };
   const rests = sheet.actions.filter((action) => action.kind === 'rest');
   const hitDice = sheet.actions.filter((action) => action.kind === 'hit-die');
-  const down = hp === 0;
+  const down = hp === 0 && sheet.hp.max > 0;
+  const { successes, failures } = state.deathSaves;
+  const outcome = failures === 3 ? 'Dead' : successes === 3 ? 'Stable' : null;
   const quiet = !down && !state.concentration && state.active.length === 0 && state.conditions.length === 0 && state.exhaustion === 0 && !state.inspiration;
+  const diceLeft = sheet.hitDice.reduce((sum, pool) => sum + hitDiceLeft(state, sheet, pool.die), 0);
+  const slots = sheet.slots.reduce((sum, slot) => sum + slotsLeft(state, sheet, slot.pool, slot.level), 0);
   const percent = sheet.hp.max > 0 ? Math.round((hp / sheet.hp.max) * 100) : 0;
 
   return (
     <div className="fcb-play-vitals" data-testid="play-vitals" role="group" aria-label="Vitals">
       <div className="fcb-play-vitals-row">
         <div className="fcb-play-hp" aria-live="polite">
-          <span className="fcb-field-label">Hit points</span>
+          <span className="fcb-field-label"><Icon name="heal" /> HP</span>
           <span className="fcb-play-hp-value">
             <strong data-testid="play-hp">{hp}</strong>
             <span className="fcb-muted-copy">/ {sheet.hp.max}</span>
-            {state.tempHp > 0 && <span className="fcb-play-temp" data-testid="play-temp-hp">+{state.tempHp} temporary</span>}
+            {state.tempHp > 0 && <span className="fcb-play-temp" data-testid="play-temp-hp" title="Temporary hit points">+{state.tempHp} temp</span>}
           </span>
           <span className={`fcb-play-hp-bar${percent <= 25 ? ' is-low' : ''}`} aria-hidden="true">
             <span style={{ width: `${percent}%` }} />
@@ -141,18 +156,19 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
             placeholder="Amount"
             data-testid="play-hp-amount"
             value={amount}
-            onChange={(event) => setAmount(event.target.value.replace(/[^0-9]/g, ''))}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => setAmount(event.target.value)}
           />
           <button type="submit" className="fcb-button fcb-button-danger" disabled={!usable} aria-label="Damage" data-testid="play-damage">
             <Icon name="remove" className="fcb-play-phone" />
             <span className="fcb-play-wide">Damage</span>
           </button>
-          <button type="button" className="fcb-button" disabled={!usable} aria-label="Heal" data-testid="play-heal" onClick={() => apply(heal)}>
+          <button type="button" className="fcb-button" disabled={!usable || hp >= sheet.hp.max} aria-label="Heal" data-testid="play-heal" onClick={() => apply(heal)}>
             <Icon name="add" className="fcb-play-phone" />
             <span className="fcb-play-wide">Heal</span>
           </button>
-          <button type="button" className="fcb-button fcb-play-wide" disabled={!usable && state.tempHp === 0} title={TEMPORARY_HINT} onClick={setTemporary}>
-            Set temporary
+          <button type="button" className="fcb-button fcb-play-wide" disabled={!usable && !canClear} title={TEMPORARY_HINT} onClick={setTemporary}>
+            {canClear ? 'Clear temporary' : 'Set temporary'}
           </button>
         </form>
 
@@ -178,15 +194,17 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
         <div className="fcb-play-vitals-actions">
           <button
             type="button"
-            className="fcb-button fcb-play-wide"
+            className="fcb-button fcb-initiative"
+            aria-label={`Roll initiative ${bonus(sheet.initiative, sheet, state)}`}
             data-testid="play-roll-initiative"
             title={sheet.initiative.advantageSources.length > 0 ? `Advantage from ${sheet.initiative.advantageSources.join(', ')}` : undefined}
             onClick={() => onRoll(sheet.initiative)}
           >
-            Initiative {signed(sheet.initiative.toHit.modifier)}
+            <Icon name="roll" /><span className="fcb-play-wide">Initiative</span><span className="fcb-play-phone">Init</span> {bonus(sheet.initiative, sheet, state)}
           </button>
           {rests.map((action) => (
             <button key={action.id} type="button" className="fcb-button fcb-play-wide" data-testid={`play-action-${action.id}`} onClick={() => onAction(action)}>
+              <Icon name={action.id === 'rest:short' ? 'short-rest' : 'long-rest'} />
               {action.label}
             </button>
           ))}
@@ -201,6 +219,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
           >
             <span className="fcb-play-wide">Conditions</span>
             <span className="fcb-play-phone">More</span>
+            <Icon name="chevron-down" />
           </button>
         </div>
       </div>
@@ -208,39 +227,25 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
       {/* What is in effect right now, on a line that is always there at one height: a status
           starting or ending never moves anything under the band. */}
       <div className="fcb-play-status" data-testid="play-status">
+        {invalid && <span role="alert" className="fcb-invalid-amount">Enter a positive whole number</span>}
         {down && (
           <span className="fcb-play-status-chip is-danger" data-testid="play-death-saves">
-            <button type="button" className="fcb-link-button" onClick={() => onRoll(sheet.deathSave)}>
-              Roll death save
+            {outcome ? <strong role="status">{outcome}</strong> : (
+              <button type="button" className="fcb-link-button" onClick={() => onRoll(sheet.deathSave)}>
+                Roll death save
+              </button>
+            )}
+            <button type="button" className="fcb-link-button fcb-play-save-counts" ref={savesRef}
+              title="Adjust death saves" aria-haspopup="dialog" aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}>
+              {successes} {successes === 1 ? 'success' : 'successes'} · {failures} {failures === 1 ? 'failure' : 'failures'}
             </button>
-            {[['successes', 'Successes'], ['failures', 'Failures']].map(([key, label]) => (
-              <span key={key} className="fcb-play-death-track">
-                <span>{label}</span>
-                {[1, 2, 3].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    className={`fcb-resource-pip${state.deathSaves[key] >= count ? '' : ' is-spent'}`}
-                    aria-label={`${label}: ${count}`}
-                    aria-pressed={state.deathSaves[key] >= count}
-                    onClick={() =>
-                      store.update((current) => {
-                        const next = current.deathSaves[key] === count ? count - 1 : count;
-                        return key === 'successes'
-                          ? setDeathSaves(current, next, current.deathSaves.failures)
-                          : setDeathSaves(current, current.deathSaves.successes, next);
-                      })
-                    }
-                  />
-                ))}
-              </span>
-            ))}
           </span>
         )}
         {state.concentration && (
           <span className="fcb-play-status-chip" data-testid="play-concentration">
             Concentrating on <strong>{state.concentration}</strong>
-            <button type="button" className="fcb-play-status-end" aria-label="End concentration" title="End concentration" onClick={() => store.update(endConcentration)}>
+            <button type="button" className="fcb-play-status-end" aria-label="End concentration" title="End concentration" onClick={() => adjustPlayState(store, 'ending concentration', endConcentration)}>
               ×
             </button>
           </span>
@@ -250,7 +255,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
           .map((entry) => (
             <span key={entry.id} className="fcb-play-status-chip">
               {entry.label}
-              <button type="button" className="fcb-play-status-end" aria-label={`End ${entry.label}`} title={`End ${entry.label}`} onClick={() => store.update((current) => deactivate(current, entry.id))}>
+              <button type="button" className="fcb-play-status-end" aria-label={`End ${entry.label}`} title={`End ${entry.label}`} onClick={() => adjustPlayState(store, 'ending the effect', (current) => deactivate(current, entry.id))}>
                 ×
               </button>
             </span>
@@ -258,7 +263,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
         {state.conditions.map((name) => (
           <span key={name} className="fcb-play-status-chip">
             {name}
-            <button type="button" className="fcb-play-status-end" aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => store.update((current) => toggleCondition(current, name))}>
+            <button type="button" className="fcb-play-status-end" aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => adjustPlayState(store, 'condition change', (current) => toggleCondition(current, name))}>
               ×
             </button>
           </span>
@@ -270,25 +275,53 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
           </span>
         )}
         {state.inspiration && <span className="fcb-play-status-chip">Inspiration</span>}
-        {quiet && <span className="fcb-muted-copy">No conditions or effects.</span>}
+        {quiet && !invalid && (
+          <>
+            {sheet.hp.max === 0 && <span>Choose a class in Build to set HP.</span>}
+            {sheet.hitDice.length > 0 && <span><Icon name="randomize" /> Hit dice <strong>{diceLeft} / {sheet.hitDice.reduce((sum, pool) => sum + pool.max, 0)}</strong></span>}
+            {sheet.slots.length > 0 && <span><Icon name="spell" /> Slots <strong>{slots} / {sheet.slots.reduce((sum, slot) => sum + slot.max, 0)}</strong></span>}
+          </>
+        )}
       </div>
 
       {/* Opens over the page rather than in it, for the same reason. */}
       {expanded && (
         <div className="fcb-play-popover" ref={popoverRef} role="dialog" aria-label="Conditions">
-          {/* On a phone the band keeps only hit points and the roll mode; the rest lives here. */}
-          <div className="fcb-play-popover-row fcb-play-phone">
-            <button
-              type="button"
-              className="fcb-button"
-              onClick={() => {
-                onRoll(sheet.initiative);
-                setExpanded(false);
-              }}
-            >
-              <Icon name="roll" />
-              Initiative {signed(sheet.initiative.toHit.modifier)}
+          <div className="fcb-play-popover-row fcb-play-phone fcb-play-popover-title">
+            <span className="fcb-panel-title">Conditions & rests</span>
+            <button type="button" className="fcb-icon-button" aria-label="Close conditions" title="Close conditions"
+              onClick={() => { setExpanded(false); moreRef.current?.focus(); }}>
+              <Icon name="close" />
             </button>
+          </div>
+          <div className="fcb-play-popover-body">
+          {down && (
+            <div className="fcb-play-popover-row" role="group" aria-label="Death saves">
+              {[['successes', 'Successes'], ['failures', 'Failures']].map(([key, label]) => (
+                <span key={key} className="fcb-play-death-track">
+                  <span>{label}</span>
+                  {[1, 2, 3].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      className={`fcb-resource-pip${state.deathSaves[key] >= count ? '' : ' is-spent'}`}
+                      aria-label={`${label}: ${count}`}
+                      aria-pressed={state.deathSaves[key] >= count}
+                      onClick={() =>
+                        adjustPlayState(store, 'death saves', (current) => {
+                          const next = current.deathSaves[key] === count ? count - 1 : count;
+                          return key === 'successes'
+                            ? setDeathSaves(current, next, current.deathSaves.failures)
+                            : setDeathSaves(current, current.deathSaves.successes, next);
+                        })
+                      }
+                    />
+                  ))}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="fcb-play-popover-row fcb-play-phone">
             {rests.map((action) => (
               <button
                 key={action.id}
@@ -299,11 +332,12 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
                   setExpanded(false);
                 }}
               >
+                <Icon name={action.id === 'rest:short' ? 'short-rest' : 'long-rest'} />
                 {action.label}
               </button>
             ))}
-            <button type="button" className="fcb-button" disabled={!usable && state.tempHp === 0} title={TEMPORARY_HINT} onClick={setTemporary}>
-              {usable ? `Set ${value} temporary` : 'Clear temporary'}
+            <button type="button" className="fcb-button" disabled={!usable && !canClear} title={TEMPORARY_HINT} onClick={setTemporary}>
+              {usable ? `Set ${value} temporary` : canClear ? 'Clear temporary' : 'Set temporary'}
             </button>
           </div>
           <div className="fcb-play-chips" role="group" aria-label="Conditions">
@@ -315,7 +349,7 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
                   type="button"
                   aria-pressed={on}
                   className={`fcb-play-chip${on ? ' is-on' : ''}`}
-                  onClick={() => store.update((current) => toggleCondition(current, name))}
+                  onClick={() => adjustPlayState(store, 'condition change', (current) => toggleCondition(current, name))}
                 >
                   {name}
                 </button>
@@ -325,16 +359,16 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
           <div className="fcb-play-popover-row">
             <div className="fcb-resource-counter" role="group" aria-label="Exhaustion">
               <span className="fcb-field-label">Exhaustion</span>
-              <button type="button" className="fcb-icon-button" aria-label="Lower exhaustion" disabled={state.exhaustion === 0} onClick={() => store.update((current) => setExhaustion(current, current.exhaustion - 1))}>−</button>
+              <button type="button" className="fcb-icon-button" aria-label="Lower exhaustion" disabled={state.exhaustion === 0} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion - 1))}><Icon name="remove" /></button>
               <strong aria-live="polite">{state.exhaustion}</strong>
-              <button type="button" className="fcb-icon-button" aria-label="Raise exhaustion" disabled={state.exhaustion === 6} onClick={() => store.update((current) => setExhaustion(current, current.exhaustion + 1))}>+</button>
+              <button type="button" className="fcb-icon-button" aria-label="Raise exhaustion" disabled={state.exhaustion === 6} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion + 1))}><Icon name="add" /></button>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={state.inspiration}
               className={`fcb-play-chip${state.inspiration ? ' is-on' : ''}`}
-              onClick={() => store.update((current) => setInspiration(current, !current.inspiration))}
+              onClick={() => adjustPlayState(store, 'inspiration', (current) => setInspiration(current, !current.inspiration))}
             >
               Inspiration
             </button>
@@ -348,13 +382,15 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
                   className="fcb-button"
                   disabled={left === 0}
                   data-testid={`play-action-${action.id}`}
-                  title={`Roll ${diceLabel(action.rolls[0].dice)} and regain that many hit points`}
+                  aria-label={`Spend ${die} hit die (${left} left)`}
+                  title={`Roll ${diceExpression(action.rolls[0].dice)} and regain that many hit points`}
                   onClick={() => onAction(action)}
                 >
-                  Spend {die} hit die ({left} left)
+                  <Icon name="randomize" /> {die} · {left} left
                 </button>
               );
             })}
+          </div>
           </div>
         </div>
       )}
@@ -424,7 +460,6 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
   };
   // Dice that spells in effect add to this character's own hits (a mark on the target).
   const extraDice = action.kind === 'attack' ? riders : [];
-  const extraLabel = extraDice.map((dice) => ` +${dice}`).join('');
   const hasD20 = spec?.toHit != null;
   const hasDice = (spec?.dice.length ?? 0) > 0;
   const verb = action.kind === 'spell' ? 'Cast' : 'Use';
@@ -433,6 +468,9 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
   const running = state.active.some((entry) => entry.id === action.id);
   // The roll a lasting spell makes freely once it is cast, or (for anything else) the roll that pays for it.
   const rollChoice = lasting ? { free: true } : choice;
+  const dice = spec ? previewDice(action, healRoll ?? spec, hasD20
+    ? { part: 'damage', extraDice }
+    : { ...rollChoice, extraDice }, state) : '';
   const rollLead = !lasting || running;
   // Until a lasting spell is cast there is nothing to roll.
   const locked = lasting && !running;
@@ -472,7 +510,7 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
             className="fcb-select"
             aria-label={`Ammunition for ${action.label}`}
             value={stack?.identifier ?? ''}
-            onChange={(event) => store.update((current) => ({ ...current, ammoFor: { ...current.ammoFor, [action.id]: event.target.value } }))}
+            onChange={(event) => adjustPlayState(store, 'ammunition change', (current) => ({ ...current, ammoFor: { ...current.ammoFor, [action.id]: event.target.value } }))}
           >
             {stacks.map((entry) => (
               <option key={entry.identifier} value={entry.identifier}>{entry.name} ×{entry.amount}</option>
@@ -510,19 +548,19 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
             type="button"
             className={`fcb-button${rollLead ? ' fcb-button-primary' : ''}`}
             disabled={lasting ? locked : blocked}
-            title={lockedHint ?? `To hit: ${breakdown(spec.toHit.contributions)}`}
-            aria-label={`${needsSlot && !lasting ? 'Cast' : 'Roll to hit'} ${signed(spec.toHit.modifier)}`}
+            title={lockedHint ?? `To hit: ${breakdown(spec, sheet, state)}`}
+            aria-label={`${needsSlot && !lasting ? 'Cast' : 'Roll to hit'} ${bonus(spec, sheet, state)}`}
             data-testid={`play-hit-${action.id}`}
             onClick={() => onAction(action, { ...rollChoice, part: 'attack', mode })}
           >
             <Icon name="roll" />
-            {needsSlot && !lasting ? 'Cast ' : ''}{signed(spec.toHit.modifier)}
+            {needsSlot && !lasting ? 'Cast ' : ''}{bonus(spec, sheet, state)}
           </button>
         )}
         {hasD20 && hasDice && (
           <>
-            <button type="button" className="fcb-button" disabled={locked} title={lockedHint ?? 'Roll damage'} aria-label={`Roll damage ${diceLabel(spec.dice)}${extraLabel}`} data-testid={`play-damage-${action.id}`} onClick={() => onAction(action, { part: 'damage', extraDice })}>
-              {diceLabel(spec.dice)}{extraLabel}
+            <button type="button" className="fcb-button" disabled={locked} title={lockedHint ?? 'Roll damage'} aria-label={`Roll damage ${dice}`} data-testid={`play-damage-${action.id}`} onClick={() => onAction(action, { part: 'damage', extraDice })}>
+              {dice}
             </button>
             <button type="button" className="fcb-button" disabled={locked} title={lockedHint ?? 'Critical hit: roll every damage die twice'} aria-label="Roll critical damage" onClick={() => onAction(action, { part: 'damage', crit: true, extraDice })}>
               Crit
@@ -539,14 +577,9 @@ function ActionRow({ action, state, sheet, store, mode, riders, onAction, onManu
             onClick={() => onAction(action, { ...rollChoice, part: 'all', extraDice })}
           >
             {healRoll && action.kind !== 'attack' ? <Icon name="heal" /> : null}
-            {action.kind === 'attack' || lasting ? `${diceLabel(spec?.dice ?? [])}${extraLabel}` : verb}
-            {lasting
-              ? ''
-              : healRoll && action.kind !== 'attack'
-                ? ` ${diceLabel(healRoll.dice)}`
-                : hasDice && action.kind === 'spell'
-                  ? ` ${diceLabel(spec.dice)}`
-                  : ''}
+            {action.kind === 'attack' || lasting ? dice : (
+              healRoll || (hasDice && action.kind === 'spell') ? `${verb} ${dice}` : verb
+            )}
           </button>
         )}
         {/* A lasting spell with nothing to roll: casting it is all there is. */}
@@ -591,9 +624,9 @@ function Slots({ sheet, state, store }) {
         <div className="fcb-play-slot-row" data-testid="play-spell-points">
           <span className="fcb-field-label">Spell points</span>
           <div className="fcb-resource-counter" role="group" aria-label="Spell points">
-            <button type="button" className="fcb-icon-button" aria-label="Spend a spell point" disabled={spellPointsLeft(state, sheet) === 0} onClick={() => store.update((current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed + 1))}>−</button>
+            <button type="button" className="fcb-icon-button" aria-label="Spend a spell point" disabled={spellPointsLeft(state, sheet) === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed + 1))}><Icon name="remove" /></button>
             <strong aria-live="polite">{spellPointsLeft(state, sheet)} of {sheet.spellPoints.max}</strong>
-            <button type="button" className="fcb-icon-button" aria-label="Regain a spell point" disabled={state.spellPointsUsed === 0} onClick={() => store.update((current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed - 1))}>+</button>
+            <button type="button" className="fcb-icon-button" aria-label="Regain a spell point" disabled={state.spellPointsUsed === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed - 1))}><Icon name="add" /></button>
           </div>
         </div>
       )}
@@ -602,6 +635,7 @@ function Slots({ sheet, state, store }) {
         return (
           <div key={slotKey(slot.pool, slot.level)} className="fcb-play-slot-row">
             <span className="fcb-field-label">Level {slot.level}{slot.pool === 'pact' ? ' pact' : ''}</span>
+            <strong aria-live="polite">{slotsLeft(state, sheet, slot.pool, slot.level)} / {slot.max}</strong>
             <div className="fcb-resource-pips" role="group" aria-label={`Level ${slot.level} slots`}>
               {Array.from({ length: slot.max }, (_, index) => {
                 const available = index < slot.max - used;
@@ -612,7 +646,7 @@ function Slots({ sheet, state, store }) {
                     className={`fcb-resource-pip${available ? '' : ' is-spent'}`}
                     aria-label={available ? `Spend a level ${slot.level} slot` : `Regain a level ${slot.level} slot`}
                     aria-pressed={available}
-                    onClick={() => store.update((current) => setSlotsUsed(current, sheet, slot.pool, slot.level, available ? used + 1 : used - 1))}
+                    onClick={() => adjustPlayState(store, 'spell slot change', (current) => setSlotsUsed(current, sheet, slot.pool, slot.level, available ? used + 1 : used - 1))}
                   />
                 );
               })}
@@ -626,20 +660,23 @@ function Slots({ sheet, state, store }) {
 
 // ---- Checks -----------------------------------------------------------------
 
-function Checks({ sheet, onRoll }) {
+function Checks({ sheet, state, onRoll }) {
   return (
     <>
       <div className="fcb-play-abilities">
+        <div className="fcb-play-ability fcb-play-column-labels" aria-hidden="true">
+          <span>Ability</span><span>Check</span><span>Save</span>
+        </div>
         {sheet.abilities.map((check, index) => {
           const save = sheet.saves[index];
           return (
             <div key={check.id} className="fcb-play-ability">
               <span className="fcb-field-label">{check.label}</span>
-              <button type="button" className="fcb-button" title={breakdown(check.toHit.contributions)} data-testid={`play-roll-${check.id}`} onClick={() => onRoll(check)}>
-                Check {signed(check.toHit.modifier)}
+              <button type="button" className="fcb-button" aria-label={`${check.label} check ${bonus(check, sheet, state)}`} title={breakdown(check, sheet, state)} data-testid={`play-roll-${check.id}`} onClick={() => onRoll(check)}>
+                <Icon name="roll" /> <strong>{bonus(check, sheet, state)}</strong>
               </button>
-              <button type="button" className="fcb-button" title={breakdown(save.toHit.contributions)} data-testid={`play-roll-${save.id}`} onClick={() => onRoll(save)}>
-                Save {signed(save.toHit.modifier)}
+              <button type="button" className="fcb-button" aria-label={`${check.label} save ${bonus(save, sheet, state)}`} title={breakdown(save, sheet, state)} data-testid={`play-roll-${save.id}`} onClick={() => onRoll(save)}>
+                <Icon name="shield" /> <strong>{bonus(save, sheet, state)}</strong>
               </button>
             </div>
           );
@@ -648,12 +685,17 @@ function Checks({ sheet, onRoll }) {
       <ul className="fcb-play-skills">
         {sheet.skills.map((skill) => (
           <li key={skill.id}>
-            <button type="button" className="fcb-play-skill" title={breakdown(skill.toHit.contributions)} data-testid={`play-roll-${skill.id}`} onClick={() => onRoll(skill)}>
+            <button type="button" className="fcb-play-skill" title={breakdown(skill, sheet, state)} data-testid={`play-roll-${skill.id}`} onClick={() => onRoll(skill)}>
               <span>
                 {skill.label}
-                {skill.expertise ? <span className="fcb-muted-copy text-xs"> expertise</span> : skill.proficient ? <span className="fcb-muted-copy text-xs"> proficient</span> : null}
+                {(skill.expertise || skill.proficient) && (
+                  <span className="fcb-play-training" title={skill.expertise ? 'Expertise' : 'Proficient'}>
+                    <Icon name={skill.expertise ? 'feat' : 'tick'} />
+                    <span className="sr-only">{skill.expertise ? 'Expertise' : 'Proficient'}</span>
+                  </span>
+                )}
               </span>
-              <strong>{signed(skill.toHit.modifier)}</strong>
+              <strong>{bonus(skill, sheet, state)}</strong>
             </button>
           </li>
         ))}
@@ -664,45 +706,71 @@ function Checks({ sheet, onRoll }) {
 
 // ---- Log --------------------------------------------------------------------
 
-const diceText = (terms) =>
-  terms
-    .filter((term) => term.kind === 'dice')
-    .map((term) => term.dice.map((die) => (die.kept ? `${die.value}` : `(${die.value})`)).join(', '))
-    .join(' · ');
+// The roll mode already identifies advantage. Show the actual dice and
+// modifier, with discarded dice struck through, and keep the log format intact.
+function RollBreakdown({ record }) {
+  return (
+    <>
+      {record.terms.map((term, index) => (
+        <span key={index}>
+          {term.sign < 0 ? ' − ' : index > 0 ? ' + ' : ''}
+          {term.kind === 'const' ? Math.abs(term.value) : (
+            <span title={`${term.count}d${term.faces}`}>
+              {term.dice.map((die, i) => (
+                <span key={i}>
+                  {i > 0 && (term.keep ? ' ' : ', ')}
+                  {die.kept ? die.value : <s aria-label={`Dropped ${die.value}`}>{die.value}</s>}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      ))}
+      {record.play.applied.map((effect, i) => <span key={i}> · {effect}</span>)}
+    </>
+  );
+}
 
-const resultNote = (record) => {
-  const parts = [record.play.detail];
+const resultNote = (record, prefix, suffix) => {
+  const parts = [record.play.detail?.toLowerCase() === record.label?.toLowerCase() ? '' : record.play.detail];
   if (record.play.mode !== 'normal') parts.push(record.play.mode);
   if (record.play.crit === 'crit') parts.push('natural 20');
   if (record.play.crit === 'fumble') parts.push('natural 1');
   if (record.play.dc != null && record.play.rollKind !== 'death-save') parts.push(`DC ${record.play.dc}`);
-  return parts.filter(Boolean).join(' · ');
+  const note = parts.filter(Boolean).join(' · ');
+  return note ? prefix + note + suffix : '';
 };
 
-// The latest roll, on a bar at the foot of the list that is always there at one height. Earlier
-// rolls open over the page from its History button, so the log never takes room from anything.
-function RollBar({ log, undo, onUndo, onClear }) {
+function RollList({ records, itemTestId = 'play-log-entry' }) {
+  return (
+    <ol className="fcb-play-log">
+      {records.map((record) => (
+        <li key={record.id} className={record.play.undone ? 'is-undone' : ''} data-testid={itemTestId}>
+          <strong>{record.total}</strong>
+          <span>
+            {record.label}
+            <span className="fcb-muted-copy text-xs block">
+              {resultNote(record, '', ' · ')}<RollBreakdown record={record} />
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// Keep the latest roll in view. History includes its full breakdown even on narrow screens.
+function RollBar({ store, log, undo, onUndo, onClear }) {
   const [open, setOpen] = useState(false);
-  const historyRef = useRef(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const buttonRef = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (event) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    const onPointer = (event) => {
-      if (historyRef.current?.contains(event.target) || buttonRef.current?.contains(event.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
+  const closeHistory = () => {
+    setOpen(false);
+    setConfirmClear(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  };
   const latest = log[log.length - 1];
-  const earlier = log.slice(0, -1).reverse();
+  const records = open ? [...log].reverse() : [];
   return (
     <footer className="fcb-play-rollbar" data-testid="play-rolls" aria-label="Rolls">
       <div
@@ -713,21 +781,17 @@ function RollBar({ log, undo, onUndo, onClear }) {
       >
         {latest ? (
           <>
-            <strong className="fcb-play-result-total" data-testid="play-result-total">{latest.total}</strong>
+            <strong className="fcb-play-result-total" data-testid="play-result-total" title={String(latest.total)}>{latest.total}</strong>
             <span className="fcb-play-result-text">
-              <span>
-                <strong>{latest.label}</strong>{' '}
-                <span className="fcb-muted-copy">
-                  {resultNote(latest)} · {latest.expr}{diceText(latest.terms) ? ` · rolled ${diceText(latest.terms)}` : ''}
-                </span>
-              </span>
-              <span className="fcb-play-applied">{latest.play.undone ? 'Undone' : latest.play.applied.join(' · ')}</span>
+              <span><strong>{latest.label}</strong>{resultNote(latest, ' · ', '')}</span>
+              <span className="fcb-play-applied">{latest.play.undone ? 'Undone' : <RollBreakdown record={latest} />}</span>
             </span>
           </>
         ) : (
-          <span className="fcb-muted-copy">Nothing rolled yet. The latest roll shows here.</span>
+          <><Icon name="roll" /><span className="fcb-muted-copy">No rolls yet</span></>
         )}
       </div>
+      <QuickRoll store={store} />
       <button
         type="button"
         className="fcb-icon-button"
@@ -743,41 +807,32 @@ function RollBar({ log, undo, onUndo, onClear }) {
         type="button"
         ref={buttonRef}
         className="fcb-icon-button"
-        aria-label="Earlier rolls"
-        title="Earlier rolls"
+        aria-label={`Roll history (${log.length})`}
+        title="Roll history"
+        disabled={!latest}
         aria-expanded={open}
         aria-haspopup="dialog"
         data-testid="play-history"
         onClick={() => setOpen((current) => !current)}
       >
         <Icon name="history" />
+        {log.length > 0 && <span className="fcb-roll-count">{log.length}</span>}
       </button>
-      {open && (
-        <div className="fcb-play-popover fcb-play-history" ref={historyRef} role="dialog" aria-label="Earlier rolls">
-          <div className="fcb-play-popover-row">
-            <span className="fcb-field-label">Earlier rolls</span>
-            <button type="button" className="fcb-button" disabled={!latest} onClick={onClear}>
-              <Icon name="clear" />
-              Clear log
-            </button>
-          </div>
-          {earlier.length === 0 ? (
-            <Empty>No earlier rolls.</Empty>
-          ) : (
-            <ol className="fcb-play-log">
-              {earlier.map((record) => (
-                <li key={record.id} className={record.play.undone ? 'is-undone' : ''} data-testid="play-log-entry">
-                  <strong>{record.total}</strong>
-                  <span>
-                    {record.label}
-                    <span className="fcb-muted-copy text-xs"> {resultNote(record)}{record.play.applied.length > 0 ? ` · ${record.play.applied.join(', ')}` : ''}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      <Modal
+        open={open}
+        title={confirmClear ? 'Clear roll history?' : `Roll history (${log.length})`}
+        onClose={closeHistory}
+        footer={confirmClear ? (
+          <>
+            <button type="button" className="fcb-button" onClick={() => setConfirmClear(false)}>Cancel</button>
+            <button type="button" className="fcb-button fcb-button-danger" onClick={() => { closeHistory(); onClear(); }}>Clear history</button>
+          </>
+        ) : (
+          <button type="button" className="fcb-button" aria-label="Clear log" onClick={() => setConfirmClear(true)}><Icon name="clear" /> Clear…</button>
+        )}
+      >
+        {confirmClear ? <p>All rolls for this character will be deleted.</p> : <RollList records={records} />}
+      </Modal>
     </footer>
   );
 }
@@ -849,9 +904,9 @@ const SECTION_TITLES = Object.fromEntries(SECTIONS);
 
 export default function PlayTab() {
   const { sheet, error, store, snapshot, perform, rollSpec, undo } = usePlay();
-  const { registerPrimaryScroll, registerDetailsScroll, resetPrimaryScroll, notify } = useWorkspace();
+  const { busy, registerPrimaryScroll, registerDetailsScroll, resetPrimaryScroll, notify } = useWorkspace();
   const [mode, setMode] = useState('normal');
-  const [section, setSection] = useState('attacks');
+  const [selectedSection, setSection] = useState(null);
   const [manual, setManual] = useState(null);
   // The row whose description the details pane shows.
   const [inspected, setInspected] = useState(null);
@@ -870,6 +925,11 @@ export default function PlayTab() {
   if (!sheet || !snapshot.ready) return <p className="fcb-muted-copy fcb-play-empty">Loading…</p>;
 
   const state = snapshot.state;
+  // Start on a usable list, even for an unarmed character with no spells.
+  const section = selectedSection ?? Object.keys(groups).find((key) => groups[key].length) ?? 'checks';
+  const count = (key) => key === 'checks'
+    ? sheet.abilities.length + sheet.saves.length + sheet.skills.length
+    : groups[key].length;
   // Advantage and disadvantage apply to the next d20 roll, then the choice returns to normal.
   const onRoll = (spec) => {
     rollSpec(spec, mode === 'normal' ? undefined : mode);
@@ -892,10 +952,12 @@ export default function PlayTab() {
       action: {
         label: 'Roll save',
         onAction: () => {
+          const current = store.getSnapshot().state;
+          if (current.concentration !== spell || currentHp(current, sheet) === 0) return;
           const record = rollSpec({ ...save, id: 'concentration', label: `Concentration: ${spell}`, save: { ability: 'Constitution', dc } });
           if (!record) return;
           if (record.total < dc) {
-            store.update(endConcentration);
+            adjustPlayState(store, 'ending concentration', endConcentration);
             notify(`Rolled ${record.total} against DC ${dc}: concentration on ${spell} ends.`, { ms: 6000 });
           } else {
             notify(`Rolled ${record.total} against DC ${dc}: concentration on ${spell} holds.`, { ms: 4000 });
@@ -928,6 +990,7 @@ export default function PlayTab() {
     <WorkspaceTabLayout
       className="fcb-play"
       data-testid="play-tab"
+      inert={busy || undefined}
       shape="split"
       bands={
         <WorkspaceBand className="fcb-play-band">
@@ -937,10 +1000,14 @@ export default function PlayTab() {
       rail={
         <SectionNav
           ariaLabel="Play sections"
-          items={SECTIONS.map(([key, label]) => ({ key, label }))}
+          items={SECTIONS.map(([key, label]) => ({
+            key, label,
+            badge: <span aria-hidden="true" className="fcb-section-count">{count(key)}</span>,
+          }))}
           activeKey={section}
           onSelect={(key) => {
             setSection(key);
+            setInspected(null);
             dismissMobileDescription?.();
             resetPrimaryScroll();
           }}
@@ -949,33 +1016,42 @@ export default function PlayTab() {
     >
       <section className="fcb-panel fcb-play-primary" data-testid={`play-section-${section}`}>
         <header className="fcb-panel-header">
-          <h2 className="fcb-panel-title">{SECTION_TITLES[section]}</h2>
+          <h2 className="fcb-panel-title">{SECTION_TITLES[section]} <span className="fcb-section-count">{count(section)}</span></h2>
         </header>
         <div className="fcb-panel-body fcb-play-scroll" ref={registerPrimaryScroll}>
           {section === 'attacks' && (
-            <ActionList actions={groups.attacks} empty="No attacks yet. Equip a weapon on the Equipment tab, or add an attack on the Manage tab." {...rowProps} />
+            <ActionList actions={groups.attacks} empty="Equip a weapon or add an attack in Manage." {...rowProps} />
           )}
           {section === 'spells' && (
             <>
               <Slots sheet={sheet} state={state} store={store} />
-              <ActionList actions={groups.spells} empty="No spells ready to cast. Prepare or choose spells on the Magic tab." {...rowProps} />
+              <ActionList actions={groups.spells} empty="Choose or prepare spells in Magic." {...rowProps} />
             </>
           )}
           {section === 'items' && (
-            <ActionList actions={groups.items} empty="Nothing to use. Potions and scrolls in the inventory are listed here." {...rowProps} />
+            <ActionList actions={groups.items} empty="Add potions or scrolls in Equipment." {...rowProps} />
           )}
           {section === 'features' && (
-            <ActionList actions={groups.features} empty="No limited-use features. Trackers from the Manage tab are listed here." {...rowProps} />
+            <ActionList actions={groups.features} empty="Add a tracker in Manage → Resources." {...rowProps} />
           )}
-          {section === 'checks' && <Checks sheet={sheet} onRoll={onRoll} />}
+          {section === 'checks' && <Checks sheet={sheet} state={state} onRoll={onRoll} />}
         </div>
-        <RollBar log={snapshot.log} undo={snapshot.undo} onUndo={undo} onClear={() => store.clearLog()} />
+        <RollBar store={store} log={snapshot.log} undo={snapshot.undo} onUndo={undo} onClear={() => store.clearLog()} />
       </section>
 
       <DescriptionPanel
         {...descriptionPanelProps}
         elementId={inspected?.elementId ?? null}
-        placeholder="Select the name of an attack, spell, item or feature to read what it does."
+        placeholder={
+          <section className="fcb-play-recent">
+            <h2 className="fcb-panel-title">Recent rolls</h2>
+            {snapshot.log.length ? (
+              <RollList records={snapshot.log.slice(-6).reverse()} itemTestId="play-recent-entry" />
+            ) : (
+              <Empty>No rolls yet</Empty>
+            )}
+          </section>
+        }
         hideEmptyOnMobile
       />
 

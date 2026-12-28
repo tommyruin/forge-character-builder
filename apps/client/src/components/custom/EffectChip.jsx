@@ -1,4 +1,4 @@
-import { InfoTip } from './fields';
+import InfoTip from '../InfoTip';
 
 // One effect to add: the chip and, beside it, an (i) that says what it does with an example.
 export default function EffectChip({ chip }) {

@@ -97,17 +97,21 @@ export function parseRoll(input: string): ParsedTerm[] {
   if (text === "") throw new Error("Enter dice to roll, such as 2d6+3.");
   const terms: ParsedTerm[] = [];
   let total = 0;
+  let maxMagnitude = 0;
   for (const match of text.matchAll(/([+-]?)([^+-]+)/g)) {
     const sign = match[1] === "-" ? -1 : 1;
     const term = TERM.exec(match[2]!);
     if (term === null) throw new Error(`"${match[2]}" is not dice. Use a form such as 2d6+3.`);
     if (term[5] !== undefined) {
-      terms.push({ kind: "const", sign, value: Number.parseInt(term[5], 10) });
+      const value = Number.parseInt(term[5], 10);
+      maxMagnitude += value;
+      terms.push({ kind: "const", sign, value });
       continue;
     }
     const count = term[1] === "" || term[1] === undefined ? 1 : Number.parseInt(term[1], 10);
     const faces = Number.parseInt(term[2]!, 10);
     total += count;
+    maxMagnitude += count * faces;
     if (count < 1 || faces < 2 || faces > MAX_FACES || total > MAX_DICE) {
       throw new Error(`"${match[2]}" is out of range.`);
     }
@@ -115,6 +119,7 @@ export function parseRoll(input: string): ParsedTerm[] {
     if (keep !== null && (keep.n < 1 || keep.n > count)) throw new Error(`"${match[2]}" keeps more dice than it rolls.`);
     terms.push({ kind: "dice", sign, count, faces, keep });
   }
+  if (!Number.isSafeInteger(maxMagnitude)) throw new Error("That number is too large. Try a smaller modifier.");
   const joined = text.replace(/^[+]/, "");
   if (terms.length === 0 || /[+-]$/.test(joined) || /[+-]{2}/.test(joined)) {
     throw new Error("Enter dice to roll, such as 2d6+3.");

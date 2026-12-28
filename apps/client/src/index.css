@@ -129,6 +129,8 @@
    narrow Split View pane reflows exactly like a narrow window. */
 :root {
   color-scheme: dark;
+  /* Native ticks, sliders and progress bars, in place of the browser's blue. */
+  accent-color: var(--fcb-primary);
   /* Keep application controls at the same fixed scale as the DM Forge portal.
      Character-sheet content retains its own specialist type and sizing below. */
   font-size: 16px;
@@ -144,7 +146,14 @@
   /* I3: the single gap between a tab's navigation band stack and its content.
      Stated once so every tab shape answers the question the same way. */
   --fcb-band-gap: 8px;
-  /* Height of a tab-local sub-tab bar (Equipment | Inventory, MANAGE sections). 0 by
+  /* The button owns the inset on every horizontal navigation row, including
+     a section rail that has collapsed into tabs. */
+  --fcb-tab-inset: var(--dmf-space-16);
+  --fcb-panel-pad: var(--dmf-space-16);
+  --fcb-section-gap: var(--dmf-space-16);
+  --fcb-mobile-nav-h: 72px;
+  --fcb-play-rollbar-h: 3.25rem;
+  /* Height of a tab-local sub-tab bar (e.g. Magic sections). 0 by
      default; .fcb-has-subtabs raises it so every sticky offset below the bar shifts
      down by the stuck bar's height. */
   --fcb-subtab-h: 0px;
@@ -166,10 +175,18 @@
   --fcb-border: var(--dmf-border);
   --fcb-border-soft: var(--dmf-border-soft);
   --fcb-text: var(--dmf-text);
-  --fcb-text-muted: var(--dmf-text-muted);
-  --fcb-text-faint: var(--dmf-text-faint);
+  --fcb-text-muted: color-mix(in srgb, var(--dmf-text-muted) 74%, var(--dmf-text));
+  --fcb-text-faint: color-mix(in srgb, var(--dmf-text-faint) 55%, var(--dmf-text));
+  --fcb-well: var(--dmf-background);
+  --fcb-field-edge: color-mix(in srgb, var(--dmf-text) 40%, var(--dmf-border));
+  --fcb-heading-bg: var(--dmf-surface-strong);
+  --fcb-stripe: color-mix(in srgb, var(--dmf-text) 5%, transparent);
+  --fcb-highlight: var(--dmf-primary-text, var(--fcb-primary-light));
+  --fcb-spell-ink: var(--fcb-highlight);
+  --fcb-item-ink: var(--fcb-text);
+  --fcb-feat-ink: var(--fcb-text-muted);
   --fcb-primary: var(--dmf-primary);
-  --fcb-primary-light: color-mix(in srgb, var(--dmf-primary) 82%, white);
+  --fcb-primary-light: var(--dmf-primary-text, var(--dmf-primary));
   --fcb-primary-strong: var(--dmf-primary-strong);
   --fcb-cyan: var(--dmf-primary);
   --fcb-teal: var(--dmf-success);
@@ -193,7 +210,7 @@
   --fcb-menu-focus-ring: var(--dmf-focus-ring, var(--fcb-primary));
   --fcb-menu-selected-text: var(--dmf-primary-text, var(--fcb-selected-text));
   --fcb-menu-divider: var(--dmf-surface-border, var(--fcb-border-soft));
-  --fcb-menu-switch-border: var(--dmf-border-strong, var(--fcb-border));
+  --fcb-switch-border: var(--dmf-border-strong, var(--fcb-border));
   --fcb-red: var(--dmf-danger);
   --fcb-green: var(--dmf-success);
   /* Status palette. Derived from the theme's own danger/success/warning hues so
@@ -224,22 +241,18 @@
     var(--dmf-warning) 45%,
     var(--dmf-text)
   );
-  --fcb-scrim: color-mix(in srgb, var(--dmf-background) 72%, transparent);
+  --fcb-scrim: var(--dmf-scrim, rgb(0 0 0 / 62%));
   /* Controls sit one step above the panel they are placed on. Filling them with
      the panel surface left a button reading as plain text with a hairline. */
-  --fcb-control: color-mix(
-    in srgb,
-    var(--dmf-text) 14%,
-    var(--dmf-surface-strong)
-  );
+  --fcb-control: var(--dmf-surface-strong);
   --fcb-control-hover: color-mix(
     in srgb,
-    var(--dmf-primary) 26%,
-    var(--dmf-surface-strong)
+    var(--dmf-surface-strong) 88%,
+    var(--dmf-text)
   );
   --fcb-control-border: color-mix(
     in srgb,
-    var(--dmf-text) 22%,
+    var(--fcb-field-edge) 50%,
     var(--dmf-border)
   );
   --hb-page: #eee5ce;
@@ -253,18 +266,6 @@
   --fcb-radius: var(--dmf-radius);
   --fcb-radius-lg: var(--dmf-radius-lg);
   --fcb-shadow: var(--dmf-shadow);
-  --fcb-shadow-soft: 0 10px 28px rgba(5, 2, 0, 0.25);
-  --fcb-gradient-primary: linear-gradient(
-    135deg,
-    var(--dmf-primary-strong),
-    var(--dmf-primary)
-  );
-  --fcb-gradient-warm: linear-gradient(
-    135deg,
-    var(--dmf-primary),
-    var(--dmf-accent),
-    var(--dmf-success)
-  );
   --fcb-transition: var(--dmf-transition);
   font-family: var(--dmf-font-body);
 }
@@ -275,8 +276,16 @@
   color-scheme: light;
 }
 
-:root[data-theme="retro"] body {
-  letter-spacing: 0.02em;
+:root[data-theme="retro"] {
+  --fcb-well: var(--dmf-background-soft);
+  --fcb-heading-bg: var(--dmf-background-soft);
+  --fcb-field-edge: color-mix(in srgb, var(--dmf-border) 70%, var(--dmf-text));
+  --fcb-text-muted: var(--dmf-text-muted);
+  --fcb-selected-text: var(--fcb-primary-light);
+  --fcb-selected-fill: color-mix(in srgb, var(--dmf-primary) 10%, transparent);
+  --fcb-spell-ink: #d5c1ff;
+  --fcb-item-ink: #a5e1d7;
+  --fcb-feat-ink: #ffce8b;
 }
 
 * {
@@ -464,7 +473,6 @@ button:disabled {
      text included — gets bilinearly resampled and the brand/tabs look fuzzy. The opaque
      surface also prevents page content bleeding through the pinned navigation stack. */
   background: var(--dmf-header-background);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
 .fcb-topbar-inner {
@@ -472,9 +480,8 @@ button:disabled {
   --fcb-topbar-group-gap: 6px;
 
   display: flex;
-  /* Everything centres on the bar like the host's header: the brand, the tab
-     tiles and the utilities. --dmf-header-height is a minimum, so the bar
-     grows rather than clips when a row needs more. */
+  /* Centre the brand and utilities. The tab strip stretches with the row,
+     including when larger text makes the bar taller than its minimum. */
   align-items: center;
   gap: 14px;
   min-height: var(--dmf-header-height, 56px);
@@ -584,8 +591,6 @@ button:disabled {
   border: 1px solid var(--fcb-control-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-control);
-  box-shadow: 0 1px 2px
-    color-mix(in srgb, var(--dmf-shadow-color) 60%, transparent);
   color: var(--fcb-text-muted);
 }
 
@@ -609,12 +614,16 @@ button:disabled {
 .fcb-topbar-utility .fcb-utility-badge svg {
   width: 10px;
   height: 10px;
-  stroke-width: 1.8;
+}
+
+.fcb-level-hp__lock {
+  width: 12px;
+  height: 12px;
 }
 
 .fcb-utility-badge.is-on {
   background: var(--dmf-success);
-  color: #ffffff;
+  color: var(--dmf-surface, #fff);
 }
 
 .fcb-utility-badge.is-warn {
@@ -685,11 +694,6 @@ button:disabled {
 .fcb-topbar-utility svg {
   width: 18px;
   height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 /* The host's support link: a quiet ghost icon with no outline, fill or glow at
@@ -812,10 +816,8 @@ button:disabled {
 .fcb-topbar-menu-label {
   padding: 4px 8px 2px;
   color: var(--fcb-text-muted);
-  font-size: var(--dmf-type-badge, 11px);
+  font-size: var(--dmf-type-meta, 12px);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-tools-nav-list {
@@ -855,14 +857,15 @@ button:disabled {
   color: var(--fcb-text-muted);
 }
 
-.fcb-theme-menu-icon,
-.fcb-tools-nav-icon {
-  flex: 0 0 auto;
-}
-
 /* On a phone the open character's actions fill the first row of the bar, so
    the Tools button would push the utilities onto a row of their own. It stays
    on the library pages, and the brand still links home. */
+@container fcb-pane (max-width: 355px) {
+  .fcb-roll-controls > :is(select, button) {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 460px) {
   .fcb-app-shell--workspace .fcb-tools-nav {
     display: none;
@@ -882,11 +885,10 @@ button:disabled {
 
 .fcb-global-tabs {
   flex: 1 1 0;
-  align-items: center;
+  align-self: stretch;
   gap: 4px;
   max-width: 720px;
-  /* Room for the tiles' focus ring inside the clipped strip. */
-  padding: 4px;
+  padding-inline: 4px;
   overflow: hidden;
 }
 
@@ -906,10 +908,8 @@ button:disabled {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--fcb-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
   transition:
     color var(--fcb-transition),
@@ -921,21 +921,15 @@ button:disabled {
   padding: 0 18px;
 }
 
-/* The section tabs are tiles, like the host's header controls: sentence case
-   at 14 px, and the active one is the selected tile (primary border, a light
-   primary fill and primary text) rather than a full-height underline. */
+/* Shared sizing for the global navigation labels and active character. */
 .fcb-global-tabs .fcb-tab {
   flex: 1 1 0;
   min-width: 0;
   min-height: 40px;
   overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--fcb-control-radius);
   font-family: var(--dmf-font-body);
   font-size: var(--dmf-type-control, 14px);
   font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .fcb-global-tabs .fcb-tab-label--full,
@@ -953,7 +947,7 @@ button:disabled {
 
 .fcb-secondary-tabs .fcb-tab {
   min-height: 40px;
-  padding: 0 13px;
+  padding: 0 var(--fcb-tab-inset);
 }
 
 .fcb-tab:hover {
@@ -962,9 +956,9 @@ button:disabled {
 }
 
 .fcb-tab.is-active {
-  border-color: var(--fcb-primary);
-  background: color-mix(in srgb, var(--fcb-primary) 16%, transparent);
-  color: var(--fcb-text);
+  border-color: var(--fcb-highlight);
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
 }
 
 .fcb-tab-character {
@@ -973,24 +967,20 @@ button:disabled {
   gap: 2px;
   max-width: 220px;
   background: color-mix(in srgb, var(--fcb-teal) 7%, transparent);
-  text-transform: none;
 }
 
 .fcb-tab-character:hover {
   background: color-mix(in srgb, var(--fcb-teal) 11%, transparent);
 }
 
-/* The open character's tab keeps its teal tint at rest and takes the same
-   selected tile as the section tabs when active. */
 .fcb-global-tabs .fcb-tab.is-active {
-  border-color: var(--fcb-primary);
-  background: var(--fcb-selected-fill);
+  --fcb-primary: var(--fcb-highlight);
   color: var(--fcb-selected-text);
 }
 
 .fcb-global-tabs .fcb-tab:focus-visible {
   outline: 2px solid var(--fcb-primary);
-  outline-offset: 1px;
+  outline-offset: -3px;
 }
 
 .fcb-tab-character-copy {
@@ -1003,7 +993,6 @@ button:disabled {
 }
 
 .fcb-mobile-workspace-nav,
-.fcb-mobile-category-select,
 .fcb-stat-pill-label--compact,
 .fcb-tab-label--compact {
   display: none;
@@ -1026,7 +1015,6 @@ button:disabled {
   color: var(--fcb-text-faint);
   font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0;
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1037,7 +1025,6 @@ button:disabled {
   height: 7px;
   border-radius: 999px;
   background: var(--fcb-amber);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
 }
 
 @media (min-width: 821px) and (max-width: 1280px) {
@@ -1064,6 +1051,40 @@ button:disabled {
   }
 }
 
+/* At tablet widths leave the wordmark out of the way of the four
+   workspace tabs. The version button still opens the release notes. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .fcb-topbar .fcb-topbar-brand {
+    width: 40px;
+    padding: 0 0 11px;
+    justify-content: center;
+  }
+
+  .fcb-topbar-brand .dmf-logo__copy,
+  .fcb-topbar-brand .dmf-release-pill {
+    display: none;
+  }
+
+  .fcb-topbar-brand .dmf-version-stamp {
+    inset: auto auto 0 50%;
+    height: 24px;
+    padding: 13px 0 0;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1100px) {
+  .fcb-topbar .fcb-global-tabs .fcb-tab {
+    padding-inline: 3px;
+    font-size: var(--dmf-type-body, 13px);
+  }
+
+  .fcb-subbar .fcb-secondary-tabs {
+    flex: none;
+  }
+}
+
 .fcb-subbar {
   /* Sticks right below the (already sticky) topbar so the primary navigation and
      the workspace tab strip stay available while scrolling. */
@@ -1074,7 +1095,6 @@ button:disabled {
   border-bottom: 1px solid var(--fcb-border-soft);
   /* No backdrop-blur — see .fcb-topbar. The blur composited this bar into its own layer,
      which resamples (fuzzes) the START submenu text on fractional-DPR displays when scaled. */
-  background: var(--fcb-bg-soft);
 }
 
 /* Keep workspace tab targets clickable when a long-running library action scrolls the
@@ -1091,8 +1111,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0 16px;
-  /* Matches .fcb-topbar-inner / .fcb-main so the tab strip aligns with the
-     content column instead of hugging the left edge on wide viewports. */
+  /* Centre the strip in the same column as the main workspace. */
   width: var(--fcb-content-width);
   margin: 0 auto;
   padding: 0 var(--fcb-gutter);
@@ -1165,34 +1184,52 @@ button:disabled {
   border-radius: 999px;
 }
 
-/* Sheet controls float over the page's top right. They sit on the tab, not
-   inside the scrolling canvas, so they stay put as the sheet scrolls, and
-   carry their own surface to stay legible over white PDF pages. */
-.fcb-sheet-float {
-  position: absolute;
-  /* Inset past the body padding and the canvas scrollbar so the bar sits on
-     the page rather than straddling its top-right corner. */
-  top: 30px;
-  right: 32px;
-  z-index: 5;
-  flex-wrap: nowrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--fcb-border);
-  border-radius: var(--fcb-radius);
-  background: color-mix(in srgb, var(--fcb-surface) 88%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--fcb-shadow-soft);
+/* Controls stay outside the scroll area so the first page remains readable. */
+.fcb-sheet-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--fcb-heading-bg);
+  border-bottom: 1px solid var(--fcb-border-soft);
 }
 
 .fcb-sheet-zoom {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  margin-inline: auto;
 }
 
-.fcb-sheet-zoom-value {
-  min-width: 3.5rem;
+.fcb-page-picker {
+  font: inherit;
+  font-size: var(--dmf-type-control, 14px);
+  color: var(--fcb-text);
+  border: 1px solid var(--fcb-control-border);
+  background: var(--fcb-control);
+  border-radius: var(--fcb-control-radius);
+  padding: 0 6px;
+  min-width: 0;
+}
+
+.fcb-sheet-tools :is(button, a, select) {
+  height: 36px;
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-sheet-tools .fcb-icon-button {
+  width: 36px;
+  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
+  color: var(--fcb-primary-light);
+}
+
+.fcb-sheet-tools .fcb-sheet-zoom-value {
+  padding: 0 4px;
+  min-width: 50px;
 }
 
 /* Sheet layout set (Manage → Sheet): a segmented toggle in the import-mode
@@ -1221,7 +1258,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.82rem;
   font-weight: 750;
-  letter-spacing: 0.02em;
   transition:
     border-color var(--fcb-transition),
     background var(--fcb-transition),
@@ -1318,30 +1354,12 @@ button:disabled {
   font-size: 1.05rem;
 }
 
-.fcb-info-tip {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 6px;
-  color: var(--dmf-muted, currentColor);
-  opacity: 0.75;
-  cursor: help;
-  vertical-align: middle;
-}
-
-.fcb-info-tip:hover {
-  opacity: 1;
-}
-
-.fcb-info-tip-icon {
-  width: 12px;
-  height: 12px;
-}
-
 .fcb-info-button-wrap {
   display: inline-flex;
 }
 
 .fcb-info-button {
+  position: relative;
   display: inline-grid;
   width: 24px;
   height: 24px;
@@ -1359,9 +1377,18 @@ button:disabled {
   color: var(--fcb-text);
 }
 
-.fcb-info-button .fcb-info-tip-icon {
+.fcb-info-button .fcb-icon {
   width: 16px;
   height: 16px;
+}
+
+/* The mark stays small; under a finger, the area around it takes the press. */
+@media (pointer: coarse) {
+  .fcb-info-button::after {
+    position: absolute;
+    inset: -10px;
+    content: '';
+  }
 }
 
 .fcb-info-popover {
@@ -1371,7 +1398,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text);
   font-size: 0.78rem;
   font-weight: 500;
@@ -1383,10 +1410,8 @@ button:disabled {
   display: flex;
   align-items: center;
   margin: 0 0 6px;
-  font-size: 0.8rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* Spell browser school/source filters share one row; each select gives up its
@@ -1446,8 +1471,8 @@ button:disabled {
   list-style: none;
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
-  background: var(--fcb-surface);
-  box-shadow: var(--fcb-shadow, 0 12px 32px rgb(0 0 0 / 0.35));
+  background: var(--fcb-well);
+  box-shadow: var(--fcb-shadow);
   max-height: min(50vh, 320px);
   overflow-y: auto;
 }
@@ -1455,7 +1480,7 @@ button:disabled {
 .fcb-filter-select-option {
   display: block;
   width: 100%;
-  padding: 6px 10px;
+  padding: 9px 10px;
   border-radius: var(--fcb-radius-sm);
   color: var(--fcb-text);
   text-align: left;
@@ -1467,7 +1492,8 @@ button:disabled {
 }
 
 .fcb-filter-select-option.is-selected {
-  background: color-mix(in srgb, var(--fcb-primary) 24%, transparent);
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
   font-weight: 700;
 }
 
@@ -1497,7 +1523,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
 }
 
 .fcb-export-menu-item {
@@ -1563,8 +1589,7 @@ button:disabled {
 }
 
 /* The sub-tab strip joins the sticky navigation stack: it rides right below the
-   workspace subbar (which itself sticks below the topbar), so Equipment | Inventory
-   stay reachable while scrolling. Its density and gutter match Build's section strip. */
+   workspace subbar (which itself sticks below the topbar). Its density and gutter match Build's section strip. */
 .fcb-subtab-bar {
   position: sticky;
   top: calc(var(--fcb-sticky-base) - 1px);
@@ -1591,9 +1616,8 @@ button:disabled {
   display: none;
 }
 
-/* The sub-tab bar continues the full-width navigation stack above it, so it
-   bleeds back through the page gutter to the window edge while its tabs stay
-   on the gutter line. */
+/* Extend the band through the page gutter. Controls keep their inset,
+   while desktop tab rows start at the edge of the band. */
 .fcb-workspace-content .fcb-workspace-tab > .fcb-subtab-bar {
   width: calc(100% + var(--fcb-gutter));
   margin-left: calc(0px - var(--fcb-gutter));
@@ -1665,20 +1689,12 @@ button:disabled {
   container: fcb-pane / inline-size;
 }
 
-.fcb-start-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
 .fcb-panel,
 .fcb-card {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 72px),
-    color-mix(in srgb, var(--fcb-surface) 94%, transparent);
-  box-shadow: var(--fcb-shadow-soft);
+    var(--fcb-surface);
 }
 
 .fcb-panel {
@@ -1689,20 +1705,19 @@ button:disabled {
   padding: 18px;
 }
 
-.fcb-panel-header,
-.fcb-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1px solid var(--fcb-border-soft);
-  padding: 15px 16px;
-}
-
 /* A header that cannot hold its title and its actions on one line wraps the actions below, instead
    of squeezing a button's label onto two lines. */
 .fcb-panel-header {
+  display: flex;
+  /* An expanding list should scroll its body without shrinking the title. */
+  flex-shrink: 0;
   flex-wrap: wrap;
+  background: var(--fcb-heading-bg);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--dmf-space-12);
+  border-bottom: 1px solid var(--fcb-border-soft);
+  padding: var(--dmf-space-12) var(--fcb-panel-pad);
 }
 
 /* The title takes the room left beside the actions; the actions drop below only when the title would
@@ -1734,20 +1749,153 @@ button:disabled {
   margin-left: auto;
 }
 
-.fcb-card-header {
-  border-bottom: 0;
-  padding: 0 0 14px;
+/* Section-level creation is a secondary action, distinct from applying
+   the form below. Keep a useful touch target without a chunky filled tile. */
+/* Fit controls into the heading rhythm. Keep a full touch target on phones. */
+.fcb-panel-header:has(button) {
+  align-items: center;
+  padding-block: 6px;
+  min-height: 48px;
+  gap: 8px;
+}
+
+.fcb-panel-header .fcb-button,
+.fcb-manage-character-save .fcb-button {
+  min-height: var(--dmf-control-height-compact, 32px);
+  padding-block: 4px;
+}
+
+.fcb-randomise {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--dmf-control-height-compact, 32px);
+  height: var(--dmf-control-height-compact, 32px);
+  border-radius: var(--fcb-control-radius);
+  color: var(--fcb-primary-light);
+  cursor: pointer;
+}
+
+.fcb-randomise .fcb-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.fcb-randomise:is(:hover, :focus-visible) {
+  color: var(--fcb-selected-text);
+  background: var(--fcb-selected-fill);
+}
+
+.fcb-randomise:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .fcb-panel-header:has(button) {
+    padding-block: 3px;
+  }
+
+  .fcb-panel-header .fcb-button,
+  .fcb-manage-character-save .fcb-button {
+    min-height: 44px;
+  }
+
+  .fcb-randomise {
+    width: var(--dmf-control-height-lg, 44px);
+    height: var(--dmf-control-height-lg, 44px);
+    margin-inline-end: calc(
+      (var(--dmf-control-height-compact, 32px) - var(--dmf-control-height-lg, 44px)) / 2
+    );
+  }
+}
+
+.fcb-button.fcb-add-action {
+  gap: 5px;
+  padding: 6px 9px;
+  min-height: 36px;
+  background: transparent;
+  border: 1px solid var(--fcb-control-border);
+  border-radius: var(--fcb-control-radius);
+  color: var(--fcb-primary-light);
+  box-shadow: none;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.fcb-button.fcb-add-action:hover:not(:disabled),
+.fcb-button.fcb-add-action:focus-visible {
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
+  border-color: var(--fcb-highlight);
+}
+
+.fcb-add-options {
+  position: fixed;
+  inset: auto;
+  padding: 5px;
+  margin: 0;
+  max-width: calc(100vw - 16px);
+  max-height: 50dvh;
+  overflow: auto;
+  border-radius: var(--fcb-radius);
+  background: var(--fcb-well);
+  border: 1px solid var(--fcb-field-edge);
+  box-shadow: var(--fcb-shadow);
+}
+
+.fcb-add-options .fcb-add-action {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  color: var(--fcb-text);
+  border-color: transparent;
+  font-size: 0.875rem;
+}
+
+.fcb-add-options .fcb-icon {
+  color: var(--fcb-highlight);
+}
+
+@media (max-width: 820px) {
+  .fcb-panel-header:has(.fcb-add-action, .fcb-randomise) > :first-child:not(.fcb-panel-actions) {
+    min-width: 0;
+  }
+
+  /* A paragraph squeezed beside an action can take over the whole header. */
+  .fcb-panel-header:has(.fcb-panel-subtitle):has(.fcb-panel-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--dmf-space-4);
+    padding-block: var(--dmf-space-8);
+  }
+
+  .fcb-panel-header:has(.fcb-panel-actions) > div:first-child:has(> .fcb-panel-subtitle) {
+    display: contents;
+  }
+
+  .fcb-panel-header:has(.fcb-panel-actions) .fcb-panel-subtitle {
+    grid-area: 2 / 1 / auto / -1;
+    margin-top: 0;
+  }
+
+  .fcb-equipment-header .fcb-add-action {
+    min-height: 42px;
+  }
+
+  .fcb-panel-header > .fcb-panel-actions > .fcb-add-action {
+    border-color: transparent;
+    padding-inline: 4px;
+  }
 }
 
 .fcb-panel-title,
 .fcb-card-title {
   margin: 0;
   color: var(--fcb-text);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
   line-height: 1.2;
-  text-transform: uppercase;
 }
 
 .fcb-panel-subtitle,
@@ -1758,7 +1906,7 @@ button:disabled {
 }
 
 .fcb-panel-body {
-  padding: 16px;
+  padding: var(--fcb-panel-pad);
 }
 
 /* Keep the source catalogue's top controls and commit actions visible while the source
@@ -1767,14 +1915,113 @@ button:disabled {
 /* Manage's grid cell next to the section rail: the sub-tab panels stack inside it. */
 .fcb-manage-content {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fcb-section-gap);
   min-width: 0;
   align-items: start;
   align-content: start;
 }
 
-/* Magic's view body under the sub-tab bar; gains the builder-layout rail
-   whenever the active view has sections to navigate. */
+.fcb-rules-default {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--dmf-type-body, 13px);
+}
+
+.fcb-divided-list > * + * {
+  border-top: 1px solid var(--fcb-border-soft);
+}
+
+.fcb-panel-body.fcb-divided-list {
+  padding-block: 0;
+}
+
+.fcb-optional-rule {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+
+.fcb-manage-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.fcb-manage-fields .fcb-field-label,
+.fcb-manage-fields .fcb-input {
+  min-width: 0;
+}
+
+.fcb-appearance-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+@media (min-width: 821px) {
+  .fcb-appearance-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.fcb-manage-character-save,
+.fcb-writing-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fcb-manage-character-save {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  background: var(--fcb-heading-bg);
+  color: var(--fcb-text);
+  border: 1px solid var(--fcb-control-border);
+  border-radius: var(--fcb-control-radius);
+  padding: 6px 10px;
+  font-size: var(--dmf-type-body, 13px);
+}
+
+.fcb-writing-label span {
+  color: var(--fcb-text-muted);
+  font-weight: 500;
+}
+
+.fcb-character-overview {
+  overflow-wrap: anywhere;
+  color: var(--fcb-text-muted);
+}
+
+.fcb-character-overview dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  gap: 8px;
+  text-align: center;
+}
+
+.fcb-character-overview dl > div {
+  background: var(--fcb-heading-bg);
+  border: 1px solid var(--fcb-border-soft);
+  border-radius: var(--fcb-control-radius);
+  padding: 8px;
+  font-size: var(--dmf-type-meta, 12px);
+}
+
+.fcb-character-overview dd {
+  font-size: var(--dmf-type-total, 22px);
+  color: var(--fcb-primary-light);
+  font-variant-numeric: tabular-nums;
+}
+
 .fcb-manage-content > .fcb-manage-single-primary.fcb-manage-sources-primary {
   display: flex;
   min-height: 0;
@@ -1807,7 +2054,6 @@ button:disabled {
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 10px 22px rgb(0 0 0 / 22%);
 }
 
 .fcb-sources-header {
@@ -1847,8 +2093,25 @@ button:disabled {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--fcb-panel-pad);
   scrollbar-gutter: stable;
+}
+
+.fcb-source-group-header {
+  padding-block: 10px;
+}
+
+.fcb-source-group .fcb-badge:not(.fcb-badge-override) {
+  font-size: 0.75rem;
+  color: var(--fcb-text-muted);
+}
+
+.fcb-source-group:first-child .fcb-source-group-header {
+  padding-top: 0;
+}
+
+.fcb-source-group[data-collapsed="false"] .fcb-source-group-header {
+  border-bottom: 1px solid var(--fcb-border-soft);
 }
 
 .fcb-source-group-heading {
@@ -1906,7 +2169,7 @@ button:disabled {
 }
 
 .fcb-source-group-info-summary:focus-visible {
-  outline: 2px solid var(--fcb-accent, currentColor);
+  outline: 2px solid var(--fcb-highlight);
   outline-offset: 2px;
 }
 
@@ -1919,6 +2182,8 @@ button:disabled {
 .fcb-source-group-title-row h3 {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 1rem;
+  color: var(--fcb-highlight);
 }
 
 .fcb-source-group-toggle {
@@ -1959,11 +2224,10 @@ button:disabled {
   z-index: 8;
   flex: 0 0 auto;
   margin: 0;
-  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  padding: 12px var(--fcb-panel-pad) max(12px, env(safe-area-inset-bottom));
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 -10px 22px rgb(0 0 0 / 22%);
 }
 
 .fcb-source-footer-actions {
@@ -2025,10 +2289,9 @@ button:disabled {
   margin: 10px 0 0;
 }
 
-/* The mobile workspace normally lets a tab grow with the document. Sources are the
-   exception: keep this tab inside the available editor height so its group list, rather
-   than the whole page, owns the scroll while the search and actions stay available. */
-@media (max-width: 820px) {
+/* Pin search and actions only when they leave space for the group list.
+   Short phones use the normal workspace scroller, including the section strip. */
+@media (max-width: 820px) and (min-height: 560px) {
   .fcb-workspace-content:has(.fcb-manage-sources-primary) {
     height: 100%;
     min-height: 0;
@@ -2046,6 +2309,10 @@ button:disabled {
     .fcb-manage-layout {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    /* The section strip provides the spacing. Switching to flex for the
+       scrolling catalogue would also apply the desktop column gap. */
+    gap: 0;
   }
 
   .fcb-workspace-content:has(.fcb-manage-sources-primary)
@@ -2060,6 +2327,7 @@ button:disabled {
     min-height: 0;
     flex: 1 1 auto;
     flex-direction: column;
+    align-items: stretch;
   }
 
   .fcb-workspace-content:has(.fcb-manage-sources-primary)
@@ -2085,11 +2353,11 @@ button:disabled {
   .fcb-sources-panel-top .fcb-panel-header {
     align-items: center;
     gap: 8px;
-    padding: 10px 12px;
+    padding-block: 10px;
   }
 
   .fcb-sources-panel-top .fcb-panel-body {
-    padding: 8px 12px 10px;
+    padding-block: 8px 10px;
   }
 
   .fcb-sources-header,
@@ -2127,16 +2395,40 @@ button:disabled {
   }
 
   .fcb-source-groups-scroll {
-    padding: 8px;
+    padding-block: 8px;
     scrollbar-gutter: auto;
   }
 
   .fcb-source-actions-footer {
-    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
   }
 
   .fcb-source-footer-actions {
     flex-wrap: nowrap;
+  }
+}
+
+/* In landscape the phone tab bars can leave less than 120px of editor height.
+   Keep a single scroll area, including the footer, so all rows remain reachable.
+   Wider layouts have no bottom tab bar and can keep the list pinned for longer. */
+@media (max-width: 820px) and (height < 560px), (max-height: 440px) {
+  .fcb-manage-content > .fcb-manage-single-primary.fcb-manage-sources-primary {
+    overflow-y: auto;
+  }
+
+  .fcb-character-sources-panel,
+  .fcb-sources-panel {
+    flex: none;
+  }
+
+  .fcb-sources-panel-top,
+  .fcb-source-actions-footer {
+    position: static;
+  }
+
+  .fcb-source-groups-scroll {
+    overflow: visible;
+    overscroll-behavior: auto;
   }
 }
 
@@ -2160,25 +2452,17 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .fcb-sources-bulk-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .fcb-sources-bulk-actions .fcb-button {
-    width: 100%;
-  }
-
+  .fcb-sources-bulk-actions,
   .fcb-source-footer-actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .fcb-sources-bulk-actions .fcb-button,
   .fcb-source-footer-actions .fcb-button {
     width: 100%;
     min-width: 0;
-    padding-right: 8px;
-    padding-left: 8px;
+    padding-inline: 4px;
     font-size: 0.72rem;
   }
 
@@ -2188,7 +2472,7 @@ button:disabled {
 }
 
 .fcb-page-heading {
-  margin: 0 0 16px;
+  margin: 0 0 var(--fcb-section-gap);
 }
 
 .fcb-page-heading h1,
@@ -2196,7 +2480,6 @@ button:disabled {
   margin: 0;
   font-size: clamp(1.45rem, 2vw, 2.05rem);
   font-weight: 800;
-  letter-spacing: 0;
 }
 
 .fcb-page-heading p {
@@ -2232,7 +2515,7 @@ button:disabled {
   /* 28 px, in sentence case on every theme, with no glow: a page heading in
      step with the host's other apps rather than larger than all of them. */
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fcb-cloud-heading p {
@@ -2258,13 +2541,10 @@ button:disabled {
   height: 9px;
   border-radius: 50%;
   background: var(--fcb-text-faint);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--fcb-text-faint) 12%, transparent);
 }
 
 .fcb-cloud-status.is-connected .fcb-cloud-status-dot {
   background: var(--dmf-success);
-  box-shadow: 0 0 0 4px rgba(130, 179, 102, 0.14);
 }
 
 .fcb-cloud-status.is-busy .fcb-cloud-status-dot {
@@ -2290,21 +2570,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.88rem;
   line-height: 1.6;
-}
-
-.fcb-cloud-steps {
-  display: grid;
-  gap: 11px;
-  margin: 0;
-  padding-left: 22px;
-  color: var(--fcb-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.fcb-cloud-steps li::marker {
-  color: var(--fcb-primary-light);
-  font-weight: 800;
 }
 
 .fcb-cloud-actions {
@@ -2409,17 +2674,6 @@ button:disabled {
   font-size: 0.76rem;
 }
 
-.fcb-cloud-privacy {
-  margin: 0;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--fcb-cyan) 26%, transparent);
-  border-radius: var(--fcb-radius-sm);
-  background: color-mix(in srgb, var(--fcb-cyan) 7%, transparent);
-  color: var(--fcb-text-muted);
-  font-size: 0.76rem;
-  line-height: 1.5;
-}
-
 .fcb-cloud-info {
   border-top: 1px solid var(--fcb-border-soft);
   padding-top: 12px;
@@ -2444,7 +2698,7 @@ button:disabled {
   z-index: 80;
   display: flex;
   justify-content: flex-end;
-  background: rgb(0 0 0 / 52%);
+  background: var(--fcb-scrim);
   animation: fcb-drawer-backdrop-in 160ms ease-out;
 }
 
@@ -2459,7 +2713,7 @@ button:disabled {
   height: 100%;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-bg-soft);
-  box-shadow: -20px 0 54px rgb(0 0 0 / 32%);
+  box-shadow: var(--fcb-shadow);
   animation: fcb-drawer-in 180ms ease-out;
 }
 
@@ -2468,8 +2722,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 72px;
-  padding: 14px 18px;
+  padding: var(--fcb-panel-pad);
   border-bottom: 1px solid var(--fcb-border-soft);
 }
 
@@ -2478,22 +2731,14 @@ button:disabled {
   color: var(--fcb-primary-light);
   font-family: var(--dmf-font-display);
   font-size: 1.5rem;
-}
-
-.fcb-cloud-drawer-eyebrow {
-  margin: 0;
-  color: var(--fcb-text-faint);
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .fcb-cloud-drawer-body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px;
+  padding: var(--fcb-panel-pad);
 }
 
 .fcb-cloud-drawer .fcb-cloud-sync {
@@ -2527,7 +2772,7 @@ button:disabled {
   height: 100%;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-surface);
-  box-shadow: -20px 0 54px rgb(0 0 0 / 32%);
+  box-shadow: var(--fcb-shadow);
 }
 
 /* The close button is the only way out where no scrim is left to tap, so the
@@ -2537,7 +2782,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px;
+  padding: var(--fcb-panel-pad);
   border-bottom: 1px solid var(--fcb-border-soft);
 }
 
@@ -2545,7 +2790,7 @@ button:disabled {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: var(--fcb-panel-pad);
 }
 
 @keyframes fcb-drawer-in {
@@ -2618,23 +2863,23 @@ button:disabled {
 
 }
 
+.fcb-collection-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .fcb-character-list-heading {
   display: grid;
-  gap: 20px;
-  padding: 8px 0 28px;
-  border-bottom: 1px solid var(--fcb-border-soft);
+  gap: var(--fcb-section-gap);
 }
 
 .fcb-character-list-heading h1,
 .fcb-content-heading h1,
 .fcb-homebrew-heading h1 {
-  color: var(--fcb-primary-light);
   font-family: var(--dmf-font-display);
-  /* 28 px, in sentence case on every theme, with no glow: a page heading in
-     step with the host's other apps rather than larger than all of them. */
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 
 .fcb-character-list-heading p,
@@ -2647,12 +2892,12 @@ button:disabled {
 
 .fcb-character-create-form {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) 144px 128px;
-  gap: 12px;
-  max-width: 960px;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 0.75fr) auto auto;
+  align-items: end;
 }
 
 .fcb-character-create-form .fcb-input,
+.fcb-character-create-form .fcb-version span,
 .fcb-character-create-form .fcb-button {
   min-height: 40px;
   border-radius: var(--fcb-control-radius);
@@ -2699,61 +2944,26 @@ button:disabled {
   font-size: 0.875rem;
 }
 
-.fcb-character-empty {
-  display: grid;
-  min-height: 260px;
-  padding: 30px 20px 38px;
-  place-items: center;
-  align-content: center;
-  gap: 18px;
-  text-align: center;
+.fcb-character-list.is-drop-target {
+  outline: 2px dashed var(--fcb-highlight);
+  outline-offset: 5px;
+  border-radius: var(--fcb-radius);
+  background: var(--fcb-selected-fill);
 }
 
-.fcb-character-empty-mark {
-  position: relative;
-  display: grid;
-  width: 136px;
-  height: 136px;
-  place-items: center;
-  border-radius: 50%;
-  background:
-    repeating-conic-gradient(
-      from 0deg,
-      color-mix(in srgb, var(--fcb-primary) 34%, transparent) 0deg 0.7deg,
-      transparent 0.7deg 12deg
-    ),
-    radial-gradient(
-      circle,
-      color-mix(in srgb, var(--fcb-primary) 12%, transparent),
-      transparent 68%
-    );
+.fcb-import-summary h4 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--fcb-primary-light);
 }
 
-.fcb-character-empty-mark::after {
-  position: absolute;
-  inset: 16px;
-  border: 1px solid color-mix(in srgb, var(--fcb-primary) 34%, transparent);
-  border-radius: 50%;
-  content: "";
+.fcb-character-list :is(.fcb-modal-body, .fcb-character-card-main) {
+  overflow-wrap: anywhere;
 }
 
-.fcb-character-empty-mark .dmf-logo,
-.fcb-character-empty-mark .dmf-logo__icon {
-  position: relative;
-  z-index: 1;
-}
-
-.fcb-character-empty-mark .dmf-logo__icon {
-  box-shadow: 0 0 42px
-    color-mix(in srgb, var(--fcb-primary) 25%, transparent);
-}
-
-.fcb-character-empty p {
-  margin: 0;
-  color: var(--fcb-text-muted);
-  font-family: var(--dmf-font-body);
-  font-size: 1rem;
-  letter-spacing: 0;
+.fcb-character-list .fcb-modal-body summary {
+  cursor: pointer;
+  color: var(--fcb-primary-light);
 }
 
 .fcb-button,
@@ -2761,7 +2971,6 @@ button:disabled {
   border: 1px solid var(--fcb-control-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-control);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--dmf-shadow-color) 60%, transparent);
   color: var(--fcb-text);
   font-size: 0.82rem;
   font-weight: 750;
@@ -2793,11 +3002,6 @@ button:disabled {
   display: block;
   width: 18px;
   height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 .fcb-level-up-label {
@@ -2808,16 +3012,6 @@ button:disabled {
   width: var(--dmf-control-min-height);
   min-width: var(--dmf-control-min-height);
   padding: 0;
-}
-
-.fcb-export-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 .fcb-button:hover,
@@ -2832,11 +3026,15 @@ button:disabled {
 }
 
 .fcb-button-primary {
-  border-color: color-mix(in srgb, var(--fcb-primary) 68%, transparent);
-  background: var(--fcb-gradient-primary);
+  border-color: var(--fcb-primary);
+  background: var(--fcb-primary);
   color: var(--dmf-on-primary);
-  box-shadow: 0 10px 22px
-    color-mix(in srgb, var(--fcb-primary) 24%, transparent);
+}
+
+.fcb-button-primary:hover:not(:disabled) {
+  background: var(--fcb-primary-strong);
+  color: var(--dmf-on-primary);
+  border-color: var(--fcb-primary-strong);
 }
 
 .fcb-button-danger {
@@ -2852,29 +3050,9 @@ button:disabled {
    glyph only needs the 3:1 a graphic asks for - both stops clear it. Sits after
    the .fcb-button:hover rules so the neutral hover fill does not win on order. */
 .fcb-level-up-button {
-  --fcb-level-up-fill: color-mix(in srgb, var(--dmf-success) 88%, black);
-
   width: var(--dmf-control-min-height);
   min-width: var(--dmf-control-min-height);
   padding: 0;
-  border-color: color-mix(in srgb, var(--dmf-success) 72%, transparent);
-  background: linear-gradient(
-    135deg,
-    var(--fcb-level-up-fill),
-    var(--dmf-success)
-  );
-  color: #ffffff;
-  box-shadow: 0 10px 22px
-    color-mix(in srgb, var(--dmf-success) 24%, transparent);
-}
-
-.fcb-level-up-button:hover {
-  border-color: var(--dmf-success);
-  background: linear-gradient(
-    135deg,
-    var(--dmf-success),
-    color-mix(in srgb, var(--dmf-success) 82%, white)
-  );
 }
 
 .fcb-button:disabled,
@@ -2886,9 +3064,9 @@ button:disabled {
 .fcb-select,
 .fcb-textarea {
   width: 100%;
-  border: 1px solid var(--fcb-border);
+  border: 1px solid var(--fcb-field-edge);
   border-radius: var(--fcb-radius);
-  background: color-mix(in srgb, var(--fcb-bg-soft) 84%, transparent);
+  background: var(--fcb-well);
   color: var(--fcb-text);
   outline: none;
   transition:
@@ -2906,11 +3084,6 @@ button:disabled {
 .fcb-textarea {
   padding: 10px;
   resize: vertical;
-}
-
-/* The add-item filters mix selects and a number box; one height keeps the row level. */
-.fcb-equipment-filters .fcb-input {
-  height: var(--dmf-control-height);
 }
 
 .fcb-input::placeholder,
@@ -2945,8 +3118,6 @@ button:disabled {
   color: var(--fcb-text-faint);
   font-size: 0.625rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-level-hp .fcb-hp-roll-input {
@@ -2989,11 +3160,6 @@ button:disabled {
   touch-action: manipulation;
 }
 
-.fcb-level-hp__nudge svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
 .fcb-level-hp__nudge:hover:not(:disabled) {
   border-color: var(--fcb-primary);
   background: var(--fcb-control-hover);
@@ -3032,11 +3198,9 @@ button:disabled {
 
 .fcb-field-label {
   display: block;
-  color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  color: var(--fcb-text);
+  font-size: 0.875rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .fcb-field-label > :is(input, select, textarea) {
@@ -3050,14 +3214,12 @@ button:disabled {
 :where(.fcb-field-label) :is(input, select, textarea, option) {
   font-size: 0.875rem;
   font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 .fcb-alert {
   border: 1px solid var(--fcb-danger-border);
   border-radius: var(--fcb-radius);
-  background: rgba(127, 29, 29, 0.32);
+  background: var(--fcb-danger-bg);
   color: var(--fcb-danger-text);
   padding: 11px 12px;
 }
@@ -3147,7 +3309,6 @@ button:disabled {
   cursor: help;
   font-size: 0.64rem;
   font-weight: 850;
-  letter-spacing: 0.04em;
   line-height: 1;
   padding: 2px 4px;
 }
@@ -3157,7 +3318,7 @@ button:disabled {
 .fcb-two-panel-grid,
 .fcb-content-grid {
   display: grid;
-  gap: 18px;
+  gap: var(--fcb-section-gap);
 }
 
 /* Section nav (Race/Class/… rail) + tab body. A separate wrapper rather than a third
@@ -3176,6 +3337,8 @@ button:disabled {
    the content row the remainder. */
 .fcb-builder-layout.fcb-has-subtabs {
   grid-template-rows: auto minmax(0, 1fr);
+  /* The band owns its bottom margin. Keep the column gap for the rail. */
+  row-gap: 0;
 }
 
 /* A band belongs to the navigation stack, not to either column: it sits above
@@ -3195,6 +3358,11 @@ button:disabled {
 .fcb-two-panel-grid {
   grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
   align-items: start;
+}
+
+/* Nothing to describe yet, so no column waits for a description. */
+.fcb-two-panel-grid:not(:has(> :nth-child(2))) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .fcb-inventory-primary {
@@ -3218,7 +3386,7 @@ button:disabled {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  padding: 12px;
+  padding: 12px var(--fcb-panel-pad);
   overflow: visible;
 }
 
@@ -3237,10 +3405,8 @@ button:disabled {
   max-width: 460px;
   min-width: 0;
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-status {
@@ -3260,7 +3426,6 @@ button:disabled {
   height: 8px;
   border-radius: 50%;
   background: var(--fcb-teal);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--fcb-teal) 45%, transparent);
 }
 
 .fcb-homebrew-status-dot.is-error {
@@ -3305,16 +3470,6 @@ button:disabled {
   color: var(--fcb-danger-text);
 }
 
-.fcb-homebrew-delete-collection svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
 .fcb-homebrew-overflow {
   position: relative;
 }
@@ -3354,8 +3509,8 @@ button:disabled {
     minmax(220px, 280px) minmax(0, 1fr)
     minmax(360px, var(--dmf-inspector-width, 420px));
   align-items: start;
-  gap: 18px;
-  margin-top: 18px;
+  gap: var(--fcb-section-gap);
+  margin-top: var(--fcb-section-gap);
   min-width: 0;
 }
 
@@ -3382,13 +3537,12 @@ button:disabled {
   align-content: center;
   gap: 2px;
   border: 0;
-  border-left: 2px solid transparent;
   background: transparent;
   color: var(--fcb-text-muted);
-  padding: 9px 12px;
+  padding: 9px var(--fcb-panel-pad);
   text-align: left;
   transition:
-    border-color var(--fcb-transition),
+    box-shadow var(--fcb-transition),
     background var(--fcb-transition),
     color var(--fcb-transition);
 }
@@ -3399,7 +3553,6 @@ button:disabled {
 }
 
 .fcb-homebrew-nav-row.is-active {
-  border-color: var(--fcb-primary);
   background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
   color: var(--fcb-text);
 }
@@ -3426,7 +3579,7 @@ button:disabled {
   gap: 10px;
   border-top: 1px solid var(--fcb-border-soft);
   border-bottom: 1px solid var(--fcb-border-soft);
-  padding: 13px 12px;
+  padding: 13px var(--fcb-panel-pad);
 }
 
 .fcb-homebrew-library-heading > div {
@@ -3440,20 +3593,16 @@ button:disabled {
 .fcb-homebrew-library-heading span {
   margin: 0;
   color: var(--fcb-text-muted);
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-search-field {
   display: grid;
   gap: 6px;
   color: var(--fcb-text-muted);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-element-list {
@@ -3464,7 +3613,7 @@ button:disabled {
 }
 
 .fcb-homebrew-element-list > .fcb-empty-copy {
-  padding: 14px 12px;
+  padding: 14px var(--fcb-panel-pad);
 }
 
 .fcb-homebrew-element-row {
@@ -3482,21 +3631,11 @@ button:disabled {
   color: var(--fcb-danger-text);
 }
 
-.fcb-homebrew-delete-element svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
 .fcb-homebrew-add-element {
   display: grid;
   gap: 8px;
   border-top: 1px solid var(--fcb-border-soft);
-  padding: 12px;
+  padding: 12px var(--fcb-panel-pad);
 }
 
 .fcb-homebrew-editor {
@@ -3535,6 +3674,12 @@ button:disabled {
   padding: 12px;
 }
 
+/* The same fields also appear directly in the already padded pack form. */
+.fcb-panel-body > .fcb-homebrew-advanced-grid {
+  padding: 0;
+  border: 0;
+}
+
 .fcb-homebrew-file-path,
 .fcb-homebrew-element-id {
   margin: 0;
@@ -3561,10 +3706,8 @@ button:disabled {
 .fcb-homebrew-form-section > h3 {
   margin: 0;
   color: var(--fcb-text);
-  font-size: 0.82rem;
+  font-size: 1rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-field-grid {
@@ -3598,25 +3741,23 @@ button:disabled {
   display: grid;
   gap: 10px;
   border-bottom: 1px solid var(--fcb-border-soft);
-  padding: 0 12px 12px;
 }
 
 .fcb-homebrew-scope {
+  padding: 0 var(--fcb-panel-pad) 12px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-inspector-body {
   min-height: 240px;
   overflow: auto;
-  padding: 12px;
+  padding: var(--fcb-panel-pad);
   overscroll-behavior: contain;
 }
 
@@ -3650,7 +3791,7 @@ button:disabled {
   display: flex;
   justify-content: flex-end;
   border-top: 1px solid var(--fcb-border-soft);
-  padding: 10px 12px;
+  padding: 10px var(--fcb-panel-pad);
 }
 
 @media (min-width: 1101px) {
@@ -3689,10 +3830,33 @@ button:disabled {
     max-width: none;
   }
 
+  .fcb-homebrew-toolbar {
+    gap: var(--dmf-space-8);
+  }
+
+  .fcb-homebrew-status {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .fcb-homebrew-builder-state {
+    white-space: normal;
+  }
+
+  .fcb-homebrew-builder-state::before {
+    content: none;
+  }
+
   .fcb-homebrew-toolbar-actions {
     flex-basis: 100%;
     justify-content: flex-start;
     margin-left: 0;
+  }
+
+  .fcb-homebrew-toolbar-actions .fcb-button {
+    flex: 1 1 auto;
+    padding-inline: var(--dmf-space-8);
+    font-size: 0.8125rem;
   }
 
   .fcb-homebrew-workspace {
@@ -3749,7 +3913,7 @@ button:disabled {
 
 .fcb-content-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
@@ -3765,14 +3929,285 @@ button:disabled {
   gap: 10px;
 }
 
+.fcb-character-card-main > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fcb-input.fcb-character-search {
+  max-width: 380px;
+  font-size: var(--dmf-type-control, 14px);
+}
+
+.fcb-version {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fcb-version > div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  margin-top: 6px;
+}
+
+.fcb-version span {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  cursor: pointer;
+  background: var(--fcb-well);
+  border: 1px solid var(--fcb-field-edge);
+  font-size: var(--dmf-type-control, 14px);
+  font-weight: 600;
+  color: var(--fcb-text-muted);
+}
+
+.fcb-version label:first-child span {
+  border-radius: var(--fcb-control-radius) 0 0 var(--fcb-control-radius);
+}
+
+.fcb-version label:last-child span {
+  border-radius: 0 var(--fcb-control-radius) var(--fcb-control-radius) 0;
+}
+
+.fcb-version label + label {
+  margin-left: -1px;
+}
+
+.fcb-version span:hover {
+  background: color-mix(in srgb, var(--fcb-text) 6%, transparent);
+}
+
+.fcb-version input:checked + span {
+  position: relative;
+  border-color: var(--fcb-highlight);
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
+  box-shadow: inset 0 -3px var(--fcb-highlight);
+  font-weight: 800;
+}
+
+.fcb-version input:focus-visible + span {
+  outline: 2px solid var(--fcb-primary);
+  outline-offset: 2px;
+}
+
+.fcb-version:disabled {
+  opacity: 0.6;
+}
+
 .fcb-content-filters {
   display: grid;
-  grid-template-columns: minmax(180px, 0.9fr) minmax(200px, 1.3fr) minmax(
-      180px,
-      1fr
-    );
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 1fr);
   gap: 12px;
   align-items: end;
+}
+
+.fcb-content-filters > * {
+  min-width: 0;
+}
+
+.fcb-content-filters :is(.fcb-select, .fcb-input) {
+  min-height: 36px;
+  border-radius: var(--fcb-control-radius);
+  font-size: var(--dmf-type-control, 14px);
+  font-weight: 400;
+}
+
+.fcb-content-filters .fcb-filter-select {
+  margin-top: 6px;
+}
+
+.fcb-library-search {
+  position: relative;
+}
+
+.fcb-library-search .fcb-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--fcb-text-faint);
+}
+
+.fcb-library-search input.fcb-input {
+  padding-left: 38px;
+  margin: 0;
+}
+
+.fcb-content-grid [data-kind="Spell"] { --kind-ink: var(--fcb-spell-ink); }
+.fcb-content-grid [data-kind="Item"] { --kind-ink: var(--fcb-item-ink); }
+.fcb-content-grid [data-kind="Feat"] { --kind-ink: var(--fcb-feat-ink); }
+
+.fcb-content-summary {
+  display: flex;
+  min-height: 36px;
+  margin: 12px 0 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  scroll-margin-top: calc(var(--fcb-topbar-h) + 12px);
+  font-size: var(--dmf-type-body, 13px);
+  color: var(--fcb-text-muted);
+}
+
+.fcb-content-summary strong {
+  color: var(--fcb-text);
+  font-size: 1rem;
+}
+
+.fcb-content-summary .fcb-reset,
+.fcb-character-list .fcb-toolbar .fcb-reset {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--fcb-primary-light);
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.fcb-content-summary .fcb-reset:hover,
+.fcb-character-list .fcb-toolbar .fcb-reset:hover {
+  border-color: currentColor;
+  background: var(--fcb-well);
+}
+
+.fcb-content-grid .fcb-table {
+  overflow-wrap: anywhere;
+  table-layout: fixed;
+  background: var(--fcb-well);
+}
+
+.fcb-content-grid th:first-child {
+  width: 58%;
+}
+
+.fcb-content-grid td:has(.fcb-content-result) {
+  padding: 0;
+}
+
+.fcb-content-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  gap: 8px;
+}
+
+.fcb-result-type {
+  display: block;
+  color: var(--kind-ink, var(--fcb-text-muted));
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fcb-result-source {
+  font-size: 0.8rem;
+  color: var(--fcb-text-muted);
+}
+
+.fcb-content-result .fcb-icon-button {
+  flex: none;
+  color: var(--fcb-primary-light);
+}
+
+.fcb-content-result .fcb-icon-button[aria-pressed="true"] {
+  border-color: var(--fcb-primary);
+  background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
+}
+
+@container fcb-pane (max-width: 500px) {
+  .fcb-content-grid .fcb-panel-body:has(> .fcb-content-filters) {
+    padding: 12px;
+  }
+
+  .fcb-content-filters {
+    gap: 10px;
+  }
+
+  .fcb-content-grid .fcb-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fcb-content-grid .fcb-table tbody {
+    display: grid;
+  }
+
+  .fcb-content-grid .fcb-table tr {
+    position: relative;
+    display: grid;
+    border-top: 1px solid var(--fcb-border-soft);
+  }
+
+  .fcb-content-grid .fcb-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .fcb-content-grid .fcb-table .fcb-result-source {
+    padding: 2px 58px 10px 12px;
+    line-height: 1.35;
+  }
+
+  .fcb-content-result {
+    padding: 10px 58px 0 12px;
+  }
+
+  .fcb-content-result strong {
+    font-size: 0.96rem;
+  }
+
+  .fcb-result-type {
+    display: inline;
+    margin-left: 8px;
+  }
+
+  .fcb-content-result .fcb-icon-button {
+    position: absolute;
+    inset: 0 8px 0 auto;
+    margin: auto;
+    width: 42px;
+    height: 42px;
+  }
+}
+
+.fcb-content-dialog {
+  margin: auto;
+  width: min(640px, 94vw);
+  max-height: 88dvh;
+  background: var(--fcb-surface);
+  color: var(--fcb-text);
+  border: 1px solid var(--fcb-border);
+  border-radius: var(--fcb-radius);
+  overscroll-behavior: contain;
+}
+
+.fcb-content-dialog::backdrop {
+  background: var(--fcb-scrim);
+}
+
+.fcb-content-dialog form {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--fcb-surface);
+  padding: 8px;
+}
+
+.fcb-content-dialog .fcb-description-panel {
+  position: static;
+  max-height: none;
+  border: 0;
 }
 
 .fcb-content-reload-status {
@@ -3782,10 +4217,8 @@ button:disabled {
   background: color-mix(in srgb, var(--fcb-cyan) 10%, transparent);
   color: var(--fcb-cyan);
   padding: 9px 12px;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-file-drawer-backdrop {
@@ -3794,8 +4227,7 @@ button:disabled {
   z-index: 50;
   display: flex;
   justify-content: flex-end;
-  background: rgba(0, 0, 0, 0.68);
-  backdrop-filter: blur(2px);
+  background: var(--fcb-scrim);
 }
 
 .fcb-file-drawer {
@@ -3806,7 +4238,7 @@ button:disabled {
   overflow: hidden;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-surface);
-  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--fcb-shadow);
   animation: fcb-file-drawer-enter 180ms ease-out;
 }
 
@@ -3817,27 +4249,47 @@ button:disabled {
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--fcb-border-soft);
-  padding: 20px;
+  padding: var(--fcb-panel-pad);
+}
+
+.fcb-file-drawer-body[hidden] {
+  display: none;
 }
 
 .fcb-file-drawer-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   min-height: 0;
-  gap: 22px;
+  align-content: start;
+  gap: var(--fcb-section-gap);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: var(--fcb-panel-pad);
 }
 
 .fcb-file-manager-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 14px;
+  gap: var(--dmf-space-12);
+}
+
+.fcb-file-manager-section summary {
+  min-height: 36px;
+  padding-block: 8px;
+  cursor: pointer;
+  color: var(--fcb-cyan);
+}
+
+.fcb-file-manager-section .fcb-upload-list {
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
 }
 
 .fcb-file-manager-section + .fcb-file-manager-section {
   border-top: 1px solid var(--fcb-border-soft);
-  padding-top: 22px;
+  padding-top: var(--fcb-section-gap);
 }
 
 .fcb-local-cache-control {
@@ -3894,7 +4346,6 @@ button:disabled {
   font-family: inherit;
   font-size: 0.76rem;
   font-weight: 750;
-  letter-spacing: 0.02em;
 }
 
 .fcb-import-mode button:hover {
@@ -3904,13 +4355,13 @@ button:disabled {
 .fcb-import-mode button.is-active {
   background: var(--fcb-surface-3);
   color: var(--fcb-text);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .fcb-import-device-form,
 .fcb-import-web-form,
 .fcb-import-server {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
 }
 
@@ -4055,6 +4506,11 @@ button:disabled {
   gap: 14px;
 }
 
+.fcb-file-list-heading .fcb-stat-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .fcb-file-list {
   display: grid;
   max-height: min(52vh, 620px);
@@ -4138,33 +4594,6 @@ button:disabled {
   gap: 8px;
 }
 
-@container fcb-pane (min-width: 1081px) {
-  .fcb-equipment-category-nav {
-    min-height: 0;
-    max-height: calc(var(--fcb-sticky-avail) - 40px);
-    padding-right: 4px;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scrollbar-color: var(--fcb-border) transparent;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-  }
-}
-
-/* The Additional features rail shares the Manage primary column with the
-   sub-tab rail and the details pane, so its categories wrap as a chip strip
-   instead of claiming a column of their own. */
-.fcb-feature-category-nav {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.fcb-feature-category-nav .fcb-nav-item {
-  width: auto;
-  padding: 6px 10px;
-}
-
 .fcb-nav-item {
   width: 100%;
   border: 1px solid transparent;
@@ -4186,13 +4615,9 @@ button:disabled {
 }
 
 .fcb-nav-item.is-active {
-  border-color: color-mix(in srgb, var(--fcb-primary) 58%, transparent);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--fcb-primary) 20%, transparent),
-    color-mix(in srgb, var(--fcb-primary) 8%, transparent)
-  );
-  color: var(--fcb-text);
+  border-color: var(--fcb-highlight);
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
 }
 
 .fcb-nav-item-title {
@@ -4200,10 +4625,6 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 850;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .fcb-nav-item-detail {
@@ -4233,7 +4654,7 @@ button:disabled {
   border: 0;
   background: transparent;
   color: var(--fcb-text);
-  padding: 13px 14px;
+  padding: 13px var(--fcb-panel-pad);
   text-align: left;
 }
 
@@ -4302,7 +4723,7 @@ button:disabled {
 
 .fcb-rule-options {
   border-top: 1px solid var(--fcb-border-soft);
-  padding: 13px;
+  padding: 13px var(--fcb-panel-pad);
 }
 
 .fcb-option-grid {
@@ -4312,8 +4733,7 @@ button:disabled {
   overflow-y: visible;
 }
 
-.fcb-option-row,
-.fcb-table-row-button {
+.fcb-option-row {
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-bg-soft) 72%, transparent);
@@ -4321,9 +4741,6 @@ button:disabled {
   transition:
     border-color var(--fcb-transition),
     background var(--fcb-transition);
-}
-
-.fcb-option-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   /* The info button has a fixed height, so without this it would sit at the
@@ -4342,8 +4759,7 @@ button:disabled {
   justify-self: stretch;
 }
 
-.fcb-option-row.is-selected,
-.fcb-table-row-button.is-selected {
+.fcb-option-row.is-selected {
   border-color: color-mix(in srgb, var(--fcb-primary) 72%, transparent);
   background: color-mix(in srgb, var(--fcb-primary) 16%, transparent);
 }
@@ -4356,9 +4772,8 @@ button:disabled {
   text-align: left;
 }
 
-.fcb-option-main:hover,
-.fcb-table-row-button:hover {
-  background: rgba(148, 163, 184, 0.08);
+.fcb-option-main:hover {
+  background: var(--fcb-stripe);
 }
 
 .fcb-option-title {
@@ -4381,14 +4796,12 @@ button:disabled {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--fcb-surface);
-  color: var(--fcb-text-faint);
-  font-size: 0.68rem;
+  background: var(--fcb-heading-bg);
+  color: var(--fcb-text-muted);
+  font-size: 0.8125rem;
   font-weight: 850;
-  letter-spacing: 0.1em;
   padding: 8px 10px;
   text-align: left;
-  text-transform: uppercase;
 }
 
 .fcb-table td {
@@ -4397,8 +4810,12 @@ button:disabled {
   vertical-align: middle;
 }
 
+.fcb-table tbody tr:nth-child(even):not(.fcb-row-inspected) {
+  background-color: var(--fcb-stripe);
+}
+
 .fcb-table tbody tr:hover td {
-  background: rgba(148, 163, 184, 0.06);
+  background: color-mix(in srgb, var(--fcb-primary) 10%, transparent);
 }
 
 .fcb-scroll-panel {
@@ -4500,7 +4917,6 @@ button:disabled {
   font-family: "MrEavesRemake", "NodestoCapsCondensed", Georgia, serif;
   font-size: clamp(1.85rem, 3vw, 2.45rem);
   font-weight: 400;
-  letter-spacing: 0;
   line-height: 0.96;
 }
 
@@ -4512,7 +4928,6 @@ button:disabled {
   color: var(--hb-muted);
   font-family: "ScalySansSmallCapsRemake", "ScalySansRemake", sans-serif;
   font-size: 0.78rem;
-  letter-spacing: 0.04em;
 }
 
 .fcb-source-link {
@@ -4596,7 +5011,6 @@ button:disabled {
 .fcb-hb-caption {
   color: #3b2a17;
   font-family: "ScalySansSmallCapsRemake", "ScalySansRemake", sans-serif;
-  letter-spacing: 0.03em;
 }
 
 .fcb-rich-text p {
@@ -5004,24 +5418,30 @@ button:disabled {
 }
 
 .fcb-ability-grid {
+  container: scores / inline-size;
   display: grid;
-  gap: 10px;
+  gap: 0;
 }
 
 .fcb-ability-grid.has-point-cost .fcb-ability-row {
   grid-template-columns:
-    minmax(80px, 1fr) minmax(58px, 0.7fr) minmax(80px, 1.1fr)
+    minmax(88px, 1fr) minmax(116px, 1fr) minmax(56px, 1.1fr)
     minmax(66px, 0.9fr) minmax(44px, 0.5fr);
 }
 
 .fcb-ability-methods {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
 }
 
 .fcb-mode-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius-sm);
   background: color-mix(in srgb, var(--fcb-bg-soft) 68%, transparent);
@@ -5035,8 +5455,14 @@ button:disabled {
     color var(--fcb-transition);
 }
 
-.fcb-mode-button:hover,
 .fcb-mode-button.is-active {
+  border-color: var(--fcb-highlight);
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
+  box-shadow: inset 0 -3px var(--fcb-highlight);
+}
+
+.fcb-mode-button:hover:not(.is-active) {
   border-color: color-mix(in srgb, var(--fcb-primary) 62%, transparent);
   background: color-mix(in srgb, var(--fcb-primary) 16%, transparent);
   color: var(--fcb-text);
@@ -5060,7 +5486,14 @@ button:disabled {
   font-size: 0.82rem;
 }
 
+.fcb-ability-summary progress {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+}
+
 .fcb-ability-summary strong {
+  font-variant-numeric: tabular-nums;
   color: var(--fcb-text);
   font-size: 0.98rem;
 }
@@ -5069,11 +5502,131 @@ button:disabled {
   color: var(--fcb-warning-text);
 }
 
-.fcb-roll-pool {
-  display: flex;
+.fcb-roll-controls {
   flex-wrap: wrap;
+}
+
+.fcb-roll-controls .fcb-select {
+  flex: 1 1 145px;
+  width: auto;
+  min-width: 0;
+}
+
+.fcb-build-guide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 6px;
-  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.fcb-build-guide > .fcb-build-progress {
+  grid-column: 1 / -1;
+  padding: 8px 0;
+}
+
+.fcb-guide-summary[aria-expanded="true"] .fcb-icon:last-child,
+.fcb-progress-title[aria-expanded="true"] .fcb-icon {
+  transform: rotate(180deg);
+}
+
+/* Only the phone layout needs progress in the editor. Picking an option
+   must never insert a new row above the desktop rule list. */
+@media (min-width: 821px) {
+  .fcb-build-guide {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .fcb-build-summary,
+  .fcb-build-next {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  /* Leave room for Delete beside the import and download actions, including
+     the wider letterforms in the Light and Dark themes. */
+  .fcb-homebrew-toolbar-actions .fcb-button {
+    padding-inline: var(--dmf-space-4);
+    font-size: 0.75rem;
+  }
+
+  .fcb-build-guide .fcb-button {
+    font-size: 0.75rem;
+  }
+}
+
+.fcb-rule-selected > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fcb-rule-slot-label,
+.fcb-option-title,
+.fcb-rule-title {
+  overflow-wrap: anywhere;
+}
+
+.fcb-build-progress {
+  display: grid;
+  gap: 12px;
+}
+
+.fcb-progress-title,
+.fcb-build-progress button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.fcb-build-progress button {
+  padding-block: 6px;
+  border-bottom: 1px solid var(--fcb-border-soft);
+}
+
+.fcb-progress-title .fcb-icon,
+.fcb-progress-title:hover,
+.fcb-progress-title strong,
+.fcb-build-progress .fcb-icon,
+.fcb-build-progress button:hover,
+.fcb-build-progress strong {
+  color: var(--fcb-primary-light);
+}
+
+.fcb-progress-title strong,
+.fcb-build-progress strong {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-build-summary progress {
+  width: 100%;
+}
+
+:is(.fcb-build-summary, .fcb-ability-summary) progress {
+  appearance: none;
+  border: none;
+  border-radius: var(--fcb-radius);
+  overflow: hidden;
+  background: var(--fcb-well);
+}
+
+:is(.fcb-build-summary, .fcb-ability-summary) progress::-webkit-progress-bar {
+  background: var(--fcb-well);
+}
+
+:is(.fcb-build-summary, .fcb-ability-summary) progress::-webkit-progress-value {
+  background: var(--fcb-highlight);
+}
+
+:is(.fcb-build-summary, .fcb-ability-summary) progress::-moz-progress-bar {
+  background: var(--fcb-highlight);
 }
 
 .fcb-ability-row {
@@ -5082,7 +5635,7 @@ button:disabled {
      pane, then the 2-col builder grid takes ~58% of it — ~370px of content width);
      .fcb-panel clips overflow, so a too-wide row loses its Total column. */
   grid-template-columns:
-    minmax(80px, 1fr) minmax(58px, 0.7fr) minmax(90px, 1.2fr)
+    minmax(88px, 1fr) minmax(116px, 1fr) minmax(68px, 1.2fr)
     minmax(66px, 0.9fr);
   align-items: start;
   gap: 10px;
@@ -5090,6 +5643,12 @@ button:disabled {
 
 /* Cells may shrink below their content's natural width (inputs/selects have large
    intrinsic minimums) — fluid controls instead of a clipped grid. */
+@container scores (min-width: 481px) {
+  .fcb-ability-row + .fcb-ability-row {
+    margin-top: 10px;
+  }
+}
+
 .fcb-ability-row > * {
   min-width: 0;
 }
@@ -5099,13 +5658,49 @@ button:disabled {
   min-width: 0;
 }
 
+.fcb-score-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.fcb-score-stepper .fcb-input {
+  padding: 2px;
+  text-align: center;
+  appearance: textfield;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-score-stepper .fcb-input::-webkit-inner-spin-button,
+.fcb-score-stepper .fcb-input::-webkit-outer-spin-button {
+  appearance: none;
+}
+
+.fcb-score-stepper button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(28px, 9cqi, 36px);
+  color: var(--fcb-primary-light);
+  background: var(--fcb-well);
+  border: 1px solid var(--fcb-border);
+  border-radius: var(--fcb-control-radius);
+}
+
+.fcb-score-stepper button:disabled {
+  opacity: 0.5;
+}
+
+.fcb-score-stepper button:is(:hover, :active):enabled {
+  background: var(--fcb-selected-fill);
+  border-color: var(--fcb-highlight);
+}
+
 .fcb-ability-row-header {
   align-items: center;
   color: var(--fcb-text-faint);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 850;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-ability-name,
@@ -5119,7 +5714,7 @@ button:disabled {
   font-size: 0.86rem;
 }
 
-.fcb-ability-name span {
+.fcb-ability-name > span {
   color: var(--fcb-text-faint);
   font-size: 0.72rem;
 }
@@ -5133,6 +5728,11 @@ button:disabled {
 }
 
 .fcb-ability-preview {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--fcb-primary-light);
+  background: transparent;
+  border: 0;
   justify-content: center;
   min-height: var(--dmf-control-min-height);
 }
@@ -5149,8 +5749,24 @@ button:disabled {
   line-height: 1.25;
 }
 
-.fcb-ability-source-list.is-empty {
-  opacity: 0.72;
+.fcb-ability-name .fcb-rolled-dice {
+  display: flex;
+  gap: 3px;
+}
+
+.fcb-rolled-dice > span {
+  width: 17px;
+  line-height: 16px;
+  border: 1px solid var(--fcb-border-soft);
+  border-radius: 4px;
+  text-align: center;
+  color: var(--fcb-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-rolled-dice > .is-dropped {
+  text-decoration: line-through;
+  color: var(--fcb-text-faint);
 }
 
 .fcb-ability-label-compact {
@@ -5159,13 +5775,10 @@ button:disabled {
 
 .fcb-character-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
 }
 
 .fcb-character-card {
   display: grid;
-  gap: 14px;
 }
 
 @media (min-width: 461px) {
@@ -5181,9 +5794,6 @@ button:disabled {
 
 .fcb-character-card-main {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .fcb-portrait {
@@ -5193,7 +5803,7 @@ button:disabled {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   border-radius: 50%;
-  background: var(--fcb-gradient-primary);
+  background: var(--fcb-primary);
 }
 
 .fcb-portrait img {
@@ -5344,7 +5954,7 @@ button:disabled {
 }
 
 .fcb-upload-list .is-rejected {
-  color: #fca5a5;
+  color: var(--fcb-danger-text);
 }
 
 /* Narrow editor container — Split View on, or a small window. Container-based (not
@@ -5375,8 +5985,7 @@ button:disabled {
 
   /* One edge under the whole stack rather than one per band — two hairlines
      put a line between the sub-tab bar and the rail, which reads as a gap.
-     A general sibling, not an adjacent one: Equipment carries its hidden
-     narrow-viewport category select between the two. */
+     The rail can follow status messages within the same stack. */
   .fcb-subtab-bar:has(~ .fcb-left-nav) {
     border-bottom-color: transparent;
   }
@@ -5395,7 +6004,7 @@ button:disabled {
     flex: 0 0 auto;
     width: auto;
     height: var(--fcb-navstrip-h);
-    padding: 0 13px;
+    padding: 0 var(--fcb-tab-inset);
     border: 0;
     border-bottom: 2px solid transparent;
     border-radius: 0;
@@ -5409,15 +6018,15 @@ button:disabled {
   }
 
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item.is-active {
-    border-color: var(--fcb-primary);
-    background: color-mix(in srgb, var(--fcb-primary) 16%, transparent);
-    color: var(--fcb-text);
+    border-color: var(--fcb-highlight);
+    box-shadow: none;
+    background: var(--fcb-selected-fill);
+    color: var(--fcb-selected-text);
   }
 
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-title {
     font-size: 0.7rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
   }
 
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-detail {
@@ -5445,8 +6054,7 @@ button:disabled {
   }
 
   .fcb-content-grid > .fcb-description-panel {
-    position: static;
-    max-height: none;
+    display: none;
   }
 }
 
@@ -5463,23 +6071,50 @@ button:disabled {
   }
 
   .fcb-content-heading {
-    align-items: stretch;
-    flex-direction: column;
+    gap: 6px;
   }
 
-  .fcb-content-heading-actions {
-    justify-content: space-between;
-    width: 100%;
+  .fcb-page-heading.fcb-content-heading h1 {
+    font-size: clamp(1rem, 5.2vw, 1.35rem);
+  }
+
+  .fcb-files-verb {
+    display: none;
+  }
+
+  .fcb-content-heading-actions .fcb-button {
+    text-transform: capitalize;
+    padding-inline: 10px;
   }
 
   .fcb-content-filters {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .fcb-content-filters > :is(:first-child, fieldset) {
+    grid-column: 1 / -1;
+  }
+
+  .fcb-content-filters :is(.fcb-input, .fcb-select, .fcb-version span) {
+    min-height: 44px;
+  }
+
 
   .fcb-file-drawer {
     width: 100vw;
     border-left: 0;
   }
+}
+
+/* Compact spell rows replace the two metadata columns with one line.
+   Let long sources wrap so the edition at the end stays visible. */
+.fcb-spell-mobile-meta {
+  display: none;
+  flex-basis: 100%;
+  color: var(--fcb-text-muted);
+  font-size: var(--dmf-type-meta, 12px);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* Split View can leave the Magic primary column narrower than the browser viewport.
@@ -5545,6 +6180,10 @@ button:disabled {
     font-weight: 700;
   }
 
+  .fcb-spell-mobile-meta {
+    display: block;
+  }
+
   [data-testid="spell-browser"]
     .fcb-mobile-list-table
     td[data-label="School"],
@@ -5570,19 +6209,6 @@ button:disabled {
    that actual inventory column rather than the outer viewport/container. */
 .fcb-inventory-action-icon {
   display: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-
-.fcb-inventory-action-glyph {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 14px;
-  text-align: center;
 }
 
 .fcb-inventory-item-header {
@@ -5659,7 +6285,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
 }
 
 .fcb-inventory-more-item {
@@ -5883,7 +6509,6 @@ button:disabled {
     color: var(--fcb-text-faint);
     font-size: 0.74rem;
     font-weight: 700;
-    letter-spacing: 0.02em;
     margin-right: 6px;
   }
 
@@ -6081,32 +6706,6 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
-  /* Narrow screens: the floating bar tightens and drops the Save word so it
-     never covers a meaningful slice of the page. */
-  .fcb-sheet-float {
-    top: 20px;
-    right: 22px;
-    gap: 3px;
-    padding: 3px;
-  }
-
-  .fcb-sheet-zoom {
-    gap: 3px;
-  }
-
-  .fcb-sheet-float .fcb-sheet-zoom-value {
-    min-width: 48px;
-    padding-right: 5px;
-    padding-left: 5px;
-  }
-
-  .fcb-sheet-float .fcb-button-primary {
-    font-size: 0;
-    gap: 0;
-    padding-right: 9px;
-    padding-left: 9px;
-  }
-
   .fcb-sheet-body {
     padding: 8px;
   }
@@ -6158,7 +6757,6 @@ button:disabled {
     padding-right: 4px;
     padding-left: 4px;
     font-size: 0.66rem;
-    letter-spacing: 0.06em;
     line-height: 1.2;
     text-align: center;
     white-space: normal;
@@ -6180,9 +6778,7 @@ button:disabled {
     min-width: 0;
     min-height: 44px;
     padding: 0 4px;
-    font-size: 0.68rem;
-    letter-spacing: 0.01em;
-    text-transform: none;
+    font-size: clamp(0.72rem, 3.35vw, 0.86rem);
   }
 
   .fcb-global-tabs .fcb-tab-character {
@@ -6292,8 +6888,16 @@ button:disabled {
     display: none;
   }
 
+  /* The main area owns the page inset. Panels use a smaller internal inset
+     and never need to add space above the first child. */
+  :root {
+    --fcb-tab-inset: var(--dmf-page-gutter);
+    --fcb-panel-pad: var(--dmf-space-12);
+    --fcb-section-gap: var(--dmf-space-12);
+  }
+
   .fcb-main {
-    padding: var(--fcb-gutter);
+    padding: var(--fcb-section-gap) var(--fcb-gutter);
   }
 
   .fcb-workspace-main {
@@ -6301,7 +6905,7 @@ button:disabled {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: none;
-    padding-bottom: var(--dmf-space-24);
+    padding-block: var(--fcb-band-gap) var(--fcb-section-gap);
     scrollbar-width: none;
   }
 
@@ -6325,7 +6929,6 @@ button:disabled {
     padding: 4px 6px calc(4px + var(--dmf-safe-area-bottom));
     border-top: 1px solid var(--fcb-border);
     background: color-mix(in srgb, var(--fcb-bg-soft) 98%, transparent);
-    box-shadow: 0 -10px 30px rgb(0 0 0 / 22%);
   }
 
   .fcb-mobile-workspace-nav button {
@@ -6343,7 +6946,6 @@ button:disabled {
     color: var(--fcb-text-faint);
     font-size: 0.66rem;
     font-weight: 650;
-    letter-spacing: 0;
   }
 
   .fcb-mobile-workspace-nav button::before {
@@ -6358,7 +6960,6 @@ button:disabled {
   }
 
   .fcb-mobile-workspace-nav button.is-active {
-    background: transparent;
     color: var(--fcb-primary-light);
   }
 
@@ -6379,18 +6980,11 @@ button:disabled {
 
   .fcb-mobile-workspace-nav button.is-active::before {
     background: var(--fcb-primary);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   }
 
   .fcb-mobile-workspace-nav svg {
     width: 21px;
     height: 21px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.65;
   }
 
   .fcb-segmented-tabs {
@@ -6415,9 +7009,7 @@ button:disabled {
     border: 0;
     border-radius: calc(var(--fcb-radius) - 3px);
     font-size: 0.72rem;
-    letter-spacing: 0;
     text-overflow: ellipsis;
-    text-transform: none;
     white-space: nowrap;
   }
 
@@ -6429,12 +7021,8 @@ button:disabled {
   }
 
   .fcb-segmented-tabs .fcb-tab.is-active {
-    background: color-mix(
-      in srgb,
-      var(--fcb-primary) 16%,
-      var(--fcb-surface)
-    );
-    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+    background: var(--fcb-selected-fill);
+    box-shadow: inset 0 -3px var(--fcb-highlight);
   }
 
   .fcb-tab-label--full {
@@ -6507,8 +7095,8 @@ button:disabled {
     z-index: auto;
     width: calc(100% + var(--fcb-gutter) + var(--fcb-gutter));
     height: var(--fcb-navstrip-h);
-    margin: 0 calc(0px - var(--fcb-gutter)) 14px;
-    padding: 0 var(--fcb-gutter);
+    margin: 0 calc(0px - var(--fcb-gutter)) var(--fcb-band-gap);
+    padding: 0;
     border-bottom: 0;
     background: transparent;
     scrollbar-width: none;
@@ -6521,47 +7109,22 @@ button:disabled {
     );
   }
 
-  .fcb-builder-layout > .fcb-left-nav .fcb-nav-item {
-    text-transform: none;
-  }
-
-  .fcb-builder-layout > .fcb-left-nav .fcb-nav-item.is-active {
-    background: transparent;
-  }
-
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-title {
     font-size: 0.72rem;
-    letter-spacing: 0;
     line-height: 1.2;
-    text-transform: none;
   }
 
-  /* One row, not a stacked label over a field. Stacked, this stand-in was
-     taller than the pill strip it replaces, which would have spent vertical
-     room to solve a horizontal problem. */
-  .fcb-mobile-category-select {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-    color: var(--fcb-text-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
+  .fcb-rule-list {
+    gap: var(--dmf-space-8);
   }
 
-  .fcb-mobile-category-select > span {
-    flex: 0 0 auto;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  .fcb-rule-trigger {
+    min-height: 44px;
+    padding: var(--dmf-space-8) var(--fcb-panel-pad);
   }
 
-  .fcb-mobile-category-select > .fcb-select {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .fcb-mobile-category-select + .fcb-left-nav {
-    display: none;
+  .fcb-rule-options {
+    padding: var(--fcb-panel-pad);
   }
 
   /* `flex: 1 1 100%` on the row, and `width: 100%` on the field beside it,
@@ -6603,8 +7166,10 @@ button:disabled {
     display: none;
   }
 
-  .fcb-description-panel .fcb-panel-body {
-    padding: 14px 2px 0;
+  /* In the stacked layout the parent grid already separates the details.
+     Leave a small inset only where there's a visible dividing line. */
+  .fcb-builder-layout .fcb-description-panel .fcb-panel-body {
+    padding: var(--dmf-space-8) 0 0;
   }
 
   .fcb-description-panel {
@@ -6628,7 +7193,6 @@ button:disabled {
     max-width: calc(100% - 20px);
     justify-content: center;
     margin: 10px auto;
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--fcb-bg) 38%, transparent);
   }
 
   .fcb-description-panel .fcb-empty-copy {
@@ -6700,6 +7264,10 @@ button:disabled {
     font-weight: 700;
   }
 
+  .fcb-spell-mobile-meta {
+    display: block;
+  }
+
   [data-testid="spell-browser"]
     .fcb-mobile-list-table
     td[data-label="School"],
@@ -6709,34 +7277,23 @@ button:disabled {
     display: none;
   }
 
-  .fcb-spell-mobile-meta {
-    display: block;
-    flex-basis: 100%;
-    overflow: hidden;
-    color: var(--fcb-text-faint);
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .fcb-magic-stack > * + * {
     margin-top: 10px !important;
   }
 
   .fcb-magic-choices > .fcb-panel-header {
     align-items: center;
-    padding: 10px 12px;
+    padding-block: 10px;
   }
 
   .fcb-magic-choices > .fcb-panel-body,
   .fcb-magic-choices .fcb-rule-options {
-    padding: 10px;
+    padding-block: 10px;
   }
 
   .fcb-magic-choices .fcb-rule-trigger {
     gap: 8px;
-    padding: 10px;
+    padding-block: 10px;
   }
 
   .fcb-rule-selected {
@@ -6760,18 +7317,7 @@ button:disabled {
   }
 
   .fcb-character-list {
-    min-height: 560px;
-  }
-
-  .fcb-character-list-heading {
-    gap: 18px;
-    padding: 4px 0 22px;
-  }
-
-  .fcb-character-list-heading h1,
-  .fcb-content-heading h1,
-  .fcb-homebrew-heading h1 {
-    font-size: 1.75rem;
+    min-height: 0;
   }
 
   .fcb-character-create-form {
@@ -6779,31 +7325,18 @@ button:disabled {
     gap: 12px;
   }
 
-  .fcb-character-create-form .fcb-input {
+  .fcb-character-create-form > :is(label, fieldset) {
     grid-column: 1 / -1;
   }
 
   .fcb-character-create-form .fcb-input,
+  .fcb-character-create-form .fcb-version span,
   .fcb-character-create-form .fcb-button {
     min-height: 48px;
   }
 
-  .fcb-character-empty {
-    min-height: 230px;
-    padding: 22px 8px 30px;
-  }
-
-  .fcb-character-empty-mark {
-    width: 112px;
-    height: 112px;
-  }
-
-  .fcb-character-empty-mark .dmf-logo__icon {
-    width: 78px;
-    height: 78px;
-  }
-
   .fcb-ability-methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 10px;
   }
@@ -6823,142 +7356,16 @@ button:disabled {
 
   .fcb-roll-controls {
     align-items: stretch;
-    flex-direction: column;
-  }
-
-  .fcb-roll-pool {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    width: 100%;
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
   }
 
-  .fcb-roll-pool .fcb-meta-pill {
-    min-width: 0;
-    padding: 4px 2px;
-    justify-content: center;
-    font-size: 0.62rem;
-    white-space: nowrap;
-  }
-
-  .fcb-ability-grid {
-    gap: 0;
-  }
-
-  .fcb-ability-row,
-  .fcb-ability-grid.has-point-cost .fcb-ability-row {
-    grid-template-columns:
-      minmax(74px, 1fr) minmax(60px, 0.72fr) minmax(66px, 0.8fr)
-      34px;
-    align-items: center;
-    gap: 5px 8px;
-    padding: 9px 0;
-    border-top: 1px solid var(--fcb-border-soft);
-  }
-
-  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-row {
-    grid-template-columns: minmax(82px, 1fr) minmax(66px, 0.8fr) minmax(
-        70px,
-        0.85fr
-      );
-  }
-
-  .fcb-ability-row-header,
-  .fcb-ability-grid.has-point-cost .fcb-ability-row-header {
-    padding: 0 0 6px;
-    border-top: 0;
-    font-size: 0.58rem;
-    letter-spacing: 0.05em;
-  }
-
-  .fcb-ability-column-name,
-  .fcb-ability-name {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .fcb-ability-column-score {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .fcb-ability-row > .fcb-input {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
-  .fcb-ability-column-bonus {
-    display: none;
-  }
-
-  .fcb-ability-column-total {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .fcb-ability-preview {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
-
-  .fcb-ability-column-cost {
-    grid-column: 4;
-    grid-row: 1;
-  }
-
-  .fcb-ability-cost {
-    grid-column: 4;
-    grid-row: 1 / span 2;
-    padding-top: 0;
-  }
-
-  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-column-cost,
-  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-cost {
-    display: none;
-  }
-
-  .fcb-ability-bonus {
-    grid-column: 1;
-    grid-row: 2;
-    display: block;
-    min-height: 14px;
-  }
-
-  .fcb-ability-source-list {
-    display: block;
-    overflow: hidden;
-    font-size: 0.58rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .fcb-ability-bonus > .fcb-meta-pill {
-    display: none;
-  }
-
-  .fcb-ability-name {
-    gap: 0;
-  }
-
-  .fcb-ability-name strong {
+  .fcb-roll-controls .fcb-select,
+  .fcb-roll-controls .fcb-button {
     font-size: 0.78rem;
-  }
-
-  .fcb-ability-name span {
-    display: none;
-  }
-
-  .fcb-ability-row .fcb-input,
-  .fcb-ability-preview {
+    padding-inline: 6px;
     min-height: 40px;
-  }
-
-  .fcb-ability-label-full {
-    display: none;
-  }
-
-  .fcb-ability-label-compact {
-    display: inline;
   }
 
   /* No blanket `.fcb-toolbar { flex-wrap: nowrap }` here. It used to force
@@ -6972,16 +7379,8 @@ button:disabled {
 }
 
 @media (max-width: 460px) {
-  .fcb-character-list-heading {
-    gap: 12px;
-    padding-bottom: 18px;
-  }
-
-  .fcb-character-list-heading h1,
-  .fcb-content-heading h1,
-  .fcb-homebrew-heading h1 {
-    font-size: 1.3rem;
-    line-height: 1.15;
+  .fcb-character-create-form .fcb-button {
+    gap: 4px;
   }
 
   .fcb-character-grid {
@@ -7047,15 +7446,7 @@ button:disabled {
   .fcb-secondary-tabs .fcb-tab,
   .fcb-spell-level-tab,
   .fcb-mode-button,
-  .fcb-subtab-action,
   .fcb-export-menu-item {
-    min-height: var(--dmf-control-height-lg);
-  }
-
-  .fcb-sheet-float .fcb-sheet-zoom-button {
-    width: var(--dmf-control-height-lg);
-    min-width: var(--dmf-control-height-lg);
-    height: var(--dmf-control-height-lg);
     min-height: var(--dmf-control-height-lg);
   }
 
@@ -7074,6 +7465,227 @@ button:disabled {
   }
 }
 
+@media (max-width: 370px) {
+  /* Fit the fixed labels in every theme. Only the player-supplied name
+     may need an ellipsis. */
+  .fcb-global-tabs:has(.fcb-tab-character) .fcb-tab:not(.fcb-tab-character) {
+    flex: 0 0 auto;
+    padding-inline: 3px;
+  }
+
+  .fcb-mobile-workspace-nav {
+    grid-template-columns: 0.9fr 0.95fr 1.34fr 1.08fr 0.82fr 0.91fr;
+    padding-inline: 2px;
+  }
+
+  .fcb-topbar-inner {
+    --fcb-topbar-group-gap: 2px;
+    column-gap: 3px;
+  }
+
+  .fcb-topbar-actions:not(:empty) + .fcb-topbar-utilities::before,
+  .fcb-topbar-divider {
+    display: none;
+  }
+
+  .fcb-app-shell--workspace .fcb-topbar-actions:not(:empty) + .fcb-topbar-utilities {
+    margin-left: 0;
+  }
+}
+
+/* Keep the utilities next to the brand on small phones, including when
+   manual save adds a control. Leave the extra height for touch targets. */
+@media (max-width: 460px) {
+  .fcb-topbar--workspace .fcb-topbar-inner {
+    --fcb-topbar-group-gap: 2px;
+    --action-width: clamp(32px, (100vw - 88px) / 7, 40px);
+    column-gap: 3px;
+  }
+
+  .fcb-topbar--workspace .fcb-topbar-inner:has(.fcb-manual-save-button) {
+    --action-width: clamp(28px, (100vw - 90px) / 8, 38px);
+  }
+
+  .fcb-topbar--workspace :is(.fcb-level-up-button, .fcb-manual-undo-button, .fcb-manual-save-button, .fcb-topbar-utility) {
+    width: var(--action-width);
+    min-width: 0;
+    height: 40px;
+  }
+
+  .fcb-topbar--workspace .fcb-topbar-utilities::before,
+  .fcb-topbar--workspace .fcb-topbar-divider {
+    display: none;
+  }
+
+  .fcb-app-shell--workspace .fcb-topbar-actions:not(:empty) + .fcb-topbar-utilities {
+    margin-left: 0;
+  }
+}
+
+.fcb-ability-grid .fcb-ability-row:has(.fcb-ability-bonus.is-empty) .fcb-ability-name {
+  align-self: center;
+}
+
+/* The score editor can be narrow in desktop split view too. */
+@container scores (max-width: 480px) {
+  .fcb-ability-bonus.is-empty {
+    display: none;
+  }
+
+  .fcb-ability-row,
+  .fcb-ability-grid.has-point-cost .fcb-ability-row {
+    grid-template-columns:
+      minmax(76px, 1fr) minmax(110px, 1.15fr) minmax(56px, 0.75fr) 30px;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 9px 0;
+    border-top: 1px solid var(--fcb-border-soft);
+  }
+
+  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-row {
+    grid-template-columns: minmax(82px, 1fr) minmax(100px, 1fr) minmax(
+        70px,
+        0.85fr
+      );
+  }
+
+  .fcb-ability-row-header,
+  .fcb-ability-grid.has-point-cost .fcb-ability-row-header {
+    padding: 0 0 6px;
+    border-top: 0;
+    font-size: 0.58rem;
+  }
+
+  .fcb-ability-column-name,
+  .fcb-ability-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .fcb-ability-column-score {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .fcb-ability-row > .fcb-input,
+  .fcb-score-stepper {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .fcb-ability-column-bonus {
+    display: none;
+  }
+
+  .fcb-ability-column-total {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .fcb-ability-preview {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .fcb-ability-column-cost {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .fcb-ability-cost {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    padding-top: 0;
+  }
+
+  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-column-cost,
+  .fcb-ability-grid:not(.has-point-cost) .fcb-ability-cost {
+    display: none;
+  }
+
+  .fcb-ability-bonus {
+    grid-column: 1;
+    grid-row: 2;
+    display: block;
+    min-height: 14px;
+  }
+
+  .fcb-ability-source-list {
+    display: block;
+    overflow: hidden;
+    font-size: 0.58rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fcb-ability-bonus > .fcb-meta-pill {
+    display: none;
+  }
+
+  .fcb-ability-name {
+    gap: 0;
+  }
+
+  .fcb-ability-name strong {
+    font-size: 0.78rem;
+  }
+
+  .fcb-ability-name > span:not(.fcb-rolled-dice) {
+    display: none;
+  }
+
+  .fcb-ability-row .fcb-input,
+  .fcb-ability-preview {
+    min-height: 40px;
+  }
+
+  .fcb-ability-label-full {
+    display: none;
+  }
+
+  .fcb-ability-label-compact {
+    display: inline;
+  }
+
+  .fcb-ability-row:has(.fcb-ability-bonus.is-empty) .fcb-ability-name {
+    grid-row: 1 / span 2;
+  }
+
+  .fcb-ability-column-score,
+  .fcb-ability-column-total,
+  .fcb-ability-column-cost {
+    text-align: center;
+  }
+}
+
+@container scores (max-width: 358px) {
+  .fcb-ability-grid.has-point-cost .fcb-ability-row {
+    grid-template-columns: minmax(0, 1fr) minmax(94px, 1.25fr) 55px 26px;
+    column-gap: 4px;
+  }
+
+  .fcb-ability-preview {
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+}
+
+@container scores (max-width: 284px) {
+  .fcb-ability-grid.has-point-cost .fcb-ability-name strong {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .fcb-ability-grid.has-point-cost .fcb-ability-name > span {
+    display: inline;
+    color: var(--fcb-text);
+    font-weight: 700;
+  }
+}
+
 /* --- Boot splash (engine + rules content load in a Web Worker) --- */
 .fcb-boot-splash {
   position: fixed;
@@ -7083,19 +7695,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(
-      120% 90% at 50% 0%,
-      color-mix(in srgb, var(--fcb-primary) 16%, transparent) 0%,
-      transparent 60%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--fcb-bg-soft) 98%, transparent) 0%,
-      color-mix(in srgb, var(--fcb-bg) 99%, transparent) 100%
-    );
-  /* No backdrop-blur: the gradient above is ~opaque so the blur was invisible, but it
-     composited the splash and fuzzed the loading text on fractional-DPR displays. */
+  background: var(--fcb-bg);
   animation: fcb-boot-fade 200ms ease both;
 }
 
@@ -7140,13 +7740,6 @@ button:disabled {
     box-shadow: 0 0 28px
       color-mix(in srgb, var(--fcb-primary) 42%, transparent);
   }
-}
-
-.fcb-boot-title {
-  margin: 14px 0 4px;
-  font-size: 1.4rem;
-  letter-spacing: 0.06em;
-  color: var(--fcb-text);
 }
 
 .fcb-boot-sub {
@@ -7259,7 +7852,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: 999px;
   background: color-mix(in srgb, var(--fcb-surface) 94%, transparent);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text-muted);
   font-size: 0.82rem;
   animation: fcb-boot-fade 200ms ease both;
@@ -7301,13 +7894,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius-lg);
   background:
-    radial-gradient(
-      100% 120% at 0% 0%,
-      color-mix(in srgb, var(--fcb-primary) 12%, transparent),
-      transparent 58%
-    ),
     var(--fcb-surface);
-  box-shadow: var(--fcb-shadow-soft);
 }
 
 .fcb-character-loading-heading {
@@ -7316,11 +7903,9 @@ button:disabled {
 }
 
 .fcb-character-loading-kicker {
-  color: var(--fcb-amber);
-  font-size: 0.7rem;
+  color: var(--fcb-text-muted);
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
 }
 
 .fcb-character-loading h2 {
@@ -7345,12 +7930,7 @@ button:disabled {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--fcb-primary) 76%, white),
-    var(--fcb-amber)
-  );
-  box-shadow: 0 0 18px color-mix(in srgb, var(--fcb-amber) 38%, transparent);
+  background: var(--fcb-primary);
   transition: width 180ms ease-out;
 }
 
@@ -7435,7 +8015,7 @@ button:disabled {
   position: fixed;
   right: 18px;
   bottom: 64px; /* clears the background-content boot pill */
-  z-index: 95;
+  z-index: 38; /* above sticky chrome (30–35), below drawers (40) and modals (50) */
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -7455,7 +8035,7 @@ button:disabled {
   border: 1px solid color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-surface) 96%, transparent);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text);
   font-size: 0.84rem;
   animation: fcb-toast-in 180ms ease both;
@@ -7507,7 +8087,6 @@ button:disabled {
   flex: 0 0 auto;
   border-radius: 999px;
   background: var(--fcb-cyan);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--fcb-cyan) 16%, transparent);
 }
 
 .fcb-fast-start-notice.is-building .fcb-fast-start-notice-dot {
@@ -7516,8 +8095,6 @@ button:disabled {
 
 .fcb-fast-start-notice.is-error .fcb-fast-start-notice-dot {
   background: var(--fcb-red);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--fcb-red) 16%, transparent);
 }
 
 @keyframes fcb-fast-start-pulse {
@@ -7560,10 +8137,10 @@ button:disabled {
   align-items: center;
   margin-left: 8px;
   padding: 1px 6px;
-  border: 1px solid rgba(111, 141, 87, 0.55);
+  border: 1px solid var(--fcb-success-border);
   border-radius: 999px;
-  background: rgba(95, 127, 85, 0.16);
-  color: #a7c48f;
+  background: var(--fcb-success-bg);
+  color: var(--fcb-success-text);
   font-size: 0.68rem;
   font-weight: 800;
   white-space: nowrap;
@@ -7591,12 +8168,55 @@ button:disabled {
 /* pdf.js canvas viewer: a scrollable stack of page canvases. Scroll lives on this container
    so regenerations (which only swap the canvas children) preserve the reader's position. */
 .fcb-pdf-canvas {
+  position: relative;
   display: block;
   width: 100%;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   background: var(--fcb-surface);
+}
+
+@media (max-width: 820px) {
+  .fcb-workspace-main:has(.fcb-editor-pane--sheet) {
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+
+  .fcb-workspace-content:has(.fcb-editor-pane--sheet),
+  .fcb-editor-pane--sheet,
+  .fcb-sheet-tab {
+    height: 100%;
+  }
+
+  .fcb-sheet-tab {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@container fcb-pane (max-width: 490px) {
+  .fcb-sheet-tools {
+    padding: 4px;
+    gap: 2px;
+  }
+
+  .fcb-sheet-tools .fcb-button-primary span {
+    display: none;
+  }
+
+  .fcb-sheet-tools :is(button, a, select) {
+    min-height: 44px;
+    padding-inline: 3px;
+  }
+
+  .fcb-sheet-tools :is(.fcb-icon-button, .fcb-button-primary) {
+    width: clamp(35px, 12cqi, 44px);
+  }
+
+  .fcb-sheet-zoom {
+    gap: 0;
+  }
 }
 
 .fcb-sheet-tab {
@@ -7630,6 +8250,7 @@ button:disabled {
 
 .fcb-pdf-canvas .fcb-pdf-page {
   display: block;
+  max-width: none;
   width: 100%;
   height: auto;
   margin: 0 auto 10px;
@@ -7660,8 +8281,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-surface) 88%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text-faint);
   font-size: 0.76rem;
 }
@@ -7676,23 +8296,10 @@ button:disabled {
 
 /* ---------- MAGIC tab: spell-level tabs, grey-out states, companion stat block ---------- */
 
-/* The level pills and, when there are no spell facts to sit opposite, the
-   pick count — one row rather than the count floating on its own above. */
-.fcb-spell-level-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .fcb-spell-level-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 12px;
-}
-
-/* The pills already carry the row's bottom margin. */
-.fcb-spell-level-row > .fcb-spell-browser-status {
   margin-bottom: 12px;
 }
 
@@ -7703,10 +8310,8 @@ button:disabled {
   border-radius: 999px;
   background: transparent;
   color: var(--fcb-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
   transition:
     color var(--fcb-transition),
@@ -7743,10 +8348,8 @@ button:disabled {
   align-self: center;
   padding: 0 4px;
   color: var(--fcb-text-faint);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -7789,7 +8392,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -7800,9 +8402,9 @@ button:disabled {
 }
 
 .fcb-cast-badge[data-cast="reaction"] {
-  border-color: rgba(111, 141, 87, 0.6);
-  background: rgba(111, 141, 87, 0.16);
-  color: #a9c58c;
+  border-color: var(--fcb-success-border);
+  background: var(--fcb-success-bg);
+  color: var(--fcb-success-text);
 }
 
 .fcb-cast-badge[data-cast="long"] {
@@ -7887,20 +8489,6 @@ button:disabled {
   flex: 0 0 auto;
 }
 
-.fcb-spell-mobile-meta {
-  display: none;
-}
-
-.fcb-spell-level-heading {
-  margin: 0;
-  padding: 10px 14px 6px;
-  color: var(--fcb-text-faint);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 /* Companion stat block: the six-ability strip. */
 /* The portrait anchors the identity block, so the name and its subtitle sit
    beside it rather than above the stat block. */
@@ -7983,14 +8571,13 @@ button:disabled {
   text-align: center;
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
-  background: rgba(148, 163, 184, 0.05);
+  background: var(--fcb-stripe);
 }
 
 .fcb-companion-ability-name {
   color: var(--fcb-text-faint);
   font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
 }
 
 .fcb-companion-ability-score {
@@ -8135,27 +8722,116 @@ button:disabled {
   opacity: 0.6;
 }
 
-/* Desktop workspace overrides live last so the older document-layout rules above cannot
-   reintroduce sticky or nested vertical scroll owners. */
-.fcb-global-equipment-search {
-  position: relative;
+/* Switching lists stays in the equipment panel. Filtering never adds a
+   section rail or takes another row from the description pane. */
+.fcb-equipment-catalog {
+  container-type: inline-size;
 }
 
-/* The search band: the search box takes the width, the Custom item button sits beside it. */
-.fcb-equipment-search {
+.fcb-equipment-header,
+.fcb-equipment-views {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.fcb-equipment-search > .fcb-global-equipment-search {
-  flex: 1 1 auto;
+  align-items: stretch;
   min-width: 0;
 }
 
-.fcb-equipment-custom-button {
-  flex: 0 0 auto;
+.fcb-equipment-header {
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--dmf-space-8);
+  background: var(--fcb-heading-bg);
+  border-bottom: 1px solid var(--fcb-border-soft);
+}
+
+.fcb-equipment-views .fcb-tab {
+  min-height: 46px;
+  padding: 0 var(--fcb-panel-pad);
+  font: 600 1rem/1.2 var(--dmf-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-equipment-views .fcb-tab.is-active {
+  background: var(--fcb-selected-fill);
+}
+
+.fcb-equipment-header > .fcb-toolbar {
+  padding: var(--dmf-space-4) var(--fcb-panel-pad);
+}
+
+.fcb-equipment-header .fcb-equipment-custom-button {
+  margin-right: var(--dmf-space-8);
+  padding-inline: var(--dmf-space-8);
   white-space: nowrap;
+  color: var(--fcb-highlight);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+@container (max-width: 420px) {
+  .fcb-equipment-views .fcb-tab {
+    padding-inline: var(--dmf-space-8);
+    font-size: 0.875rem;
+  }
+
+  .fcb-equipment-header .fcb-equipment-custom-button {
+    font-size: 0.8125rem;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+
+.fcb-scoped-search,
+.fcb-scope-row {
+  display: flex;
+  align-items: center;
+  gap: var(--dmf-space-8);
+  margin-bottom: var(--dmf-space-8);
+}
+.fcb-scoped-search > .fcb-library-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fcb-list-scope {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.fcb-scoped-search > .fcb-list-scope {
+  flex: 0 0 min(52%, 14rem);
+  width: 0;
+  padding-inline: var(--dmf-space-8) var(--dmf-space-4);
+}
+
+@container (max-width: 350px) {
+  .fcb-equipment-header {
+    column-gap: var(--dmf-space-4);
+  }
+
+  .fcb-equipment-views .fcb-tab {
+    font-size: 0.8125rem;
+  }
+
+  .fcb-custom-item-suffix {
+    display: none;
+  }
+}
+
+.fcb-scope-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.fcb-scope-row .fcb-list-scope {
+  flex: 1 1 12rem;
+}
+.fcb-single-scope {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fcb-panel-header .fcb-list-scope {
+  flex: 0 1 12rem;
 }
 
 /* The quick "Add a simple item" line above the inventory table. */
@@ -8184,99 +8860,172 @@ button:disabled {
   margin-top: 2px;
 }
 
-.fcb-global-equipment-results {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 6px);
-  right: 0;
-  left: 0;
-  max-height: min(420px, 60vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--fcb-border);
-  border-radius: var(--fcb-radius);
-  background: var(--fcb-surface-2);
-  box-shadow: var(--fcb-shadow);
-  scrollbar-color: var(--fcb-border) transparent;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
+.fcb-list-filters {
+  flex: none;
+  container-type: inline-size;
 }
 
-.fcb-global-equipment-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.fcb-list-filters .fcb-content-summary {
+  margin: 0 0 8px;
+  gap: 4px;
 }
 
-.fcb-global-equipment-result {
+.fcb-list-filters .fcb-content-summary [role="status"] {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-list-filters .fcb-filter-toggle {
+  background: transparent;
+  color: var(--fcb-text);
+  gap: 6px;
+  padding: 4px 8px;
+  border-color: var(--fcb-border);
+}
+
+.fcb-list-filters .fcb-filter-toggle[aria-expanded="true"] {
+  color: var(--fcb-selected-text);
+  background: var(--fcb-selected-fill);
+  border-color: var(--fcb-highlight);
+}
+
+.fcb-filter-toggle[aria-expanded="true"] .fcb-icon:last-child {
+  transform: rotate(180deg);
+}
+
+.fcb-list-filters .fcb-filter-toggle strong {
+  padding: 0 5px;
+  font-size: var(--dmf-type-meta, 12px);
+  color: var(--fcb-primary-light);
+  background: var(--fcb-well);
+  border-radius: 4px;
+}
+
+.fcb-equipment-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+  gap: 8px;
+  align-items: end;
+  padding: 0 0 12px;
+}
+
+.fcb-equipment-filters label {
   min-width: 0;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--fcb-border-soft);
 }
 
-.fcb-global-equipment-result:last-child {
-  border-bottom: 0;
+.fcb-equipment-filters .fcb-input {
+  height: var(--dmf-control-height, 40px);
+  margin: 4px 0 0;
+  font-size: var(--dmf-type-control, 14px);
+  font-weight: 400;
 }
 
-.fcb-global-equipment-result:focus-within,
-.fcb-global-equipment-result:hover {
+.fcb-list-filters .fcb-spell-filter-row {
+  margin-bottom: 12px;
+}
+
+.fcb-equipment-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: var(--dmf-type-meta, 12px);
+  font-variant-numeric: tabular-nums;
+  color: var(--fcb-text-muted);
+}
+
+.fcb-equipment-results td {
+  overflow-wrap: anywhere;
+}
+
+.fcb-equipment-results .fcb-mobile-list-table tr:hover td {
+  background: transparent;
+}
+
+.fcb-equipment-results .fcb-mobile-list-table tr:hover:not(.fcb-row-inspected) {
   background: var(--fcb-control-hover);
 }
 
-.fcb-global-equipment-copy {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
-.fcb-global-equipment-name {
-  min-width: 0;
-  text-align: left;
-}
-
-.fcb-global-equipment-source {
-  overflow: hidden;
-  color: var(--fcb-text-muted);
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
+.fcb-equipment-results .fcb-mobile-list-actions {
   white-space: nowrap;
 }
 
-.fcb-global-equipment-actions {
-  display: inline-flex;
+.fcb-inventory-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
   align-items: center;
-  gap: 6px;
 }
 
-.fcb-global-equipment-status,
-.fcb-global-equipment-limit {
-  margin: 0;
-  padding: 12px;
-  color: var(--fcb-text-muted);
-  font-size: 0.82rem;
+.fcb-inventory-tools .fcb-library-search {
+  flex: 1;
+  min-width: 0;
 }
 
-.fcb-global-equipment-limit {
-  border-top: 1px solid var(--fcb-border-soft);
+.fcb-inventory-tools .fcb-add-action[aria-expanded="true"] {
+  color: var(--fcb-selected-text);
+  background: var(--fcb-selected-fill);
+  border-color: var(--fcb-highlight);
+}
+
+.fcb-inventory-tools .fcb-add-action[aria-expanded="true"] .fcb-icon {
+  transform: rotate(45deg);
+}
+
+.fcb-inventory-tools strong {
+  color: var(--fcb-primary-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-inventory-quick-gear[hidden] {
+  display: none;
+}
+
+@container (max-width: 305px) {
+  .fcb-equipment-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fcb-list-filters .fcb-content-summary .fcb-button {
+    gap: 3px;
+    padding-inline: 4px;
+    font-size: var(--dmf-type-body, 13px);
+  }
 }
 
 @media (max-width: 460px) {
-  .fcb-global-equipment-results {
-    max-height: min(360px, 55vh);
+  .fcb-equipment-pager .fcb-button {
+    padding-inline: 7px;
   }
 
-  .fcb-global-equipment-result {
-    gap: 8px;
-    padding: 10px;
+  .fcb-equipment-header .fcb-add-action {
+    gap: 3px;
+    padding: 4px;
+    border-color: transparent;
   }
 
-  .fcb-global-equipment-actions {
-    gap: 4px;
+  .fcb-scoped-search input.fcb-input,
+  .fcb-inventory-tools input.fcb-input {
+    font-size: var(--dmf-type-control, 14px);
+    padding-right: 4px;
+  }
+
+  .fcb-equipment-results .fcb-mobile-list-table td[data-label="Source"]::before {
+    content: none;
+  }
+
+  .fcb-equipment-results .fcb-mobile-list-actions .fcb-add-action {
+    padding: 0;
+    width: 38px;
+    min-height: 38px;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .fcb-equipment-results .fcb-add-action .fcb-icon {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -8302,7 +9051,7 @@ button:disabled {
   flex: 1 1 auto;
   min-width: 0;
   gap: 4px;
-  padding: 6px var(--fcb-gutter) 4px;
+  padding-block: 6px 4px;
 }
 
 .fcb-play-vitals-row,
@@ -8317,7 +9066,28 @@ button:disabled {
 }
 
 .fcb-play-vitals-row {
-  gap: 8px 18px;
+  gap: 8px 12px;
+}
+
+@media (min-width: 821px) {
+  .fcb-play-vitals-row .fcb-button,
+  .fcb-play-vitals-row .fcb-play-mode {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+
+  .fcb-play-primary .fcb-section-count {
+    display: none;
+  }
+}
+
+.fcb-play-recent .fcb-play-log {
+  margin-top: 12px;
+}
+
+.fcb-play-recent .fcb-play-log li strong {
+  color: var(--fcb-primary-light);
+  font-size: var(--dmf-type-total, 22px);
 }
 
 .fcb-play-vitals-actions {
@@ -8410,6 +9180,31 @@ button:disabled {
   scrollbar-width: none;
 }
 
+.fcb-play-hp .fcb-field-label,
+.fcb-play-status > span:not(.fcb-play-status-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 8px;
+}
+
+.fcb-play-status .fcb-icon,
+.fcb-play-training,
+.fcb-play-ability .fcb-icon,
+.fcb-play-result-total {
+  color: var(--fcb-primary-light);
+}
+
+.fcb-play-training {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.fcb-play-status .fcb-invalid-amount {
+  color: var(--fcb-danger-text);
+}
+
 .fcb-play-status::-webkit-scrollbar {
   display: none;
 }
@@ -8457,14 +9252,24 @@ button:disabled {
   top: calc(100% + 4px);
   right: var(--fcb-gutter);
   z-index: 40;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   width: min(36rem, calc(100% - 2 * var(--fcb-gutter)));
-  gap: 12px;
-  padding: 14px;
+  max-height: min(55dvh, 30rem);
+  overflow: hidden;
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
   box-shadow: var(--fcb-shadow);
+}
+
+.fcb-play-popover-body {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .fcb-play-popover-row {
@@ -8595,19 +9400,64 @@ button:disabled {
 }
 
 .fcb-play-slots .fcb-resource-pip {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+}
+
+.fcb-play-slot-row strong,
+.fcb-resource-pips strong {
+  color: var(--fcb-primary-light);
+  font-size: var(--dmf-type-control, 14px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fcb-section-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
+  font-size: var(--dmf-type-meta, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-nav-item.is-active .fcb-section-count {
+  background: var(--fcb-heading-bg);
+  color: var(--fcb-primary-light);
 }
 
 .fcb-play-abilities {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 8px;
+  gap: 4px;
 }
 
 .fcb-play-ability {
   display: grid;
-  gap: 4px;
+  align-items: center;
+  grid-template-columns: minmax(7rem, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fcb-play-ability .fcb-button {
+  min-height: 34px;
+  padding: 4px;
+  background: var(--fcb-heading-bg);
+  border-radius: var(--fcb-control-radius);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-play-column-labels {
+  font-size: var(--dmf-type-meta, 12px);
+  color: var(--fcb-text-muted);
+  padding-bottom: 2px;
+}
+
+.fcb-play-column-labels span:not(:first-child) {
+  text-align: center;
 }
 
 .fcb-play-skills {
@@ -8644,7 +9494,7 @@ button:disabled {
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 var(--fcb-panel-pad);
   border-top: 1px solid var(--fcb-border-soft);
   background: var(--fcb-bg-soft);
 }
@@ -8691,7 +9541,12 @@ button:disabled {
 }
 
 .fcb-play-applied {
-  color: var(--fcb-success-text);
+  color: var(--fcb-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-play s {
+  color: var(--fcb-text-faint);
 }
 
 .fcb-play-rollbar .fcb-icon-button {
@@ -8703,26 +9558,26 @@ button:disabled {
   padding: 0;
 }
 
-/* Opens upwards from the bar, over the list. */
-.fcb-play-history {
-  top: auto;
-  right: 12px;
-  bottom: calc(100% + 4px);
-  width: min(26rem, calc(100% - 24px));
+.fcb-play-rollbar .fcb-icon-button[aria-haspopup] {
+  position: relative;
 }
 
-.fcb-play-history .fcb-field-label {
-  margin-right: auto;
-}
-
-.fcb-play-log {
-  max-height: 16rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.fcb-roll-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  padding: 1px 4px;
+  border-radius: 10px;
+  background: var(--fcb-selected-fill);
+  color: var(--fcb-selected-text);
+  font-size: var(--dmf-type-badge, 11px);
 }
 
 .fcb-play-log li {
   display: flex;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--fcb-border-soft);
   align-items: baseline;
   gap: 10px;
   font-size: 0.8125rem;
@@ -8827,7 +9682,52 @@ button:disabled {
   }
 
   .fcb-play-mode {
-    min-width: 3.5rem;
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+
+  .fcb-play-hp {
+    min-width: 0;
+  }
+
+  .fcb-play-hp-value {
+    flex-wrap: wrap;
+    gap: 0 4px;
+  }
+
+  .fcb-play-vitals-actions .fcb-button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .fcb-play .fcb-nav-item-title .fcb-section-count {
+    display: none;
+  }
+
+  .fcb-workspace:has(.fcb-play) .fcb-toast-stack {
+    bottom: calc(var(--fcb-mobile-nav-h) + var(--fcb-play-rollbar-h) + var(--dmf-safe-area-bottom, 0px));
+  }
+
+  .fcb-workspace-main:has(.fcb-editor-pane--play) {
+    padding-bottom: 0;
+    scroll-padding-bottom: var(--fcb-play-rollbar-h);
+  }
+
+  .fcb-play-primary {
+    overflow: clip;
+  }
+
+  .fcb-play-scroll {
+    padding-block: 10px;
+  }
+
+  .fcb-play-rollbar .fcb-icon-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .fcb-play-result {
+    gap: 6px;
   }
 
   /* The page scrolls here, so the latest roll rides the bottom of the screen. */
@@ -8879,8 +9779,15 @@ button:disabled {
     flex: 0 0 auto;
   }
 
+  /* The tab buttons already pad their labels. Align their active backgrounds
+     and underlines with the horizontal section strip below them. */
   .fcb-app-shell--workspace .fcb-subbar-inner {
     flex-wrap: nowrap;
+    padding-left: 0;
+  }
+
+  .fcb-workspace-content .fcb-workspace-tab > .fcb-subtab-bar:has(> .fcb-secondary-tabs) {
+    padding-left: 0;
   }
 
   .fcb-app-shell--library .fcb-library-main {
@@ -9016,17 +9923,14 @@ button:disabled {
   }
 
   .fcb-build-tab .fcb-builder-layout,
-  .fcb-equipment-tab .fcb-builder-layout,
   .fcb-build-tab .fcb-builder-grid,
-  .fcb-equipment-tab .fcb-builder-grid,
   .fcb-magic-layout .fcb-two-panel-grid,
   .fcb-manage-layout .fcb-two-panel-grid {
     height: 100%;
     align-items: stretch;
   }
 
-  .fcb-build-tab .fcb-builder-grid > .fcb-panel,
-  .fcb-equipment-tab .fcb-builder-grid > .fcb-editor-primary {
+  .fcb-build-tab .fcb-builder-grid > .fcb-panel {
     min-height: 0;
   }
 
@@ -9097,7 +10001,7 @@ button:disabled {
   /* Additional features follows the inventory model: the Manage wrapper stops
      scrolling and clips, the grid takes its height, the panel clips to its
      radius, and only the feature list inside the body scrolls — so the search
-     and the category tabs stay at the top while the list moves under them. */
+     and the category filter stay at the top while the list moves under them. */
   .fcb-manage-content > .fcb-manage-single-primary.fcb-manage-features-primary {
     display: flex;
     min-height: 0;
@@ -9169,10 +10073,6 @@ button:disabled {
   .fcb-equipment-search {
     position: static;
     flex: 0 0 auto;
-    margin: -16px -16px 12px;
-    padding: 16px;
-    border-bottom: 1px solid var(--fcb-border-soft);
-    background: var(--fcb-surface);
   }
 
   .fcb-equipment-search .fcb-input {
@@ -9183,17 +10083,18 @@ button:disabled {
     flex: 1 1 auto;
   }
 
+  .fcb-equipment-catalog .fcb-equipment-filters {
+    max-height: 22dvh;
+    overflow-y: auto;
+    padding: 2px 4px 10px;
+  }
+
   /* The header no longer scrolls with the rows, so the sticky column heads
      pin to the top of the list's own scroll region. */
   .fcb-equipment-catalog .fcb-table th {
     top: 0;
   }
 
-  .fcb-equipment-category-nav {
-    position: static;
-    top: auto;
-    overflow-x: visible;
-  }
 
   /* The rail, in every tab that has one. This was a list of three tab names,
      which is why adding a fourth rail meant remembering to extend it. */
@@ -9205,29 +10106,13 @@ button:disabled {
     overflow-y: hidden;
   }
 
-  .fcb-spell-point-table-wrap,
   .fcb-secondary-tabs,
   .fcb-subtab-bar {
     overflow-y: hidden;
   }
 
-  /* A rail is a column of entries the content decides the length of, so any
-     of them can outgrow the pane: Equipment publishes seventeen categories
-     from the SRD alone, and a full caster's Magic rail reaches ten. Left to
-     grow, the rail spills past the pane, which clips it — and neither the
-     rail nor the pane scrolls, so those entries cannot be reached at all.
-     Capping it at the row and scrolling is stated for the rail in general,
-     not for the one tab that hit it first, which is the same reason the rule
-     above no longer names tabs. `overflow-y: auto` shows nothing until there
-     is something to scroll, so a rail that fits is unchanged; `min-height: 0`
-     is what lets the rail take the row's height instead of its content's.
-     Only in a wide pane: collapsed, the rail is a horizontal strip that
-     scrolls on the other axis, which the block below owns.
-
-     No `scrollbar-gutter: stable` here, unlike the pane scrollers: a gutter is
-     reserved whenever the box can scroll, and most rails never do, so on a
-     platform with classic scrollbars every rail would give up the width
-     permanently for a scrollbar only Equipment shows. */
+  /* Long section lists scroll within the sidebar. Narrow panes use
+     horizontal strips instead, without a reserved scrollbar gutter. */
   @container fcb-pane (min-width: 1081px) {
     .fcb-builder-layout > .fcb-left-nav {
       min-height: 0;
@@ -9289,7 +10174,7 @@ button:disabled {
        offset — so the shell's own gap is zero. It must be zeroed on both
        selectors: the compound one out-ranks any later reset, which is how
        Build and Manage drifted to 16px while Magic sat at 8px, and dropping
-       it entirely exposes the 18px base grid gap underneath. */
+     it entirely exposes the base grid gap underneath. */
     .fcb-builder-layout,
     .fcb-workspace-tab.fcb-builder-layout {
       display: flex;
@@ -9314,13 +10199,11 @@ button:disabled {
       margin-bottom: 0;
     }
 
-    /* I3: every content region a tab can put under its band stack, including
-       the two-panel grid Equipment/Inventory hangs directly off the tab root
-       — the case that had no offset at all. */
+    /* Tabs without a band already take this gap as shell padding. */
     .fcb-builder-layout > .fcb-builder-grid,
     .fcb-builder-layout > .fcb-two-panel-grid,
     .fcb-builder-layout > .fcb-manage-content,
-    .fcb-workspace-tab > .fcb-two-panel-grid {
+    .fcb-workspace-tab.fcb-has-subtabs > .fcb-two-panel-grid {
       margin-top: var(--fcb-band-gap);
     }
 
@@ -9333,7 +10216,7 @@ button:disabled {
       width: calc(100% + var(--fcb-gutter));
       margin: 0;
       margin-left: calc(0px - var(--fcb-gutter));
-      padding-left: var(--fcb-gutter);
+      padding-left: 0;
       overflow-x: auto;
       overflow-y: hidden;
     }
@@ -9435,8 +10318,9 @@ button:disabled {
     display: block;
   }
 
+  /* Let the document scroll while clipping the header to the panel corners. */
   .fcb-equipment-catalog {
-    overflow: visible;
+    overflow: clip;
   }
 
   .fcb-equipment-search {
@@ -9479,9 +10363,9 @@ html.fcb-busy-cursor * {
 }
 
 .fcb-secondary-tabs .fcb-tab .fcb-tab-dot {
-  display: inline-block;
-  margin-left: 8px;
-  vertical-align: middle;
+  position: absolute;
+  top: 6px;
+  right: 3px;
 }
 
 .fcb-mobile-workspace-nav .fcb-tab-dot {
@@ -9492,7 +10376,6 @@ html.fcb-busy-cursor * {
 
 .fcb-tab-dot-repick {
   background: var(--dmf-danger);
-  box-shadow: 0 0 12px var(--fcb-danger-border);
 }
 
 .fcb-scrim-overlay {
@@ -9505,7 +10388,8 @@ html.fcb-busy-cursor * {
 
 /* Row highlighted because its element is open in the description panel. */
 .fcb-row-inspected {
-  background: color-mix(in srgb, var(--fcb-primary) 12%, transparent);
+  box-shadow: inset 3px 0 var(--fcb-highlight);
+  background: var(--fcb-selected-fill);
 }
 
 .fcb-strong-text {
@@ -9518,14 +10402,6 @@ html.fcb-busy-cursor * {
 
 .fcb-success-note {
   color: var(--fcb-success-text);
-}
-
-/* Pushes the pick count to the far end of the spell browser's facts row. */
-.fcb-spell-browser-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
 }
 
 /* A one-pixel, non-interactive status anchor for automated browser checks. */
@@ -9573,7 +10449,6 @@ html.fcb-busy-cursor * {
   color: var(--fcb-text);
   font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
@@ -9715,6 +10590,8 @@ html.fcb-busy-cursor * {
 
 .fcb-resource-card {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
@@ -9738,15 +10615,39 @@ html.fcb-busy-cursor * {
   font-weight: 700;
 }
 
+.fcb-resource-card > div:first-child {
+  flex-basis: 9rem;
+}
+
 .fcb-resource-actions {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   flex: 1 1 100%;
   gap: 6px;
   justify-content: flex-end;
 }
 
+.fcb-rest-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fcb-rest-actions .fcb-button {
+  flex: 1 1 7rem;
+  max-width: 14rem;
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+
+.fcb-rest-actions .fcb-icon {
+  color: var(--fcb-primary-light);
+}
+
 .fcb-resource-pips {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -9789,6 +10690,8 @@ html.fcb-busy-cursor * {
 
 .fcb-resource-switch {
   display: flex;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -9799,15 +10702,15 @@ html.fcb-busy-cursor * {
   width: 52px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--fcb-border);
+  border: 1px solid var(--fcb-switch-border);
   border-radius: 999px;
-  background: var(--fcb-bg);
+  background: transparent;
   cursor: pointer;
 }
 
 .fcb-switch.is-on {
   border-color: var(--fcb-primary);
-  background: color-mix(in srgb, var(--fcb-primary) 35%, var(--fcb-bg));
+  background: var(--fcb-primary);
 }
 
 .fcb-switch-knob {
@@ -9822,7 +10725,7 @@ html.fcb-busy-cursor * {
 }
 
 .fcb-switch.is-on .fcb-switch-knob {
-  background: var(--fcb-primary);
+  background: var(--dmf-on-primary);
   transform: translateX(22px);
 }
 
@@ -9945,10 +10848,8 @@ html.fcb-busy-cursor * {
 .fcb-progression-table thead th {
   background: color-mix(in srgb, var(--fcb-bg-soft) 70%, transparent);
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -10096,6 +10997,11 @@ html.fcb-busy-cursor * {
   margin-right: 4px;
 }
 
+/* The pill's own button is on the left, so the press area grows the other way. */
+.fcb-effect-chip .fcb-info-button::after {
+  left: 0;
+}
+
 /* Every "show more" section (Disclosure.jsx): one sentence-case label with one chevron that points
    right when closed and down when open. The browser's own marker is hidden so it never doubles up. */
 .fcb-disclosure > summary {
@@ -10147,7 +11053,7 @@ html.fcb-busy-cursor * {
 }
 
 .fcb-disclosure--panel:not([open]) > summary {
-  border-bottom: 0;
+  border-bottom-color: transparent;
 }
 
 .fcb-disclosure-body {
@@ -10203,10 +11109,8 @@ html.fcb-busy-cursor * {
 .fcb-base-group-heading {
   padding: 4px 8px;
   color: var(--fcb-text-faint);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* The Modal body is the dialog's one scroller. Its action row sticks to the bottom of it, so Add and
@@ -10265,14 +11169,7 @@ html.fcb-busy-cursor * {
   display: inline-block;
   width: 32px;
   height: 18px;
-  border-color: var(--fcb-menu-switch-border);
-  background: transparent;
   pointer-events: none;
-}
-
-.fcb-switch.fcb-menu-switch.is-on {
-  border-color: var(--fcb-primary);
-  background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
 }
 
 .fcb-switch.fcb-menu-switch .fcb-switch-knob {

@@ -1231,3 +1231,35 @@ async function fetchBranchHead(owner, repo, branch, fetchImpl) {
     return null;
   }
 }
+
+// Summarise only the files the resolver already read. The engine handles validation,
+// duplicate IDs and append rules at install time, so these are input counts.
+export async function summariseRulesImport(files, signal) {
+  const parser = new DOMParser();
+  const counts = new Map();
+  const unreadable = new Set();
+  let total = 0;
+  let lastYield = performance.now();
+  for (const file of files) {
+    if (performance.now() - lastYield > 16) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      lastYield = performance.now();
+    }
+    throwIfAborted(signal);
+    const text = strFromU8(file.bytes);
+    if (contentKind(file.relativePath, text) === 'index') continue;
+    const xml = parser.parseFromString(text, 'application/xml');
+    if (xml.documentElement?.localName !== 'elements' || xml.querySelector('parsererror')) {
+      unreadable.add(file.relativePath);
+      continue;
+    }
+    for (const element of Array.from(xml.documentElement.children)) {
+      if (element.localName !== 'element') continue;
+      const type = element.getAttribute('type')?.trim();
+      if (!type) continue;
+      counts.set(type, (counts.get(type) ?? 0) + 1);
+      total += 1;
+    }
+  }
+  return { counts: [...counts].sort((a, b) => b[1] - a[1]), total, unreadable };
+}

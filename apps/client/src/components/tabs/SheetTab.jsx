@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shell } from '@shell';
 import { api } from '../../api';
 import useSheetTemplateSetting from '../../hooks/useSheetTemplateSetting';
@@ -34,6 +34,18 @@ export default function SheetTab() {
   } = useWorkspace();
   const [nonce, setNonce] = useState(0);
   const [zoom, setZoom] = useState(1); // sheet PDF zoom (1 = fit width); useful on phones
+  const viewer = useRef(null);
+  const [position, setPosition] = useState({ page: 1, count: 0 });
+  const [failedPreview, setFailedPreview] = useState(false);
+  const attachViewer = useCallback((node) => {
+    viewer.current = node;
+    registerPrimaryScroll(node);
+  }, [registerPrimaryScroll]);
+  const onPage = useCallback((page, count) => {
+    setPosition((last) => last.page === page && last.count === count ? last : { page, count });
+    setFailedPreview(false);
+  }, []);
+  const showPreviewError = useCallback(() => setFailedPreview(true), []);
   const { templateSet } = useSheetTemplateSetting();
   const { colours, coloursKey } = useSheetColoursSetting();
   const { fonts, fontsKey } = useSheetFontsSetting();
@@ -114,26 +126,23 @@ export default function SheetTab() {
     };
   }, [active, id, key, libraryRevision, debouncedTick, nonce, templateSet, colours, coloursKey, fonts, fontsKey, pages, pagesKey, emphasizeAbilityModifiers, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, layoutKey]);
 
-  const ready = state.key === key;
+  const ready = state.key === key && debouncedTick === mutationTick;
   const bytes = ready ? state.bytes : null;
   const error = ready ? state.error : null;
 
   // Build a blob URL for the download link from the current bytes (revoked on change/unmount).
-  const downloadUrl = useMemo(() => {
-    if (!bytes) return null;
-    return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-  }, [bytes]);
-  useEffect(
-    () => () => {
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-    },
-    [downloadUrl],
-  );
+  const link = useRef(null);
   useEffect(() => {
-    if (!bytes) return;
-    // Browser verification and host integrations can inspect the latest generated
-    // handoff without reaching into the React cache.
+    if (!bytes) return undefined;
+    const anchor = link.current;
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    anchor.href = url;
     globalThis.__FCB_SHEET_BYTES__ = bytes;
+    return () => {
+      anchor.removeAttribute('href');
+      URL.revokeObjectURL(url);
+      if (globalThis.__FCB_SHEET_BYTES__ === bytes) delete globalThis.__FCB_SHEET_BYTES__;
+    };
   }, [bytes]);
 
   return (
@@ -143,16 +152,30 @@ export default function SheetTab() {
       className="fcb-sheet-tab"
       data-sheet-bytes={bytes?.byteLength ?? 0}
     >
-      {/* The sheet is the content, so its controls float over the page's top
-          right rather than costing a full-width bar above it. */}
-      <div className="fcb-toolbar fcb-sheet-float">
+      <div className="fcb-sheet-tools" role="group" aria-label="Sheet controls">
+        <select
+          className="fcb-page-picker"
+          aria-label="Go to page"
+          title="Go to page"
+          value={position.page}
+          disabled={!bytes || failedPreview || position.count < 2}
+          onChange={(event) => {
+            const node = viewer.current;
+            const target = node?.children[Number(event.target.value) - 1];
+            if (target) node.scrollTop = target.offsetTop;
+          }}
+        >
+          {position.count ? Array.from({ length: position.count }, (_, index) => (
+            <option key={index} value={index + 1}>{index + 1} / {position.count}</option>
+          )) : <option value={1}>…</option>}
+        </select>
         <div className="fcb-sheet-zoom" role="group" aria-label="Zoom sheet">
           <button
             className="fcb-icon-button fcb-sheet-zoom-button"
             onClick={() =>
               setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))
             }
-            disabled={!ready || zoom <= 0.5}
+            disabled={!bytes || zoom <= 0.5}
             aria-label="Zoom out"
             title="Zoom out"
           >
@@ -161,7 +184,7 @@ export default function SheetTab() {
           <button
             className="fcb-button fcb-sheet-zoom-value"
             onClick={() => setZoom(1)}
-            disabled={!ready}
+            disabled={!bytes}
             title="Reset zoom to fit width"
           >
             {Math.round(zoom * 100)}%
@@ -169,7 +192,7 @@ export default function SheetTab() {
           <button
             className="fcb-icon-button fcb-sheet-zoom-button"
             onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
-            disabled={!ready || zoom >= 3}
+            disabled={!bytes || zoom >= 3}
             aria-label="Zoom in"
             title="Zoom in"
           >
@@ -190,27 +213,30 @@ export default function SheetTab() {
           <Icon name="refresh" />
         </button>
         <a
-          href={downloadUrl ?? undefined}
+          ref={link}
           download={`${id}.pdf`}
-          aria-disabled={!downloadUrl}
+          aria-disabled={!bytes}
           aria-label="Save character sheet"
           title="Save character sheet"
-          className={`fcb-button fcb-button-primary ${downloadUrl ? '' : 'pointer-events-none opacity-50'}`}
+          className={`fcb-button fcb-button-primary ${bytes ? '' : 'pointer-events-none opacity-50'}`}
         >
           <Icon name="save" />
-          Save
+          <span>Save</span>
         </a>
       </div>
       <div className="fcb-panel-body fcb-sheet-body">
-        {!ready && (
+        {!ready && !state.bytes && (
           <p className="fcb-empty-copy">Generating character sheet…</p>
         )}
         {ready && error && <p className="fcb-alert">{error}</p>}
-        {ready && bytes && (
+        {failedPreview && <p role="alert" className="fcb-alert">Preview unavailable. Regenerate the sheet or save the PDF.</p>}
+        {state.bytes && (
           <PdfCanvasViewer
-            bytes={bytes}
+            bytes={state.bytes}
             zoom={zoom}
-            scrollRef={registerPrimaryScroll}
+            scrollRef={attachViewer}
+            onPage={onPage}
+            onError={showPreviewError}
             className="w-full rounded border border-[var(--fcb-border)] bg-[var(--fcb-surface)]"
           />
         )}

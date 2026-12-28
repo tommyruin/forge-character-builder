@@ -53,7 +53,7 @@ describe('sub-tab bar full bleed', () => {
       /\.fcb-builder-layout\s*>\s*\.fcb-left-nav\s*\{[^}]*margin-left:\s*calc\(0px - var\(--fcb-gutter\)\)/s,
     );
     expect(collapsed).toMatch(
-      /\.fcb-builder-layout\s*>\s*\.fcb-left-nav\s*\{[^}]*padding-left:\s*var\(--fcb-gutter\)/s,
+      /\.fcb-builder-layout\s*>\s*\.fcb-left-nav\s*\{[^}]*padding-left:\s*0;/s,
     );
     // Flush against the navigation above rather than floating below it.
     expect(collapsed).toMatch(

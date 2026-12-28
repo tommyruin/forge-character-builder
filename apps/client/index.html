@@ -28,13 +28,7 @@
     <title>%VITE_FCB_APP_TITLE%</title>
   </head>
   <body>
-    <!-- Static readiness anchor lets automation detect the app before React's first paint. -->
-    <span
-      class="fcb-engine-state-marker"
-      aria-hidden="true"
-      data-fcb-engine-ready="true"
-      data-fcb-engine-progress="100"
-    ></span>
+    <!-- BootSplash publishes readiness only after the worker is interactive. -->
     <div id="root"></div>
     <script type="module" src="./src/main.jsx"></script>
   </body>
