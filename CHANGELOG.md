@@ -71,9 +71,17 @@ project uses [Semantic Versioning](https://semver.org/).
   Giant Insect, Animate Objects and Phantom Steed show their stat blocks.
 - The result of an import lists what is wrong with the files first, grouped,
   and counts the built-in entries it replaced in one line.
+- The content build and `npm run audit:books` stop at the wording of a book that
+  neither System Reference Document has.
 
 ### Changed
 
+- The built-in rules text is that of the System Reference Documents throughout.
+  What only the books have comes with imported content: their wording and name
+  lists, the Underdark as favored terrain and land circle, the pteranodon
+  companion and seven of the ranger's humanoid enemies. A character that has one
+  of these keeps it, and shows it again once the content is imported.
+- Randomize has a longer list of names for species that bring none.
 - Browse species, classes and backgrounds with themed emblems. Imported variants share artwork with the most specific matching family. Choices without a clear match use the category symbol. Long lists and phone screens use compact rows.
 - Search by name, detail or source. When every visible option comes from one book, its name appears once above the choices.
 - Character cards show an initial until you add a portrait.
@@ -172,6 +180,13 @@ project uses [Semantic Versioning](https://semver.org/).
 - A homebrew feature that depends on a switch still follows it after a reload.
 - Printed sheets keep every page for characters saved with older item ids.
 - Spelling mistakes in the built-in rules text are corrected.
+- The 2024 Criminal's first equipment choice holds 16 GP, and the giant wasp
+  companion has no swimming speed.
+- A character that uses content this library does not have says which choices and
+  items need it, until the content is imported, something else is picked or the
+  list is dismissed for good. The choice itself still asks for another pick and
+  does not count as made.
+- The findings of an import show on every visit, not only on the first.
 - The chosen theme stays when the builder opens in another tab.
 - Tap the (i) beside a sheet page, colour or typeface to read what it changes.
 - Returning to Characters immediately after editing now shows the latest autosaved details on the card.
