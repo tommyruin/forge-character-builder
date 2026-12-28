@@ -7,7 +7,15 @@
  * base content). This ordering is the documented baseline.
  */
 
-import { parseAppendsFile, parseElementsFile, type AppendBlock, type ExtractEntry, type PackExtras, type ParsedElement } from "./parser.js";
+import {
+  parseAppendsFile,
+  parseElementsFile,
+  type AppendBlock,
+  type ExtractEntry,
+  type PackExtras,
+  type ParsedElement,
+  type UnreadContent,
+} from "./parser.js";
 import { generateItemProxies } from "./proxies.js";
 import { normalizeSourceName } from "./sourceIdentity.js";
 import { reapplyCharacterPacks } from "./character-packs.js";
@@ -165,12 +173,20 @@ export interface ElementLibrary {
 }
 
 export interface ContentDiagnostic {
-  kind: "duplicate-id" | "empty-file" | "append-target" | "missing-grant" | "unattachable" | "missing-base" | "invalid-requirements";
+  kind:
+    | "duplicate-id"
+    | "empty-file"
+    | "append-target"
+    | "missing-grant"
+    | "unattachable"
+    | "missing-base"
+    | "invalid-requirements"
+    | "unread-content";
   /** Normalized path of the file the finding is about. */
   file: string;
   message: string;
   detail?: string;
-  /** missing-grant, unattachable, missing-base, invalid-requirements: the element the finding is about. */
+  /** missing-grant, unattachable, missing-base, invalid-requirements, unread-content: the element the finding is about. */
   elementId?: string;
   elementName?: string;
   /** missing-grant: the id (or `Type "Name"`) that resolves to no element. */
@@ -189,6 +205,20 @@ const appendedRuleFiles = new WeakMap<object, string>();
 /** The file that wrote an appended rule, or undefined for a rule written on its element. */
 export function appendedRuleFile(rule: object): string | undefined {
   return appendedRuleFiles.get(rule);
+}
+
+/** The finding for something the parser had no use for. */
+function unreadFinding(found: UnreadContent, file: string): ContentDiagnostic {
+  const tag = `<${found.tag.split("/").pop()!}>`;
+  return {
+    kind: "unread-content",
+    file,
+    message: `${found.elementName} (${found.elementId}): the builder does not read ${
+      found.attribute === undefined ? `the ${tag} tag` : `"${found.attribute}" on a ${tag} tag`}`,
+    detail: found.attribute === undefined ? tag : `${found.attribute}="${found.value ?? ""}"`,
+    elementId: found.elementId,
+    elementName: found.elementName,
+  };
 }
 
 const IMPROVEMENT_OPTION = /^Improvement Option \((.+) (\d+)\)$/;
@@ -498,6 +528,7 @@ export function replaceLibraryFiles(
   const appends: Array<{ append: AppendBlock; file: string }> = [];
   const diagnostics: ContentDiagnostic[] = [];
   const declaredIn = new Map<string, string>();
+  const unread: Array<{ found: UnreadContent; file: string }> = [];
   const comparePath = (a: string, b: string): number => {
     const aParts = a.split("/");
     const bParts = b.split("/");
@@ -524,7 +555,7 @@ export function replaceLibraryFiles(
   for (const relative of fileOrder) {
     const text = fileContents.get(relative)!;
     let fileElementCount = 0;
-    for (const element of parseElementsFile(text, relative)) {
+    for (const element of parseElementsFile(text, relative, (found) => unread.push({ found, file: relative }))) {
       const id = element.identity.id;
       if (id === "") continue;
       fileElementCount += 1;
@@ -569,7 +600,7 @@ export function replaceLibraryFiles(
       list.push(element);
       if (element.identity.type === "Source") sources.set(id, element);
     }
-    const fileAppends = parseAppendsFile(text, relative);
+    const fileAppends = parseAppendsFile(text, relative, (found) => diagnostics.push(unreadFinding(found, relative)));
     for (const append of fileAppends) appends.push({ append, file: relative });
     if (fileElementCount === 0 && fileAppends.length === 0) {
       diagnostics.push({
@@ -578,6 +609,10 @@ export function replaceLibraryFiles(
         message: "no content elements were found in this file",
       });
     }
+  }
+  // What a replaced definition said no longer matters; the one in use is reported.
+  for (const { found, file } of unread) {
+    if ((declaredIn.get(found.elementId) ?? file) === file) diagnostics.push(unreadFinding(found, file));
   }
   for (const { append, file } of appends) {
     const target = byId.get(append.id);

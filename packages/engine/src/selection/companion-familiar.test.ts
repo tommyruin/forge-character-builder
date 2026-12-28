@@ -12,35 +12,18 @@
  * every companion in the library was offered as a familiar.
  */
 import { describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { join } from "node:path";
-import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
+import type { ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
 import { pendingSelectionRules, selectSupportsFor, selectionOptions, type SelectionRule } from "./selection.js";
 import { seededRng } from "../testing/character-factory.js";
-import { SYSTEM_ROOT } from "../testing/corpus.js";
+import { buildShippedLibrary } from "../testing/player-library.js";
 
-const PUBLIC_ROOT = fileURLToPath(new URL("../../../../apps/client/public/content/", import.meta.url));
 
 /** The 15 forms the SRD Find Familiar spell names. */
 const FAMILIAR_FORMS = [
   "Bat", "Cat", "Crab", "Frog", "Hawk", "Lizard", "Octopus", "Owl",
   "Poisonous Snake", "Quipper", "Rat", "Raven", "Sea Horse", "Spider", "Weasel",
 ];
-
-/** The library exactly as the shipped browser build assembles it. */
-async function shippedLibrary(): Promise<ElementLibrary> {
-  const { PUBLIC_BASE_PATHS } = (await import(
-    fileURLToPath(new URL("../../../../apps/client/config/contentProfile.mjs", import.meta.url))
-  )) as { PUBLIC_BASE_PATHS: Set<string> };
-  const files = new Map<string, string>();
-  for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), "utf8"));
-  files.set("system/system-proxies.xml", await readFile(join(SYSTEM_ROOT, "system-proxies.xml"), "utf8"));
-  const library = createEmptyLibrary();
-  replaceLibraryFiles(library, files);
-  return library;
-}
 
 /** A level 1 wizard who knows Find Familiar. */
 function wizardWithFindFamiliar(library: ElementLibrary) {
@@ -95,7 +78,7 @@ function companionRules(state: ReturnType<CharacterService["getCharacter"]>): Se
 
 describe("Find Familiar against the shipped content", () => {
   it("ships companion elements for the rules that select one", async () => {
-    const library = await shippedLibrary();
+    const library = await buildShippedLibrary();
     const companions = [...library.byId.values()].filter((e) => e.identity.type === "Companion");
     expect(companions.length).toBeGreaterThan(0);
     // Every form the spell names has to be selectable.
@@ -104,7 +87,7 @@ describe("Find Familiar against the shipped content", () => {
   });
 
   it("gives a wizard who learns the spell a familiar to choose", async () => {
-    const library = await shippedLibrary();
+    const library = await buildShippedLibrary();
     const { service, id } = wizardWithFindFamiliar(library);
     const rules = companionRules(service.getCharacter(id));
     expect(rules).toHaveLength(1);
@@ -112,7 +95,7 @@ describe("Find Familiar against the shipped content", () => {
   });
 
   it("offers exactly the spell's fifteen forms, not every companion", async () => {
-    const library = await shippedLibrary();
+    const library = await buildShippedLibrary();
     const { service, id } = wizardWithFindFamiliar(library);
     const state = service.getCharacter(id);
     const rule = companionRules(state)[0]!;

@@ -5,38 +5,19 @@
  * Armor Class, without equipping either by hand.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { join } from "node:path";
-import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
-import { SYSTEM_ROOT } from "../testing/corpus.js";
+import type { ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
 import { buildCharacterSheetModel } from "../sheet/model.js";
+import { buildShippedLibrary } from "../testing/player-library.js";
 
-const PUBLIC_ROOT = fileURLToPath(new URL("../../../../apps/client/public/content/", import.meta.url));
 const PALADIN_PACK = "ID_WOTC_PHB24_ITEM_CLASS_EQUIPMENT_PACK_PALADIN";
 const CHAIN_MAIL = "ID_WOTC_PHB24_ARMOR_HEAVY_CHAIN_MAIL";
 const SHIELD = "ID_WOTC_PHB24_ARMOR_SHIELD";
 const LONGSWORD = "ID_WOTC_PHB24_WEAPON_LONGSWORD";
 
-/** The content the client ships (the public base profile plus the system proxies). */
-async function shippedLibrary(): Promise<ElementLibrary> {
-  const { PUBLIC_BASE_PATHS } = (await import(
-    fileURLToPath(new URL("../../../../apps/client/config/contentProfile.mjs", import.meta.url))
-  )) as { PUBLIC_BASE_PATHS: Set<string> };
-  const files = new Map<string, string>();
-  for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), "utf8"));
-  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) {
-    files.set(`system/${name}`, await readFile(join(SYSTEM_ROOT, name), "utf8"));
-  }
-  const library = createEmptyLibrary();
-  replaceLibraryFiles(library, files);
-  return library;
-}
-
 let library: ElementLibrary;
 beforeAll(async () => {
-  library = await shippedLibrary();
+  library = await buildShippedLibrary();
 }, 120_000);
 
 describe("unpacking the shipped 2024 Paladin equipment pack", () => {

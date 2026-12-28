@@ -10,35 +10,16 @@
  * "Skill Expertise" proficiency elements the 2024 classes select from.
  */
 import { describe, expect, it, beforeAll } from "vitest";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { join } from "node:path";
-import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
+import type { ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
 import { pendingSelectionRules, selectionOptions } from "./selection.js";
 import { seededRng } from "../testing/character-factory.js";
-import { SYSTEM_ROOT } from "../testing/corpus.js";
+import { buildShippedLibrary } from "../testing/player-library.js";
 
-const PUBLIC_ROOT = fileURLToPath(new URL("../../../../apps/client/public/content/", import.meta.url));
-
-/** The library exactly as the shipped browser build assembles it. */
-async function shippedLibrary(): Promise<ElementLibrary> {
-  const { PUBLIC_BASE_PATHS } = (await import(
-    fileURLToPath(new URL("../../../../apps/client/config/contentProfile.mjs", import.meta.url))
-  )) as { PUBLIC_BASE_PATHS: Set<string> };
-  const files = new Map<string, string>();
-  for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), "utf8"));
-  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) {
-    files.set(`system/${name}`, await readFile(join(SYSTEM_ROOT, name), "utf8"));
-  }
-  const library = createEmptyLibrary();
-  replaceLibraryFiles(library, files);
-  return library;
-}
 
 let library: ElementLibrary;
 beforeAll(async () => {
-  library = await shippedLibrary();
+  library = await buildShippedLibrary();
 }, 120_000);
 
 describe("2024 mode against the shipped content", () => {

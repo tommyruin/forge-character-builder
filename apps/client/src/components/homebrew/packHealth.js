@@ -51,6 +51,7 @@ const KIND_TITLES = {
   'missing-base': 'Has no base weapon or armour',
   'append-target': 'Adds to something that is not loaded',
   'invalid-requirements': 'Requirements the builder cannot read',
+  'unread-content': 'Says something the builder does not read',
 };
 
 // A magic weapon or armour with no base says which of the two it lacks.

@@ -9,15 +9,10 @@
  * and pins the whole finding list.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { join } from "node:path";
-import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "./library.js";
+import type { ElementLibrary } from "./library.js";
 import { missingGrantDiagnostics } from "./missing-grants.js";
-import { SYSTEM_ROOT } from "../testing/corpus.js";
+import { buildShippedLibrary } from "../testing/player-library.js";
 
-const PUBLIC_ROOT = fileURLToPath(new URL("../../../../apps/client/public/content/", import.meta.url));
-const PROFILE_PATH = fileURLToPath(new URL("../../../../apps/client/config/contentProfile.mjs", import.meta.url));
 
 /**
  * Reviewed findings, keyed `file | element id | missing reference`. Each one
@@ -42,26 +37,9 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
-/** The library exactly as the shipped browser build assembles it. */
-async function shippedLibrary(): Promise<ElementLibrary> {
-  const { CONTENT_PROFILES, PUBLIC_BASE_PATHS } = (await import(PROFILE_PATH)) as {
-    CONTENT_PROFILES: Record<string, { includes(path: string): boolean }>;
-    PUBLIC_BASE_PATHS: Set<string>;
-  };
-  const files = new Map<string, string>();
-  for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), "utf8"));
-  for (const name of ["system-elements.xml", "system-elements-extended.xml", "system-proxies.xml", "system-unarmed-riders.xml"]) {
-    const path = `system/${name}`;
-    if (CONTENT_PROFILES["public-base"]!.includes(path)) files.set(path, await readFile(join(SYSTEM_ROOT, name), "utf8"));
-  }
-  const library = createEmptyLibrary();
-  replaceLibraryFiles(library, files);
-  return library;
-}
-
 let library: ElementLibrary;
 beforeAll(async () => {
-  library = await shippedLibrary();
+  library = await buildShippedLibrary();
 }, 120_000);
 
 describe("missing grants in the shipped content", () => {

@@ -12,9 +12,6 @@
  * once did nothing there.
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
@@ -22,7 +19,7 @@ import { pendingSelectionRules } from "../selection/selection.js";
 import { buildCharacterDetail } from "../selection/detail.js";
 import { computeStatistics, type StatisticsValues } from "./calculator.js";
 import { seededRng } from "../testing/character-factory.js";
-import { SYSTEM_ROOT } from "../testing/corpus.js";
+import { buildShippedLibrary } from "../testing/player-library.js";
 
 const stat = (name: string, value: string, bonus?: string): string =>
   `<stat name="${name}" value="${value}"${bonus === undefined ? "" : ` bonus="${bonus}"`} />`;
@@ -111,20 +108,10 @@ describe("ability maximums (synthetic content)", () => {
 });
 
 describe("ability maximums (shipped content)", () => {
-  const PUBLIC_ROOT = fileURLToPath(new URL("../../../../apps/client/public/content/", import.meta.url));
   let library: ElementLibrary;
 
   beforeAll(async () => {
-    const { PUBLIC_BASE_PATHS } = (await import(
-      fileURLToPath(new URL("../../../../apps/client/config/contentProfile.mjs", import.meta.url))
-    )) as { PUBLIC_BASE_PATHS: Set<string> };
-    const files = new Map<string, string>();
-    for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), "utf8"));
-    for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) {
-      files.set(`system/${name}`, await readFile(join(SYSTEM_ROOT, name), "utf8"));
-    }
-    library = createEmptyLibrary();
-    replaceLibraryFiles(library, files);
+    library = await buildShippedLibrary();
   }, 120_000);
 
   it("a level-20 2024 barbarian's Primal Champion raises Strength and Constitution to a maximum of 25", () => {

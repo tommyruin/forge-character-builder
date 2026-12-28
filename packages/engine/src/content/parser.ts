@@ -264,6 +264,85 @@ export interface ParsedElement {
   declaredBy: string;
 }
 
+/**
+ * Something a file says that the parser has no use for: an attribute it does
+ * not know, or a tag it does not know. Leaving it out without a word is how a
+ * feature ends up doing nothing, so every one is passed to the caller.
+ */
+export interface UnreadContent {
+  elementId: string;
+  elementName: string;
+  /** The tag concerned, as a path from the element ("grant", "sheet/p"). */
+  tag: string;
+  /** The unknown attribute; absent when the tag itself is unknown. */
+  attribute?: string;
+  /** The attribute's value. */
+  value?: string;
+}
+
+export type UnreadContentListener = (found: UnreadContent) => void;
+
+/** The attributes read from each tag; the parser reports any other. */
+export const READ_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
+  grant: new Set(["type", "name", "id", "level", "supports", "requirements", "prepared", "spellcasting", "condition"]),
+  stat: new Set([
+    "name", "value", "maximum", "bonus", "group", "requirements", "entry", "type", "level", "equipped", "alt", "inline",
+    "condition",
+  ]),
+  select: new Set([
+    "type", "name", "id", "number", "expand", "default", "supports", "level", "optional", "requirements", "spellcasting",
+  ]),
+  append: new Set(["type", "name", "id", "level", "supports"]),
+  require: new Set(["type", "name", "id", "level", "supports"]),
+  sheet: new Set(["display", "action", "usage", "alt", "name"]),
+  "sheet/description": new Set(["level", "usage", "action"]),
+  spellcasting: new Set(["name", "ability", "prepare", "allowReplace", "all", "extend"]),
+};
+
+/**
+ * Attributes that say something the builder needs no telling, so leaving them
+ * unread loses nothing, with the reason for each.
+ */
+export const NEEDLESS_ATTRIBUTES: ReadonlyMap<string, string> = new Map([
+  ["grant@allowReplace", "every pick can be changed at any time"],
+  ["select@allowReplace", "every pick can be changed at any time"],
+  ["stat@merge", "how another program groups the rows it prints"],
+]);
+
+function reportAttributes(node: XmlNode, tag: string, onUnread: UnreadContentListener | undefined, identity: ElementIdentity): void {
+  if (onUnread === undefined) return;
+  const read = READ_ATTRIBUTES[tag];
+  if (read === undefined) return;
+  for (const attribute in node.attrs) {
+    if (read.has(attribute) || NEEDLESS_ATTRIBUTES.has(`${tag}@${attribute}`)) continue;
+    onUnread({ elementId: identity.id, elementName: identity.name, tag, attribute, value: node.attrs[attribute]! });
+  }
+}
+
+/** Reports the children of a block that carry a tag the block does not have. */
+function reportTags(
+  node: XmlNode,
+  known: (tag: string) => boolean,
+  onUnread: UnreadContentListener | undefined,
+  identity: ElementIdentity,
+): void {
+  if (onUnread === undefined) return;
+  for (const child of childElements(node)) {
+    if (!known(child.name)) {
+      onUnread({ elementId: identity.id, elementName: identity.name, tag: `${node.name}/${child.name}` });
+    }
+  }
+}
+
+/** The rules of a `<rules>` block. */
+function parseRules(node: XmlNode, onUnread: UnreadContentListener | undefined, identity: ElementIdentity): Rule[] {
+  reportTags(node, (tag) => READ_ATTRIBUTES[tag] !== undefined && tag !== "sheet" && tag !== "spellcasting", onUnread, identity);
+  return childElements(node).map((ruleNode) => {
+    reportAttributes(ruleNode, ruleNode.name, onUnread, identity);
+    return parseRule(ruleNode);
+  });
+}
+
 function numberAttr(node: XmlNode, name: string): number | undefined {
   const value = node.attrs[name];
   if (value === undefined || value === "") return undefined;
@@ -357,7 +436,7 @@ function parseRule(node: XmlNode): Rule {
   }
 }
 
-export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
+export function parseElement(node: XmlNode, declaredBy: string, onUnread?: UnreadContentListener): ParsedElement {
   const identity: ElementIdentity = {
     id: node.attrs.id ?? "",
     name: node.attrs.name ?? "",
@@ -387,12 +466,10 @@ export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
         break;
       case "rules":
         rulesXml = serializeXmlChildren(child);
-        for (const ruleNode of childElements(child)) {
-          rules.push(parseRule(ruleNode));
-        }
+        rules.push(...parseRules(child, onUnread, identity));
         break;
       case "multiclass":
-        multiclass = parseMulticlass(child);
+        multiclass = parseMulticlass(child, onUnread, identity);
         break;
       case "extract":
         extract = childElements(child, "item").map((itemNode) => ({
@@ -420,6 +497,7 @@ export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
         };
         break;
       case "spellcasting": {
+        reportAttributes(child, "spellcasting", onUnread, identity);
         const listNode = childElements(child, "list")[0];
         const extend = childElements(child, "extend").map((extendNode) => textContent(extendNode));
         spellcasting = {
@@ -436,8 +514,11 @@ export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
         break;
       }
       case "sheet": {
+        reportAttributes(child, "sheet", onUnread, identity);
+        reportTags(child, (tag) => tag === "description", onUnread, identity);
         const descriptions: SheetDescription[] = [];
         for (const descriptionNode of childElements(child, "description")) {
+          reportAttributes(descriptionNode, "sheet/description", onUnread, identity);
           descriptions.push({
             level: numberAttr(descriptionNode, "level"),
             usage: descriptionNode.attrs.usage,
@@ -497,9 +578,10 @@ export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
         compendiumHidden = child.attrs.display === "false";
         break;
       case "element":
-        children.push(parseElement(child, declaredBy));
+        children.push(parseElement(child, declaredBy, onUnread));
         break;
       default:
+        onUnread?.({ elementId: identity.id, elementName: identity.name, tag: child.name });
         break;
     }
   }
@@ -524,7 +606,11 @@ export function parseElement(node: XmlNode, declaredBy: string): ParsedElement {
   };
 }
 
-function parseMulticlass(node: XmlNode): MulticlassBlock {
+function parseMulticlass(
+  node: XmlNode,
+  onUnread: UnreadContentListener | undefined,
+  identity: ElementIdentity,
+): MulticlassBlock {
   const setters: Setter[] = [];
   const rules: Rule[] = [];
   let prerequisite: string | undefined;
@@ -550,11 +636,10 @@ function parseMulticlass(node: XmlNode): MulticlassBlock {
         }
         break;
       case "rules":
-        for (const ruleNode of childElements(child)) {
-          rules.push(parseRule(ruleNode));
-        }
+        rules.push(...parseRules(child, onUnread, identity));
         break;
       default:
+        onUnread?.({ elementId: identity.id, elementName: identity.name, tag: `multiclass/${child.name}` });
         break;
     }
   }
@@ -574,12 +659,12 @@ function serializeXmlChildren(node: XmlNode): string {
 }
 
 /** Parse all top-level <element> definitions from one corpus file. */
-export function parseElementsFile(source: string, declaredBy: string): ParsedElement[] {
+export function parseElementsFile(source: string, declaredBy: string, onUnread?: UnreadContentListener): ParsedElement[] {
   const doc = parseXml(source);
   const root = childElements(doc, "elements")[0] ?? doc;
   const elements: ParsedElement[] = [];
   for (const node of childElements(root, "element")) {
-    elements.push(parseElement(node, declaredBy));
+    elements.push(parseElement(node, declaredBy, onUnread));
   }
   return elements;
 }
@@ -592,7 +677,7 @@ export interface AppendBlock {
 }
 
 /** Parse all top-level <append> blocks from one corpus file. */
-export function parseAppendsFile(source: string, _declaredBy: string): AppendBlock[] {
+export function parseAppendsFile(source: string, _declaredBy: string, onUnread?: UnreadContentListener): AppendBlock[] {
   const doc = parseXml(source);
   const root = childElements(doc, "elements")[0] ?? doc;
   const appends: AppendBlock[] = [];
@@ -604,9 +689,7 @@ export function parseAppendsFile(source: string, _declaredBy: string): AppendBlo
     for (const child of childElements(node)) {
       switch (child.name) {
         case "rules":
-          for (const ruleNode of childElements(child)) {
-            rules.push(parseRule(ruleNode));
-          }
+          rules.push(...parseRules(child, onUnread, { id, name: id, type: "", source: "" }));
           break;
         case "supports": {
           const childTags = childElements(child);
