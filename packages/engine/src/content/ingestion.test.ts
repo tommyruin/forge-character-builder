@@ -97,6 +97,25 @@ describe("browser content ingestion", () => {
   });
 });
 
+describe("an append with rules", () => {
+  const append = '<elements><append id="ID_TEST_BOOTS"><rules><stat name="speed" value="5"/></rules></append></elements>';
+  const speeds = (...files: [string, string][]): unknown[] => {
+    const library = createEmptyLibrary();
+    replaceLibraryFiles(library, new Map(files));
+    return library.byId.get("ID_TEST_BOOTS")!.rules.map((rule) => (rule as { value?: string }).value);
+  };
+  const boots = (rules: string): string =>
+    `<elements><element id="ID_TEST_BOOTS" name="Test Boots" type="Magic Item" source="Test"><rules>${rules}</rules></element></elements>`;
+
+  it("adds nothing the element states itself", () => {
+    expect(speeds(["boots.xml", boots('<stat name="speed" value="5"/>')], ["system/one.xml", append])).toEqual(["5"]);
+  });
+
+  it("adds what another append adds too", () => {
+    expect(speeds(["boots.xml", boots("")], ["system/one.xml", append], ["system/two.xml", append])).toEqual(["5", "5"]);
+  });
+});
+
 describe("an append with settings", () => {
   const append = (settings: string): string => `<elements><append id="ID_TEST_BLADE"><setters>${settings}</setters></append></elements>`;
   const blade = `<elements>

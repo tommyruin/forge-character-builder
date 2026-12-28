@@ -866,9 +866,11 @@ the character or its last copy of an entry removes it.
   multiclass slot marker grant the statistics read. Validation names the field,
   including inside a table (`features[2].draft.blocks[0].target`).
 - `getElementSource(id)` -> `{id, name, type, source, xml, reason?}` or `null`:
-  a loaded element as `<element>` XML, to start a house rule or a reflavour
-  from. `xml` is null, with a `reason`, for an element a copy would lose
-  structure from.
+  a loaded element as `<element>` XML, with the rules, supports and settings
+  that appends gave it, to start a house rule or a reflavour from. An append
+  adds no rule the element states itself, so a copy that replaces the original
+  has each of them once. `xml` is null, with a `reason`, for an element a copy
+  would lose structure from.
 - `checkPackContent({path, xml, overrides?})` -> `PackFindingDto[]`: checks a
   pack's compiled file against the loaded library without loading it. Kinds:
   `missing-grant`, `duplicate-id`, `unattachable`, `append-target`,

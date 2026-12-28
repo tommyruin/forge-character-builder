@@ -5,7 +5,7 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import type { ElementLibrary } from "../content/library.js";
+import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
 import { parseElementsFile, type ParsedElement } from "../content/parser.js";
 import { sharedLibrary } from "../testing/character-factory.js";
 import { serializeElement } from "./element-xml.js";
@@ -16,10 +16,8 @@ beforeAll(async () => {
 }, 120_000);
 
 /**
- * The parts of an element that mean something to the engine. The rules compared
- * are the ones the element's file wrote: the library adds rules of its own at
- * ingest (an append from another file, a class's multiclass grant), and those
- * belong to the loaded copy, not to the text of the element.
+ * Compare authored rules including appends. Engine-generated rules such as
+ * a class's multiclass grant are recreated on load.
  */
 function essence(element: ParsedElement) {
   return {
@@ -41,6 +39,22 @@ const reparse = (xml: string): ParsedElement => {
 };
 
 describe("serializeElement", () => {
+  it("carries all rules blocks and their additions to a new id on their own", () => {
+    const source = createEmptyLibrary();
+    replaceLibraryFiles(source, new Map([["test.xml", `<elements>
+      <element name="Gale" type="Feat" source="Test" id="ID_GALE">
+        <rules><stat name="speed" value="5" /></rules>
+        <rules><stat name="initiative" value="2" /></rules>
+      </element>
+      <append id="ID_GALE"><rules><stat name="ac" value="1" /></rules></append>
+    </elements>`]]));
+    const original = source.byId.get("ID_GALE")!;
+    const copy = reparse(serializeElement(original, { id: "ID_BREEZE", name: "Breeze" }).xml!);
+    expect(copy.identity.id).toBe("ID_BREEZE");
+    expect(copy.rules).toHaveLength(3);
+    expect(copy.rules).toEqual(original.rules);
+  });
+
   it.each(["Feat", "Racial Trait", "Class Feature", "Archetype Feature", "Background Feature", "Spell", "Language", "Magic Item", "Weapon", "Armor", "Option"])(
     "reads a %s back as the same element",
     (type) => {

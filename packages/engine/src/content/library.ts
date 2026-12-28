@@ -626,12 +626,23 @@ export function replaceLibraryFiles(
     reported.add(key);
     diagnostics.push(unreadFinding(found, file));
   }
+  // A homebrew copy that replaces an element is written with what appends gave
+  // the original, so an append adds no rule the element states itself.
+  const statedRules = new Map<ParsedElement, ReadonlySet<string>>();
   for (const { append, file } of appends) {
     const target = byId.get(append.id);
     if (target) {
-      for (const rule of append.rules) appendedRuleFiles.set(rule, file);
-      target.rules.push(...append.rules);
-      target.supports.push(...append.supports);
+      const stated = statedRules.get(target) ?? new Set(target.rules.map((rule) => JSON.stringify(rule)));
+      statedRules.set(target, stated);
+      for (const [index, rule] of append.rules.entries()) {
+        if (stated.has(JSON.stringify(rule))) continue;
+        appendedRuleFiles.set(rule, file);
+        target.rules.push(rule);
+        target.rulesXml = (target.rulesXml ?? "") + append.rulesXml[index]!;
+      }
+      for (const tag of append.supports) {
+        if (!target.supports.includes(tag)) target.supports.push(tag);
+      }
       // A setter is one value, not a list: what the element says itself stands,
       // and an append only fills in what it leaves out.
       const said = new Set(target.setters.map((setter) => setter.name));

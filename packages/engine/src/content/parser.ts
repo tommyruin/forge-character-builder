@@ -527,7 +527,7 @@ export function parseElement(node: XmlNode, declaredBy: string, onUnread?: Unrea
         descriptionXml = serializeXmlChildren(child);
         break;
       case "rules":
-        rulesXml = serializeXmlChildren(child);
+        rulesXml = (rulesXml ?? "") + serializeXmlChildren(child);
         rules.push(...parseRules(child, onUnread, identity));
         break;
       case "multiclass":
@@ -709,6 +709,7 @@ export function parseElementsFile(source: string, declaredBy: string, onUnread?:
 export interface AppendBlock {
   id: string;
   rules: Rule[];
+  rulesXml: string[];
   supports: string[];
   setters: Setter[];
 }
@@ -722,12 +723,14 @@ export function parseAppendsFile(source: string, _declaredBy: string, onUnread?:
     const id = node.attrs.id ?? "";
     if (id === "") continue;
     const rules: Rule[] = [];
+    const rulesXml: string[] = [];
     const supports: string[] = [];
     const setters: Setter[] = [];
     for (const child of childElements(node)) {
       switch (child.name) {
         case "rules":
           rules.push(...parseRules(child, onUnread, { id, name: id, type: "", source: "" }));
+          rulesXml.push(...childElements(child).map(serializeXml));
           break;
         case "setters":
         case "setter":
@@ -752,7 +755,7 @@ export function parseAppendsFile(source: string, _declaredBy: string, onUnread?:
           break;
       }
     }
-    appends.push({ id, rules, supports, setters });
+    appends.push({ id, rules, rulesXml, supports, setters });
   }
   return appends;
 }

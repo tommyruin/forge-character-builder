@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CharacterService, createEmptyLibrary, createEngineMethodHandlers, replaceLibraryFiles } from '@forge-cb/engine';
 import { readCustomPackDraft } from '@forge-cb/engine/custom';
 import {
   NEW_ELEMENT_GROUPS,
@@ -14,7 +15,9 @@ import {
   overrideElement,
   rawElement,
   appendElement,
+  updateElementDraft,
 } from '../packModel.js';
+import { buildPackFile, readPackFile } from '../packFile.js';
 import { PACK_SCHEMA_VERSION, buildCollectionXml, createCollection } from '../xmlBuilder.js';
 import { libraryWithHomebrew } from './homebrewHarness.js';
 
@@ -170,6 +173,56 @@ describe('the New element templates', () => {
     expect(appendElement({ id: 'ID_X', name: 'Druid' }, pack).rawXml).toBe('');
     const changed = overrideElement({ id: 'ID_X', name: 'Shield', type: 'Spell', xml: '<element name="Shield" type="Spell" source="B" id="ID_X"><description><p>x</p></description></element>' }, pack);
     expect(elementMeta(changed)).toBe('Changed · Spell');
+  });
+});
+
+describe('copying an element with additions', () => {
+  const book = `<elements><element name="Mist Blade" type="Magic Item" source="Book" id="ID_MIST">
+    <supports>Blade</supports><rules><stat name="speed" value="5" /></rules>
+  </element></elements>`;
+  const additions = `<elements><append id="ID_MIST">
+    <supports>Marsh</supports><setters><set name="extra damage" type="cold">2d4</set></setters>
+    <rules><stat name="speed" value="2" /><grant type="Condition" id="ID_MIST_WARD" />
+      <select name="Colour" type="List">
+        <item id="ID_INDIGO">Indigo</item>
+      </select>
+    </rules>
+  </append></elements>`;
+  const published = [['book.xml', book], ['additions.xml', additions]];
+
+  const load = (files) => {
+    const library = createEmptyLibrary();
+    replaceLibraryFiles(library, new Map(files));
+    return library;
+  };
+  const sourceIn = (library) => createEngineMethodHandlers(new CharacterService(undefined, library), library).getElementSource('ID_MIST');
+  const expectEachOnce = (entry) => {
+    expect(entry.supports).toEqual(['Blade', 'Marsh']);
+    expect(entry.setters.filter((setter) => setter.name === 'extra damage')).toEqual([
+      { name: 'extra damage', value: '2d4', attrs: { type: 'cold' } },
+    ]);
+    expect(entry.rules).toMatchObject([
+      { value: '5' }, { value: '2' }, { id: 'ID_MIST_WARD' }, { kind: 'select', items: [{ id: 'ID_INDIGO' }] },
+    ]);
+  };
+
+  it.each([['house rule', false], ['reflavour', true]])('gives a %s each of them once, however often it is edited and shared', (_, reflavour) => {
+    let library = load(published);
+    for (const name of ['Fog Blade', 'Haze Blade']) {
+      const copy = overrideElement(sourceIn(library), pack, { reflavour });
+      const edited = updateElementDraft(copy, { ...copy.customDraft, name }, pack);
+      const shared = readPackFile(buildPackFile({ ...pack, elements: [edited] })).pack;
+      library = load([...published, ['homebrew/copy.xml', buildCollectionXml(shared)]]);
+      expect(library.byId.get('ID_MIST').identity.name).toBe(name);
+      expectEachOnce(library.byId.get('ID_MIST'));
+    }
+  });
+
+  it('keeps them in a copy whose XML is given an id of its own', () => {
+    const { rawXml } = overrideElement(sourceIn(load(published)), pack);
+    const own = { localId: 'own', rawXml: rawXml.replace('id="ID_MIST"', 'id="ID_CUSTOM_MIST"') };
+    const library = load([['homebrew/copy.xml', buildCollectionXml({ ...pack, elements: [own] })]]);
+    expectEachOnce(library.byId.get('ID_CUSTOM_MIST'));
   });
 });
 
