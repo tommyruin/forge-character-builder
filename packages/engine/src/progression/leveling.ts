@@ -316,10 +316,9 @@ function hasWrapperFor(node: RegisteredElement, wrapper: TreeNode & { kind: "wra
  *
  * Registering an element materialises only the rules eligible at that moment
  * (`registerElement`), so a feature registered at level 3 leaves its `level="5"`
- * rules behind. The requirement sweep deliberately skips level-gated rules
- * (`reconcile-rules.ts` header), which makes this the one place that ever fires
- * them: without it a Draconic Sorcerer never gains Fear, and an Oath of
- * Devotion paladin never gains its 5th/9th/13th/17th-level oath spells.
+ * rules behind. Conditional selects belong to the requirement sweep: a pick
+ * can add or remove them later, so they cannot be part of the fixed run of
+ * nodes that delevel expects to find together.
  *
  * Two passes, because "level" means different things either side of a class
  * wrapper (the reference engine ran class features through a per-class
@@ -378,7 +377,7 @@ function withNestedLevelRules(
           if (
             select.kind !== "select" ||
             select.level !== matchLevel ||
-            !evaluateRequirements(select.requirements, ctx)
+            (select.requirements ?? "").trim() !== ""
           ) {
             continue;
           }

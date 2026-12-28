@@ -944,6 +944,11 @@ export class CharacterService {
     this.documents.set(id, document);
     if (legacy !== null) this.replayLegacyDmGrants(id, legacy);
     this.sweepItemRegistrations(id);
+    if (this.library !== undefined) {
+      const current = this.require(id);
+      const choices = reconcileRegistrationRules(current.document, current.state, this.library, true);
+      if (choices.changed) this.applyPlan(id, current.state, current.document, choices.edits);
+    }
     const imported = this.getCharacter(id);
     this.onImport?.({ mode: "xml", id, state: imported, parseMs, hydrationMs });
     return imported;

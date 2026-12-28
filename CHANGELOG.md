@@ -162,6 +162,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A 2014 ranger who favors humanoids chooses two kinds at levels 1, 6 and 14. A
+  saved character gets the choices when it is next opened.
 - Choices that ask for a ritual spell, or for a creature's type, size or
   challenge, offer everything that fits: Pact of the Tome, Book of Ancient
   Secrets, Pact of the Chain and Find Familiar, and Ritual Caster and Ranger's

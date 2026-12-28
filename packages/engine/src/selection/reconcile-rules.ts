@@ -22,11 +22,9 @@
  * - only rules carrying a `requirements` expression, or a grant gated on a
  *   switch. A rule with neither can never change its mind, so there is nothing
  *   to reconcile and nothing to disturb.
- * - only rules with no `level` attribute. Level-gated rules belong to the
- *   leveling planner, which materialises them under the `<element type="Level">`
- *   node of the level that granted them rather than under their owning element;
- *   re-deriving them here would duplicate them in the wrong place. A rule
- *   carrying both a level and a requirements expression is therefore left alone.
+ * - the level planner owns level-gated grants and the class and level
+ *   containers' own progression. A conditional choice nested on a feature
+ *   can come and go long after that level, so the sweep owns it instead.
  */
 
 import type { ElementLibrary } from "../content/library.js";
@@ -41,6 +39,7 @@ import { evaluateRequirements, type RequirementContext } from "./expr.js";
 import {
   ENGINE_INTERNAL_ELEMENTS,
   createRegistrationContext,
+  hasSelectionChecksum,
   matchesSupports,
   nodeByPath,
   registerDefaultCompanion,
@@ -48,6 +47,7 @@ import {
   removeNodeEdit,
   resolveElementType,
   resolveGrant,
+  selectEligible,
   selectionRuleChecksum,
   subtreeIds,
   type RawEdit,
@@ -77,9 +77,9 @@ const NOTHING: RuleReconcileResult = { edits: [], changed: false, flips: [] };
  * grant gated on a switch is in scope too: a switch can flip at any time, so
  * the grant has to come and go with it.
  */
-function reconcilable(rule: Rule): rule is SelectRule | GrantRule {
+function reconcilable(rule: Rule, owner: ParsedElement): rule is SelectRule | GrantRule {
   if (rule.kind !== "select" && rule.kind !== "grant") return false;
-  if (rule.level !== undefined) return false;
+  if (rule.level !== undefined && (rule.kind === "grant" || ["Level", "Class", "Multiclass"].includes(owner.identity.type))) return false;
   return (rule.requirements ?? "").trim() !== "" || (rule.kind === "grant" && (rule.condition ?? "").trim() !== "");
 }
 
@@ -90,8 +90,8 @@ function ruleEligible(
   state: CharacterState,
   ctx: ReturnType<typeof createRegistrationContext>,
 ): boolean {
-  if (rule.kind === "grant" && !grantSwitchOpen(state, owner.identity.id, rule.condition)) return false;
-  return evaluateRequirements(rule.requirements, ctx);
+  if (rule.kind === "select") return selectEligible(rule, state, ctx);
+  return grantSwitchOpen(state, owner.identity.id, rule.condition) && evaluateRequirements(rule.requirements, ctx);
 }
 
 /** `[level:5]`, `[level:barbarian:3]`, `level:5` — a level test, not an element test. */
@@ -150,20 +150,20 @@ function wrapperFor(ownerId: string, select: SelectRule, count: number, number: 
  */
 function findWrapper(
   node: RegisteredElement,
+  owner: ParsedElement,
   wrapper: WrapperNode,
   taken: ReadonlySet<RegisteredElement>,
 ): RegisteredElement | undefined {
-  return node.children.find(
-    (child) =>
-      child.id === "" &&
-      child.requiredLevel !== undefined &&
-      !taken.has(child) &&
-      (child.checksum !== undefined && child.checksum !== ""
-        ? child.checksum === wrapper.checksum
-        : child.type === wrapper.type &&
-          child.name === wrapper.name &&
-          child.requiredLevel === wrapper.requiredLevel),
-  );
+  let fallback: RegisteredElement | undefined;
+  for (const child of node.children) {
+    if (child.id !== "" || child.requiredLevel === undefined || taken.has(child)) continue;
+    const checksum = child.checksum;
+    if (checksum === wrapper.checksum) return child;
+    if (child.type !== wrapper.type || child.name !== wrapper.name || child.requiredLevel !== wrapper.requiredLevel) continue;
+    if (checksum && owner.rules.some((rule) => rule.kind === "select" && hasSelectionChecksum(owner.identity.id, rule, checksum))) continue;
+    fallback ??= child;
+  }
+  return fallback;
 }
 
 /** Whether a select that applies is the one behind what a look-alike's wrapper holds. */
@@ -200,10 +200,10 @@ function claimedWrappers(
   const leavingSelects = [...leaving].filter((rule): rule is SelectRule => rule.kind === "select");
   if (leavingSelects.length === 0) return claimed;
   for (const rule of owner.rules) {
-    if (rule.kind !== "select" || rule.level !== undefined || leaving.has(rule)) continue;
+    if (rule.kind !== "select" || leaving.has(rule)) continue;
     const count = rule.number ?? 1;
     for (let number = 1; number <= count; number++) {
-      const child = findWrapper(node, wrapperFor(owner.identity.id, rule, count, number), claimed);
+      const child = findWrapper(node, owner, wrapperFor(owner.identity.id, rule, count, number), claimed);
       if (child !== undefined && holdsPick(rule, child, leavingSelects, library)) claimed.add(child);
     }
   }
@@ -319,6 +319,7 @@ export function reconcileRegistrationRules(
   document: Dnd5eDocument,
   state: CharacterState,
   library: ElementLibrary,
+  importing = false,
 ): RuleReconcileResult {
   if (document.root.build.elements?.node === undefined) return NOTHING;
 
@@ -361,8 +362,9 @@ export function reconcileRegistrationRules(
       if (owner !== undefined) {
         const ctx = contextFor(levelAt(here));
         const leaving = new Set(
-          owner.rules.filter(reconcilable).filter((rule) => {
+          owner.rules.filter((rule) => reconcilable(rule, owner)).filter((rule) => {
             if (ruleEligible(rule, owner, state, ctx)) return false;
+            if (rule.level !== undefined) return true;
             return removable(rule, ctx, rule.kind !== "grant" || grantSwitchOpen(state, owner.identity.id, rule.condition));
           }),
         );
@@ -373,7 +375,7 @@ export function reconcileRegistrationRules(
             const count = rule.number ?? 1;
             for (let number = 1; number <= count; number++) {
               const wrapper = wrapperFor(owner.identity.id, rule, count, number);
-              const child = findWrapper(node, wrapper, taken);
+              const child = findWrapper(node, owner, wrapper, taken);
               if (child === undefined) continue;
               taken.add(child);
               removedWrappers.add(child);
@@ -401,7 +403,9 @@ export function reconcileRegistrationRules(
       walkRemovals(node.children, here);
     });
   };
-  walkRemovals(state.elements, []);
+  // Older files can lack the follow-up choices. Leave all existing picks
+  // alone on load, even when the current library differs from the writer's.
+  if (!importing) walkRemovals(state.elements, []);
 
   // Rules naming the same child collapse to one removal, since two deletes of
   // one span would also eat the XML after it. Then only the outermost removal
@@ -435,20 +439,21 @@ export function reconcileRegistrationRules(
         const flips: RuleFlip[] = [];
         const taken = new Set(removedWrappers);
         for (const rule of owner.rules) {
-          if (!reconcilable(rule)) continue;
+          if (!reconcilable(rule, owner)) continue;
+          if (importing && rule.level === undefined) continue;
           if (!ruleEligible(rule, owner, state, ctx)) continue;
           if (rule.kind === "select") {
             const count = rule.number ?? 1;
             for (let number = 1; number <= count; number++) {
               const wrapper = wrapperFor(owner.identity.id, rule, count, number);
-              const standing = findWrapper(node, wrapper, taken);
+              const standing = findWrapper(node, owner, wrapper, taken);
               if (standing !== undefined) {
                 taken.add(standing);
                 continue;
               }
               const claimant = claimed.get(wrapperIdentity(wrapper));
               if (claimant !== undefined && claimant !== owner.identity.id) continue;
-              if (number === 1) {
+              if (number === 1 && !importing) {
                 const before = ctx.ids.length;
                 registerDefaultCompanion(wrapper, rule, library, state, ctx, new Set());
                 sumIds.push(...ctx.ids.slice(before));
@@ -496,6 +501,8 @@ export function reconcileRegistrationRules(
       ),
     );
   }
+
+  if (importing) return { edits, changed: true, flips: additions.flatMap((addition) => addition.flips) };
 
   const sum = [
     ...state.sum.elements.filter((entry) => !staleIds.has(entry.id)),

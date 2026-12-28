@@ -397,8 +397,10 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - Multiclass choices evaluate the candidate requirements against the current
   abilities and registrations. Same-name choices use stable
   source/ruleset ordering. Advancing a class activates level-gated selections
-  nested on features registered at earlier levels; delevel and undo remove/restore
-  those exact inserted spans.
+  nested on features registered at earlier levels. A conditional selection
+  opens as soon as both its level and its requirements are met, including on
+  opening an older character with the prerequisite already chosen. Losing
+  either removes the choice and its picks. Undoing a delevel restores them.
 
 ## Character option DTOs
 
