@@ -125,10 +125,10 @@ describe("what the parser reports", () => {
 });
 
 describe("the library's findings", () => {
-  const findings = (files: Record<string, string>) => {
+  const findings = (files: Record<string, string>, kind = "unread-content") => {
     const library = createEmptyLibrary();
     replaceLibraryFiles(library, new Map(Object.entries(files)));
-    return library.diagnostics!.filter((finding) => finding.kind === "unread-content");
+    return library.diagnostics!.filter((finding) => finding.kind === kind);
   };
   const odd = '<rules><stat name="ac" value="1" colour="blue" /></rules>';
 
@@ -147,5 +147,30 @@ describe("the library's findings", () => {
     const again = elementsFile('<rules><stat name="ac" value="1" /></rules>');
     expect(findings({ "core/odd.xml": elementsFile(odd), "imports/fixed.xml": again })).toEqual([]);
     expect(findings({ "core/plain.xml": again, "imports/odd.xml": elementsFile(odd) })).toHaveLength(1);
+  });
+
+  it("say a thing once for an element, however many of its rules say it", () => {
+    const twice = '<rules><stat name="ac" value="1" colour="blue" /><stat name="speed" value="5" colour="red" /></rules>';
+    expect(findings({ "imports/odd.xml": elementsFile(twice) })).toHaveLength(1);
+  });
+
+  it("tell an entry that replaces another file's from one that is lost to its own", () => {
+    const entry = (name: string): string => `<element name="${name}" type="Feat" source="Homebrew" id="ID_HB_TEST"></element>`;
+    const file = (...names: string[]): string => `<elements>${names.map(entry).join("")}</elements>`;
+    expect(findings({ "core/book.xml": file("Gift"), "imports/book.xml": file("Gift") }, "duplicate-id")).toEqual([{
+      kind: "duplicate-id",
+      file: "imports/book.xml",
+      message: "Gift (ID_HB_TEST) replaces the definition from core/book.xml",
+      otherFile: "core/book.xml",
+      elementId: "ID_HB_TEST",
+      elementName: "Gift",
+    }]);
+    expect(findings({ "imports/book.xml": file("Gift", "Boon") }, "duplicate-id")).toEqual([{
+      kind: "duplicate-id",
+      file: "imports/book.xml",
+      message: "Boon (ID_HB_TEST) replaces Gift, which has the same id in this file",
+      elementId: "ID_HB_TEST",
+      elementName: "Boon",
+    }]);
   });
 });

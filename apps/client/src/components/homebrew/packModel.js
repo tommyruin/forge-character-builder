@@ -158,6 +158,16 @@ export function elementIdOf(element, pack) {
 }
 
 /**
+ * Ids the pack replaces on purpose: a changed book element keeps the book's id, so it is not
+ * defined twice by mistake.
+ */
+export function overriddenIds(pack) {
+  return (pack.elements ?? [])
+    .filter((element) => element.customDraft?.template === 'override')
+    .map((element) => elementIdOf(element, pack));
+}
+
+/**
  * Every id an element defines in its pack's file. A class or a species writes its features, and a
  * background its feature, as elements of their own, so a finding about one of them belongs to the
  * element that wrote it.

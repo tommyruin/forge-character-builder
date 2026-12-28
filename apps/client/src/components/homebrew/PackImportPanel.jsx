@@ -1,5 +1,7 @@
 // What adding a pack file shows: the confirm before an existing pack is replaced, and the result.
 
+import FindingItems from './FindingItems';
+
 const RELATION_TEXT = {
   newer: 'This file is a newer copy of a pack that is already on this device.',
   same: 'This file is the same version as the pack on this device.',
@@ -41,6 +43,14 @@ export default function PackImportPanel({ plan, outcome, busy, onApply, onCancel
           {outcome.count != null ? ` — ${outcome.count} elements available` : ''}
         </p>
       )}
+      {outcome?.ok && outcome.warnings?.length > 0 && (
+        <div className="fcb-warning-note" data-testid="hb-import-warnings">
+          <p className="font-semibold">Loaded, with content warnings:</p>
+          <ul className="mt-1 list-disc pl-5 text-sm">
+            <FindingItems findings={outcome.warnings} />
+          </ul>
+        </div>
+      )}
       {outcome && !outcome.ok && (
         <div role="alert" className="fcb-alert" data-testid="hb-import-failed">
           <p className="font-semibold">
@@ -52,11 +62,7 @@ export default function PackImportPanel({ plan, outcome, busy, onApply, onCancel
                 {error.where}: {error.message}
               </li>
             ))}
-            {(outcome.diagnostics ?? []).map((diagnostic, index) => (
-              <li key={`d${index}`}>
-                [{diagnostic.kind}] {diagnostic.message}
-              </li>
-            ))}
+            <FindingItems findings={outcome.diagnostics} />
             {(outcome.rejected ?? []).map((file, index) => (
               <li key={`r${index}`}>
                 {file.fileName}: {file.error ?? 'rejected'}

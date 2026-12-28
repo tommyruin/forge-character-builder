@@ -42,7 +42,7 @@ vi.mock('../LocalPerformanceCacheControl', () => ({ default: () => null }));
 
 const { default: ContentManager } = await import('../ContentManager.jsx');
 const { buildPackFile } = await import('../homebrew/packFile.js');
-const { buildCollectionXml, createCollection } = await import('../homebrew/xmlBuilder.js');
+const { buildCollectionXml, collectionStoragePath, createCollection } = await import('../homebrew/xmlBuilder.js');
 const { elementForDraft } = await import('../homebrew/packModel.js');
 const { createCustomDraft } = await import('@forge-cb/engine/custom');
 
@@ -85,6 +85,20 @@ describe('a pack file added under Manage files', () => {
     expect(uploads.flat()).toContain('collection.xml');
     expect(uploads.flat()).toContain('plain.xml');
     expect($('[data-testid="hb-import-done"]').textContent).toContain('Imported Moon World');
+  });
+
+  it('says what in the pack will not work, though the pack loaded', async () => {
+    const finding = { kind: 'missing-grant', file: collectionStoragePath(shared()), message: 'Tide Gift grants Root, which no loaded content defines' };
+    h.api.content.upload.mockResolvedValueOnce({ status: 'succeeded', files: [{ accepted: true }], elementCountAfterReload: 4, diagnostics: [finding] });
+    await openDrawer();
+    const input = $('input[type="file"][aria-label="Choose XML or index files"]');
+    Object.defineProperty(input, 'files', { value: [new File([buildPackFile(shared())], 'moon.pack.xml')], configurable: true });
+    await act(async () => {
+      input.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await settle();
+    expect($('[data-testid="hb-import-done"]').textContent).toContain('Imported Moon World');
+    expect($('[data-testid="hb-import-warnings"]').textContent).toContain('Grants something that is not in your library. Tide Gift grants Root');
   });
 
   it('asks before replacing a pack already on the device', async () => {

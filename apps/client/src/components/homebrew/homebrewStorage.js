@@ -9,10 +9,12 @@ import {
   collectionStoragePath,
   makeSourceId,
 } from './xmlBuilder.js';
+import { overriddenIds } from './packModel.js';
 
 // Findings that describe the content but do not stop it loading: the collection is in the
-// library and its ids are final.
-const NON_BLOCKING_KINDS = new Set(['missing-grant']);
+// library and its ids are final. So is an entry that replaced another file's.
+const NON_BLOCKING_KINDS = new Set(['missing-grant', 'unread-content']);
+const stopsLoading = (finding) => !NON_BLOCKING_KINDS.has(finding.kind) && !finding.otherFile;
 
 // Folds copies left by earlier saves (each under a new random source id) into the stable file.
 // Safe to repeat: it does nothing once a collection holds one copy.
@@ -32,7 +34,7 @@ export async function consolidateStrayCopies(api, drafts) {
 
 // Writes the collection's XML to its stored file (replacing the previous save) and sorts the
 // engine's findings about that file into those that block it (`diagnostics`) and those that are
-// advice (`warnings`).
+// advice (`warnings`). A book element the collection changes on purpose is neither.
 export async function saveCollection(api, draft) {
   await consolidateStrayCopies(api, [draft]);
   const file = new File([buildCollectionXml(draft)], COLLECTION_STORED_FILE, { type: 'application/xml' });
@@ -40,11 +42,14 @@ export async function saveCollection(api, draft) {
     sourceId: collectionContentSourceId(draft),
   });
   const path = collectionStoragePath(draft);
-  const findings = (result.diagnostics ?? []).filter((diagnostic) => diagnostic.file === path);
+  const changed = new Set(overriddenIds(draft));
+  const findings = (result.diagnostics ?? []).filter(
+    (finding) => finding.file === path && !(finding.otherFile && changed.has(finding.elementId)),
+  );
   return {
     result,
-    diagnostics: findings.filter((diagnostic) => !NON_BLOCKING_KINDS.has(diagnostic.kind)),
-    warnings: findings.filter((diagnostic) => NON_BLOCKING_KINDS.has(diagnostic.kind)),
+    diagnostics: findings.filter(stopsLoading),
+    warnings: findings.filter((finding) => !stopsLoading(finding)),
     rejected: (result.files ?? []).filter((entry) => !entry.accepted),
   };
 }

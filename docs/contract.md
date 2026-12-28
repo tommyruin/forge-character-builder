@@ -868,7 +868,11 @@ the character or its last copy of an entry removes it.
   wielded or worn as armour and has no attack row. `missingType` is the base it
   lacks (`"Weapon"` or `"Armor"`). Stackable ammunition is not reported. The
   same kind appears in the upload diagnostics for uploaded files; bundled
-  content produces none.
+  content produces none. An upload's `duplicate-id` names the file whose
+  definition was replaced in `otherFile`, as this check does; one without it
+  is an entry lost to a later one in the same file. Uploads have two kinds of
+  their own: `empty-file`, and `unread-content` for a tag or attribute the
+  parser has no use for.
 
 ### Companion
 

@@ -2,7 +2,7 @@
 // or armour with no base, addition to something that is not loaded and unreadable requirement the
 // engine found in the pack's file, each with the element that carries it and the fix on offer.
 
-import { findingTitle, fixFor, problemsIn, sourceNeedFor } from './packHealth';
+import { findingText, findingTitle, fixFor, problemsIn, sourceNeedFor } from './packHealth';
 
 export default function PackHealthCard({ pack, health, busy, onFix }) {
   const { status, findings } = health;
@@ -31,7 +31,7 @@ export default function PackHealthCard({ pack, health, busy, onFix }) {
                   <p className="font-semibold">{findingTitle(finding)}</p>
                   <p className="text-sm">
                     {finding.kind === 'incomplete' && <strong>{finding.elementName}. </strong>}
-                    {finding.message}
+                    {findingText(finding)}
                   </p>
                 </div>
                 <div className="fcb-toolbar">
@@ -65,7 +65,7 @@ export default function PackHealthCard({ pack, health, busy, onFix }) {
           })}
           {replaced.map((finding, index) => (
             <li key={`overrides-${index}`} className="fcb-pack-health-item is-note" data-kind="overrides">
-              <p className="text-sm">{finding.message}</p>
+              <p className="text-sm">{findingText(finding)}</p>
             </li>
           ))}
         </ul>

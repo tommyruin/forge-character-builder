@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { createEmptyLibrary, replaceLibraryFiles } from '@forge-cb/engine';
 import { UploadDiagnostics } from '../ContentManager.jsx';
 
 const missingGrant = {
@@ -10,20 +11,50 @@ const missingGrant = {
   detail: 'the reference is skipped until a pack that defines it is loaded',
 };
 
+const render = (diagnostics, props = {}) => renderToStaticMarkup(createElement(UploadDiagnostics, { diagnostics, ...props }));
+
 describe('Content warnings', () => {
-  it('lists a missing grant with the referencing element and the missing id', () => {
-    const markup = renderToStaticMarkup(createElement(UploadDiagnostics, { diagnostics: [missingGrant] }));
-    expect(markup).toContain('[missing-grant]');
+  it('lists a missing grant with the referencing element and the missing id, under what is wrong with it', () => {
+    const markup = render([missingGrant]);
+    expect(markup).toContain('Grants something that is not in your library · 1');
     expect(markup).toContain('Moonwell Pact');
     expect(markup).toContain('ID_HB_MC_SPELL_FROST_LANCE');
+    expect(markup).not.toContain('missing-grant');
   });
 
-  it('caps a long list and says how many were left out', () => {
-    const many = Array.from({ length: 130 }, (_, index) => ({ ...missingGrant, message: `finding ${index}` }));
-    const markup = renderToStaticMarkup(createElement(UploadDiagnostics, { diagnostics: many }));
-    expect(markup).toContain('finding 99');
-    expect(markup).not.toContain('finding 100');
-    expect(markup).toContain('30 more warnings');
+  it('caps a long group, says how many were left out and still shows the groups after it', () => {
+    const many = Array.from({ length: 1130 }, (_, index) => ({ ...missingGrant, message: `finding ${index}.` }));
+    const markup = render([{ kind: 'empty-file', file: 'imports/upload-7/blank.xml', message: 'nothing here' }, ...many]);
+    expect(markup).toContain('finding 99.');
+    expect(markup).not.toContain('finding 100.');
+    expect(markup).toContain('1,030 more are not listed');
+    expect(markup.indexOf('Has nothing to load')).toBeGreaterThan(markup.indexOf('finding 99.'));
+  });
+
+  it('counts the built-in entries an import replaced in one line, however many there are', async () => {
+    const entry = (name, id = name) => `<element name="${name}" type="Feat" source="Moon" id="ID_SYNTH_FEAT_${id.toUpperCase()}"></element>`;
+    const file = (...entries) => `<elements>${entries.join('')}</elements>`;
+    const library = createEmptyLibrary();
+    replaceLibraryFiles(library, new Map([
+      ['core/moon.xml', file(entry('Tide'), entry('Ebb'))],
+      ['imports/one/moon.xml', file(entry('Tide'), entry('Ebb'), entry('Glow'), entry('Shine', 'glow'))],
+      ['imports/two/stars.xml', file(entry('Tide'))],
+    ]));
+    const markup = render(library.diagnostics);
+    expect(markup).toContain('2 built-in entries were replaced by the imported ones.');
+    expect(markup).toContain('Defined twice · 2');
+    expect(markup).toContain('Shine (ID_SYNTH_FEAT_GLOW) replaces Glow, which has the same id in this file');
+    // Both files are called what their sources call them.
+    expect(markup).toContain('Tide (ID_SYNTH_FEAT_TIDE) replaces the definition from moon.xml');
+    expect(markup).toContain('>stars.xml<');
+  });
+
+  it('has no warnings to show when replacing built-in entries is all an import did', () => {
+    const replaced = { kind: 'duplicate-id', file: 'imports/one/moon.xml', message: 'x', otherFile: 'core/moon.xml' };
+    const markup = render([replaced]);
+    expect(markup).toContain('1 built-in entry was replaced by the imported one.');
+    expect(markup).not.toContain('Content warnings');
+    expect(render([])).toBe('');
   });
 });
 
@@ -46,23 +77,22 @@ describe('Content warnings: a Background Feature nothing attaches', () => {
     elementId: 'ID_HB_MC_BACKGROUND_FEATURE_FERRY_RIGHTS',
     elementName: 'Ferry Rights',
   });
-  const render = (diag, props = {}) =>
-    renderToStaticMarkup(createElement(UploadDiagnostics, { diagnostics: [diag], onConvertFeature: () => {}, ...props }));
+  const renderOne = (diag, props = {}) => render([diag], { onConvertFeature: () => {}, ...props });
 
   it('offers Convert to feature when a pack wrote the file', () => {
-    const markup = render(unattachable('imports/homebrew-1/collection.xml'));
-    expect(markup).toContain('[unattachable]');
+    const markup = renderOne(unattachable('imports/homebrew-1/collection.xml'));
+    expect(markup).toContain('Cannot be added to anyone');
     expect(markup).toContain('Convert to feature');
   });
 
   it('keeps to the advice for an uploaded file that is not a pack', () => {
-    const markup = render(unattachable('imports/upload-7/ferry.xml'));
+    const markup = renderOne(unattachable('imports/upload-7/ferry.xml'));
     expect(markup).toContain('add it as a custom feature instead');
     expect(markup).not.toContain('Convert to feature');
   });
 
   it('holds the button while a conversion runs', () => {
-    const markup = render(unattachable('imports/homebrew-1/collection.xml'), { convertingKey: 'busy' });
+    const markup = renderOne(unattachable('imports/homebrew-1/collection.xml'), { convertingKey: 'busy' });
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Convert to feature<\/button>/);
   });
 
@@ -85,11 +115,10 @@ describe('Content warnings: a magic weapon with no base', () => {
       elementName: 'Cinder Edge',
       missingType: 'Weapon',
     };
-    const markup = renderToStaticMarkup(
-      createElement(UploadDiagnostics, { diagnostics: [diag], onCreateSpell: () => {}, onConvertFeature: () => {} }),
-    );
-    expect(markup).toContain('[missing-base]');
-    expect(markup).toContain('imports/upload-7/blades.xml: Cinder Edge');
+    const markup = render([diag], { onCreateSpell: () => {}, onConvertFeature: () => {} });
+    expect(markup).toContain('Has no base weapon · 1');
+    expect(markup).toContain('Cinder Edge');
+    expect(markup).toContain('>blades.xml<');
     expect(markup).toContain('so it cannot be wielded');
     expect(markup).toContain('give it a base weapon');
     // Neither the spell nor the feature fix applies to it.

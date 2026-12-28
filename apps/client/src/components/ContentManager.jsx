@@ -17,13 +17,14 @@ import {
 import { driveSyncService } from '../cloud/driveSyncService';
 import { loadServerCatalog, resolveWebOrServerSource } from '../serverContent';
 import { findDuplicateContentGroups } from '../transport/contentDuplicates';
+import { importedFileName } from '../transport/contentStorage';
 import { localStore } from '../transport/localStore';
 import CustomSpellModal from './custom/CustomSpellModal';
 import { makePackSpellServices } from './custom/customServices';
 import { spellDraftFromMissing } from './custom/draftModel';
 import PackImportPanel from './homebrew/PackImportPanel';
 import { sniffPackFile } from './homebrew/packFile';
-import { convertFindingInPack, isPackFilePath } from './homebrew/packHealth';
+import { convertFindingInPack, findingText, importReport, isPackFilePath } from './homebrew/packHealth';
 import usePackImport from './homebrew/usePackImport';
 import { collectionStoragePath } from './homebrew/xmlBuilder';
 import ContentImportControls from './ContentImportControls';
@@ -74,62 +75,74 @@ export function ContentSourceOption({ source }) {
   );
 }
 
-// Engine-side XML validation results ({kind, message, file, detail}) returned by
-// upload/remove. Without this list "Accepted" can lie: a file that reached the store but
-// failed to parse still reports accepted=true — the parse failure only shows up here.
-const MAX_DIAGNOSTIC_ROWS = 100;
+// What the engine found in the files just imported. "Accepted" only says that a file was stored;
+// what is wrong inside it, down to a file with nothing in it, shows up here alone.
+const MAX_ROWS_PER_GROUP = 100;
 
 export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature, convertingKey = null }) {
-  if (!diagnostics?.length) return null;
-  const shown = diagnostics.slice(0, MAX_DIAGNOSTIC_ROWS);
-  const hidden = diagnostics.length - shown.length;
+  const { groups, replaced } = importReport(diagnostics);
+  if (groups.length === 0 && replaced === 0) return null;
   return (
-    <div className="mt-3" data-testid="cm-upload-diagnostics">
-      <p className="fcb-warning-note mb-1 text-xs">
-        Content warnings
-      </p>
-      <ul className="fcb-upload-list">
-        {shown.map((diag, index) => (
-          <li key={index} className="is-rejected">
-            [{diag.kind}] {diag.file ? `${diag.file}: ` : ''}
-            {diag.message}
-            {diag.detail && (
-              <span className="text-[var(--fcb-text-faint)]">
-                {' '}
-                — {diag.detail}
-              </span>
-            )}
-            {/* A grant to a spell nothing defines can be fixed by making the spell. */}
-            {onCreateSpell &&
-              diag.kind === 'missing-grant' &&
-              diag.missingType === 'Spell' && (
-                <button
-                  type="button"
-                  className="fcb-button ml-2"
-                  onClick={() => onCreateSpell(diag)}
-                >
-                  Create spell
-                </button>
-              )}
-            {/* A Background Feature nothing attaches is fixed in the pack that wrote it, the
-                way Pack health does; a file that is not a pack has only the advice above. */}
-            {onConvertFeature &&
-              diag.kind === 'unattachable' &&
-              isPackFilePath(diag.file) && (
-                <button
-                  type="button"
-                  className="fcb-button ml-2"
-                  disabled={convertingKey !== null}
-                  onClick={() => onConvertFeature(diag)}
-                >
-                  Convert to feature
-                </button>
-              )}
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && (
-        <p className="fcb-import-help mt-2">{hidden} more warnings are not listed.</p>
+    <div className="fcb-upload-findings" data-testid="cm-upload-diagnostics">
+      {groups.length > 0 && (
+        <>
+          <p className="fcb-warning-note">Content warnings</p>
+          <div className="fcb-upload-findings-list" role="group" aria-label="Content warnings" tabIndex={0}>
+            {groups.map(({ title, findings }) => (
+              <section key={title}>
+                <h4>
+                  {title} · {findings.length.toLocaleString()}
+                </h4>
+                <ul className="fcb-upload-list">
+                  {findings.slice(0, MAX_ROWS_PER_GROUP).map((diag, index) => (
+                    <li key={index}>
+                      {findingText(diag)}
+                      {diag.file && <span className="fcb-upload-finding-file">{importedFileName(diag.file)}</span>}
+                      {/* A grant to a spell nothing defines can be fixed by making the spell. */}
+                      {onCreateSpell &&
+                        diag.kind === 'missing-grant' &&
+                        diag.missingType === 'Spell' && (
+                          <button
+                            type="button"
+                            className="fcb-button"
+                            onClick={() => onCreateSpell(diag)}
+                          >
+                            Create spell
+                          </button>
+                        )}
+                      {/* A Background Feature nothing attaches is fixed in the pack that wrote it, the
+                          way Pack health does; a file that is not a pack has only the advice above. */}
+                      {onConvertFeature &&
+                        diag.kind === 'unattachable' &&
+                        isPackFilePath(diag.file) && (
+                          <button
+                            type="button"
+                            className="fcb-button"
+                            disabled={convertingKey !== null}
+                            onClick={() => onConvertFeature(diag)}
+                          >
+                            Convert to feature
+                          </button>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+                {findings.length > MAX_ROWS_PER_GROUP && (
+                  <p className="fcb-import-help">
+                    {(findings.length - MAX_ROWS_PER_GROUP).toLocaleString()} more are not listed.
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+      {replaced > 0 && (
+        <p className="fcb-import-help" data-testid="cm-upload-replaced">
+          {replaced === 1
+            ? '1 built-in entry was replaced by the imported one.'
+            : `${replaced.toLocaleString()} built-in entries were replaced by the imported ones.`}
+        </p>
       )}
     </div>
   );

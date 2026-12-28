@@ -27,6 +27,7 @@ import PromoteDialog from "./PromoteDialog";
 import usePackImport from "./usePackImport";
 import { buildHomebrewPreviewElement } from "./homebrewPreview";
 import { buildPackFile } from "./packFile";
+import FindingItems from "./FindingItems";
 import { checkPackHealth, problemsIn } from "./packHealth";
 import { planPromotion, promoteToPack, refsOfDraft, refsOfElement } from "./promotion";
 import { CHARACTER_PACK_PREFIX, convertToFeature, elementForDraft, elementIdOf, elementMeta, loadedPack, migratePack } from "./packModel";
@@ -1214,11 +1215,7 @@ function IngestResult({ result }) {
         <div className="fcb-warning-note" data-testid="hb-ingest-warnings">
           <p className="font-semibold">Loaded, with content warnings:</p>
           <ul className="mt-1 list-disc pl-5">
-            {result.warnings.map((warning, index) => (
-              <li key={index}>
-                [{warning.kind}] {warning.message}
-              </li>
-            ))}
+            <FindingItems findings={result.warnings} />
           </ul>
         </div>
       )}
@@ -1238,12 +1235,7 @@ function IngestResult({ result }) {
                 {file.fileName}: {file.error ?? "rejected"}
               </li>
             ))}
-            {(result.diagnostics ?? []).map((diagnostic, index) => (
-              <li key={`d${index}`}>
-                [{diagnostic.kind}] {diagnostic.message}
-                {diagnostic.detail ? ` — ${diagnostic.detail}` : ""}
-              </li>
-            ))}
+            <FindingItems findings={result.diagnostics} />
           </ul>
         </div>
       )}

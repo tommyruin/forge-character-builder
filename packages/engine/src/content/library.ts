@@ -187,13 +187,15 @@ export interface ContentDiagnostic {
   file: string;
   message: string;
   detail?: string;
-  /** missing-grant, unattachable, missing-base, invalid-requirements, unread-content: the element the finding is about. */
+  /** The element the finding is about, where it is about one. */
   elementId?: string;
   elementName?: string;
   /** missing-grant: the id (or `Type "Name"`) that resolves to no element. */
   missingId?: string;
   /** missing-grant: the element type the rule wants (`Spell`), when it says; missing-base: `Weapon` or `Armor`. */
   missingType?: string;
+  /** duplicate-id: the file whose definition this one replaced; absent when both are in this file. */
+  otherFile?: string;
 }
 
 /**
@@ -566,15 +568,15 @@ export function replaceLibraryFiles(
       // A file that repeats an entry word for word loses nothing by it.
       const repeated = declaredBy === relative && JSON.stringify(previous) === JSON.stringify(element);
       if (declaredBy !== undefined && !repeated) {
+        const { name } = element.identity;
         diagnostics.push({
           kind: "duplicate-id",
           file: relative,
-          message: `duplicate element id ${id}`,
-          detail: declaredBy === relative
-            ? `replaces ${previous!.identity.name}, which has the same id in this file`
-            : `overrides the definition from ${declaredBy}`,
           elementId: id,
-          elementName: element.identity.name,
+          elementName: name,
+          ...(declaredBy === relative
+            ? { message: `${name} (${id}) replaces ${previous!.identity.name}, which has the same id in this file` }
+            : { message: `${name} (${id}) replaces the definition from ${declaredBy}`, otherFile: declaredBy }),
         });
       }
       // The reviewed pack <extras> belong to the pack's contents: an uploaded
@@ -612,13 +614,18 @@ export function replaceLibraryFiles(
       diagnostics.push({
         kind: "empty-file",
         file: relative,
-        message: "no content elements were found in this file",
+        message: "No content elements were found in this file",
       });
     }
   }
-  // What a replaced definition said no longer matters; the one in use is reported.
+  // What a replaced definition said no longer matters; the one in use is
+  // reported, once for each thing it says however many of its rules say it.
+  const reported = new Set<string>();
   for (const { found, file } of unread) {
-    if ((declaredIn.get(found.elementId) ?? file) === file) diagnostics.push(unreadFinding(found, file));
+    const key = [found.elementId, found.tag, found.attribute].join("|");
+    if ((declaredIn.get(found.elementId) ?? file) !== file || reported.has(key)) continue;
+    reported.add(key);
+    diagnostics.push(unreadFinding(found, file));
   }
   for (const { append, file } of appends) {
     const target = byId.get(append.id);

@@ -25,10 +25,10 @@ export function grantsOfNothing(library: ElementLibrary): string[] {
 
 /** Entries that take the place of another from the same set of files: one of the two is lost. */
 export function definedTwice(library: ElementLibrary): string[] {
-  const imported = (path: string): boolean => path.includes("imports/");
+  const imported = (path: string): boolean => path.startsWith("imports/");
   return (library.diagnostics ?? [])
     .filter((finding) => finding.kind === "duplicate-id")
-    .filter((finding) => finding.detail!.startsWith("replaces ") || imported(finding.file) === imported(finding.detail!))
+    .filter((finding) => imported(finding.file) === imported(finding.otherFile ?? finding.file))
     .map((finding) => `${finding.elementId} | ${finding.elementName}`);
 }
 

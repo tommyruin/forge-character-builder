@@ -5949,6 +5949,50 @@ button:disabled {
   font-size: 0.78rem;
 }
 
+/* An import's findings: every group in one box that scrolls, so a long import
+   never pushes the drawer's other sections away. */
+.fcb-upload-findings {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.fcb-upload-findings-list {
+  display: grid;
+  gap: 12px;
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+}
+
+.fcb-upload-findings-list > section {
+  display: grid;
+  gap: 6px;
+}
+
+.fcb-upload-findings-list h4 {
+  margin: 0;
+  color: var(--fcb-text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.fcb-file-manager-section .fcb-upload-findings-list .fcb-upload-list {
+  max-height: none;
+}
+
+.fcb-upload-findings-list li {
+  overflow-wrap: anywhere;
+}
+
+.fcb-upload-findings-list .fcb-button {
+  margin-top: 6px;
+}
+
+.fcb-upload-finding-file {
+  display: block;
+  color: var(--fcb-text-faint);
+}
+
 .fcb-upload-list .is-accepted {
   color: var(--fcb-success-text);
 }

@@ -208,10 +208,10 @@ describe("the same findings when a file is uploaded", () => {
     expect(invalid.every((diagnostic) => diagnostic.elementId === "ID_PACK_FEAT_GATED")).toBe(true);
   });
 
-  it("names the element on a duplicate id", async () => {
+  it("names the element on a duplicate id, and the file it replaced as the pack check does", async () => {
     const result = await upload(PACK);
     expect(result.diagnostics.filter((diagnostic) => diagnostic.kind === "duplicate-id")).toContainEqual(
-      expect.objectContaining({ elementId: "ID_BOOK_CFEAT_ONE" }),
+      expect.objectContaining({ elementId: "ID_BOOK_CFEAT_ONE", otherFile: "imports/book.xml" }),
     );
   });
 });
