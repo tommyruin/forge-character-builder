@@ -29,7 +29,8 @@ describe('SheetSettingsPanel', () => {
       'The section names and ribbon titles.',
       'Ability scores, armor class, hit points and similar figures.',
     ]) {
-      expect(markup).toContain(`aria-label="${tip}"`);
+      // Said with its button, which also opens it on hover, focus or a press.
+      expect(markup).toContain(`class="sr-only">${tip}</span>`);
     }
   });
 

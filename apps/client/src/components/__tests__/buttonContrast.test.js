@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+const shellCss = readFileSync(new URL('../../shell/default/styles.css', import.meta.url), 'utf8');
 
 function ruleBody(selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -20,11 +21,16 @@ describe('button contrast', () => {
     ]) {
       expect(css, token).toMatch(new RegExp(`${token}:\\s*[^;]+;`));
     }
-    // The control surface lifts away from the panel by mixing in the theme's
-    // text colour, so it lightens on dark themes and darkens on light ones.
-    expect(css).toMatch(
-      /--fcb-control:\s*color-mix\([^;]*var\(--dmf-text\)[^;]*var\(--dmf-surface-strong\)[^;]*\)/s,
-    );
+    // Controls take the theme's own raised surface, and every theme makes that
+    // a different colour from the panel's.
+    expect(css).toMatch(/--fcb-control:\s*var\(--dmf-surface-strong\);/);
+    expect(css).toMatch(/--fcb-surface:\s*var\(--dmf-surface\);/);
+    const themes = shellCss.split(':root').slice(1).filter((block) => block.includes('--dmf-surface:'));
+    expect(themes).toHaveLength(3);
+    for (const block of themes) {
+      const value = (token) => block.match(new RegExp(`${token}: ([^;]+);`))[1];
+      expect(value('--dmf-surface-strong')).not.toBe(value('--dmf-surface'));
+    }
   });
 
   it('fills buttons with the control surface, not the panel surface', () => {

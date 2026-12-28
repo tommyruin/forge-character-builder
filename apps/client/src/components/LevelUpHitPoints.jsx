@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { commitHitPointDraft } from './hitPointDraft';
+import Icon from './Icon';
 
 export const hitDieMaximum = (hitDie) => {
   const match = /^d(\d+)$/i.exec(String(hitDie ?? '').trim());
@@ -43,33 +44,6 @@ export function buildHitPointIndex(classProgressions = []) {
     });
   }
   return index;
-}
-
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-2.5 w-2.5"
-      viewBox="0 0 12 12"
-      fill="none"
-    >
-      <rect
-        x="2.25"
-        y="5.25"
-        width="7.5"
-        height="5.5"
-        rx="1.25"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-      <path
-        d="M4 5.25V3.75a2 2 0 0 1 4 0v1.5"
-        stroke="currentColor"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 function HitPointInput({
@@ -131,7 +105,7 @@ function HitPointInput({
     <div className="fcb-level-hp">
       <span className="fcb-level-hp__tag" aria-hidden="true">
         HP
-        {fixedFirstLevel && <LockIcon />}
+        {fixedFirstLevel && <Icon name="lock" className="fcb-level-hp__lock" />}
       </span>
       {!disabled && (
         <button
@@ -142,14 +116,7 @@ function HitPointInput({
           onClick={() => nudge(-1)}
           tabIndex={-1}
         >
-          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none">
-            <path
-              d="M2.5 6h7"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
+          <Icon name="remove" className="fcb-icon-sm" />
         </button>
       )}
       <input
@@ -191,14 +158,7 @@ function HitPointInput({
           onClick={() => nudge(1)}
           tabIndex={-1}
         >
-          <svg aria-hidden="true" viewBox="0 0 12 12" fill="none">
-            <path
-              d="M6 2.5v7M2.5 6h7"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
+          <Icon name="add" className="fcb-icon-sm" />
         </button>
       )}
       {!disabled && value !== average && (
@@ -206,7 +166,7 @@ function HitPointInput({
           type="button"
           aria-label={`Use average ${average} for ${label}`}
           title={`Use the average d${maximum} result (${average})`}
-          className="fcb-level-hp__average min-h-[2.25rem] shrink-0 rounded-[var(--fcb-radius)] border border-[var(--fcb-control-border)] bg-[var(--fcb-control)] px-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--fcb-text-muted)] disabled:opacity-40"
+          className="fcb-level-hp__average min-h-[2.25rem] shrink-0 rounded-[var(--fcb-radius)] border border-[var(--fcb-control-border)] bg-[var(--fcb-control)] px-1.5 text-[10px] font-bold text-[var(--fcb-text-muted)] disabled:opacity-40"
           disabled={locked}
           onClick={takeAverage}
         >
@@ -259,7 +219,7 @@ export function HitPointRoll({
 export function HitPointRuleBadge({ usesAverageHitPoints }) {
   return (
     <span
-      className="shrink-0 rounded-full border border-[var(--fcb-border)] fcb-inset-panel px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fcb-text-muted)]"
+      className="shrink-0 rounded-full border border-[var(--fcb-border)] fcb-inset-panel px-2 py-1 text-[10px] font-bold text-[var(--fcb-text-muted)]"
       title={
         usesAverageHitPoints
           ? 'Values shown before the Constitution modifier. Change this rule in Manage / Optional rules.'

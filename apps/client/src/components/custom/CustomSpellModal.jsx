@@ -611,7 +611,7 @@ export default function CustomSpellModal({
           )}
           <button
             type="submit"
-            className="fcb-button fcb-status-complete"
+            className="fcb-button fcb-button-primary"
             disabled={saving || issues.length > 0}
             aria-describedby={issues.length > 0 ? needsId : undefined}
           >

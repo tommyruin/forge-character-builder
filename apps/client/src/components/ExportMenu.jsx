@@ -129,14 +129,7 @@ export default function ExportMenu({
         title="Export this character"
       >
         {iconOnly ? (
-          <svg
-            aria-hidden="true"
-            className="fcb-export-icon"
-            viewBox="0 0 24 24"
-          >
-            <path d="M12 3v12m0 0 4-4m-4 4-4-4" />
-            <path d="M5 17v3h14v-3" />
-          </svg>
+          <Icon name="export" className="fcb-icon-lg" />
         ) : (
           <>
             {busy === "sheet" ? "Generating…" : busy ? "Exporting…" : label}{" "}

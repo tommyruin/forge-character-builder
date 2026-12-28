@@ -21,6 +21,7 @@ import SpellBrowser from './magic/SpellBrowser';
 import SpellDetails from './magic/SpellDetails';
 import SpellSource from './magic/SpellSource';
 import AddSpellModal from './magic/AddSpellModal';
+import EmptyRoom from '../EmptyRoom';
 import { spellLevelLabel } from './magic/spellLevels';
 import { castingTimeBadge } from './magic/castingTime';
 import { spellResourceDisplay } from './magic/spellResource';
@@ -112,7 +113,7 @@ function SpellPointsPanel({ resource }) {
     <section className="fcb-panel" data-testid="spell-points-option">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold uppercase tracking-wide">
+          <h2 className="text-sm font-bold">
             Spell points
             <span className="fcb-muted-copy ml-1 font-normal normal-case tracking-normal">
               Optional rule
@@ -691,18 +692,9 @@ export default function MagicTab() {
             </p>
           )}
           {!hasAnything && (
-            <section className="fcb-panel mb-4">
-              <header className="fcb-panel-header">
-                <div>
-                  <h2 className="fcb-panel-title">No spellcasting</h2>
-                  <p className="fcb-rule-subtitle">
-                    Gaining a spellcasting class or feature will populate this
-                    tab.
-                  </p>
-                </div>
-                {addSpellAction()}
-              </header>
-            </section>
+            <EmptyRoom glyph="star" title="No spellcasting" actions={addSpellAction()}>
+              <p>Choose a spellcasting class or feature in Build, or add a single spell here.</p>
+            </EmptyRoom>
           )}
 
           {activeCaster &&
@@ -1116,14 +1108,14 @@ export default function MagicTab() {
           )}
         </div>
 
-        {inspectedSpell ? (
+        {!hasAnything ? null : inspectedSpell ? (
           <SpellDetails spell={inspectedSpell} panelProps={descriptionPanelProps} />
         ) : (
           <DescriptionPanel
             {...descriptionPanelProps}
             elementId={inspected}
             hideEmptyOnMobile
-            placeholder="Spellcasting"
+            placeholder="Select a spell to read its description."
             returnLabel="Back to spell list"
             detailsLabel="Spell details"
           />

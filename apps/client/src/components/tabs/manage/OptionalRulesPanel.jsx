@@ -108,7 +108,7 @@ export function RulesetSelector({
         />
         {switching && (
           <p
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--fcb-accent)]"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--fcb-highlight)]"
             role="status"
             aria-live="polite"
           >

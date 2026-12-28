@@ -85,7 +85,7 @@ export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature
   const hidden = diagnostics.length - shown.length;
   return (
     <div className="mt-3" data-testid="cm-upload-diagnostics">
-      <p className="fcb-warning-note mb-1 text-xs uppercase tracking-wider">
+      <p className="fcb-warning-note mb-1 text-xs">
         Content warnings
       </p>
       <ul className="fcb-upload-list">
@@ -411,7 +411,7 @@ function ContentFilesDrawer({
                     )}
                   </p>
                   {activeImport && (
-                    <p className="mb-2 text-xs uppercase tracking-wider text-[var(--fcb-text-faint)]">
+                    <p className="mb-2 text-xs text-[var(--fcb-text-faint)]">
                       DM Forge is reloading content in the background. You can
                       keep using the library.
                     </p>

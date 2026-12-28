@@ -116,7 +116,7 @@ export function createLibraryPickerRefreshController(initialRevision = null) {
 }
 
 // The per-character shell: the main tab strip, the persistent action bar
-// (Level Up & XP, character badge) and the live statistics ribbon.
+// (Level up & XP, character badge) and the live statistics ribbon.
 export default function CharacterWorkspace({
   tab = "build",
   onTabChange,
@@ -700,56 +700,24 @@ export default function CharacterWorkspace({
                 />
               )}
               <button
-                aria-label="Level Up & XP"
+                aria-label="Level up & XP"
                 className="fcb-button fcb-level-up-button"
                 disabled={libraryBusy}
                 onClick={() => setLevelUpOpen(true)}
-                title="Level Up & XP"
+                title="Level up & XP"
               >
-                <span className="fcb-level-up-label">Level Up & XP</span>
-                <svg
-                  aria-hidden="true"
-                  className="fcb-level-up-icon"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M11 18V5m0 0-5 5m5-5 5 5" />
-                  <path d="M19 15v6m-3-3h6" />
-                </svg>
+                <span className="fcb-level-up-label">Level up & XP</span>
+                <Icon name="level-up" className="fcb-level-up-icon" />
               </button>
               {splitFits && (
                 <button
                   onClick={toggleSplitView}
-                  className={`fcb-icon-button ${splitView ? "fcb-status-complete" : ""}`}
+                  className="fcb-icon-button"
                   aria-pressed={splitView}
                   aria-label="Split View"
                   title="Show the character sheet beside the editor"
                 >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <rect
-                      x="1.5"
-                      y="2.5"
-                      width="5"
-                      height="11"
-                      rx="1"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    />
-                    <rect
-                      x="9.5"
-                      y="2.5"
-                      width="5"
-                      height="11"
-                      rx="1"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    />
-                  </svg>
+                  <Icon name="split-view" />
                 </button>
               )}
             </div>,
@@ -824,7 +792,7 @@ export default function CharacterWorkspace({
                   ? "choice needs"
                   : "choices need"}{" "}
                 attention after a content update
-                <span className="ml-auto text-xs font-bold uppercase tracking-wide">
+                <span className="ml-auto text-xs font-bold">
                   Review
                 </span>
               </button>

@@ -8,26 +8,6 @@ export function themeLabel(theme) {
   return name ? name[0].toUpperCase() + name.slice(1) : '';
 }
 
-function PaletteIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="fcb-theme-menu-icon"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
-    >
-      <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z" />
-      <circle cx="7.5" cy="10.5" r=".6" />
-      <circle cx="10.5" cy="7" r=".6" />
-      <circle cx="15" cy="7.5" r=".6" />
-    </svg>
-  );
-}
-
 /**
  * "Theme: Retro" button with a small menu of the shell's themes. It names the
  * theme in use rather than the one a click would switch to. The text label
@@ -35,8 +15,7 @@ function PaletteIcon() {
  * are its accessible name and tooltip.
  *
  * When the shell offers "Reduce effects", `effects` is `{ reduced, onChange }`
- * and the menu ends with that switch (it stops animations and the animated
- * background).
+ * and the menu ends with that switch (it stops animations and transitions).
  * Without it, the menu is only the themes.
  */
 export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
@@ -117,7 +96,7 @@ export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
         title={label}
         type="button"
       >
-        <PaletteIcon />
+        <Icon name="palette" />
         <span className="fcb-topbar-utility-label">{label}</span>
         <Icon name="chevron-down" className="fcb-icon-sm fcb-topbar-utility-label" />
       </button>
@@ -161,7 +140,7 @@ export default function ThemeMenu({ theme, themes, onSelect, effects = null }) {
                 onClick={toggleEffects}
                 role="menuitemcheckbox"
                 tabIndex={-1}
-                title="Stops animations and the animated background"
+                title="Stops animations and transitions"
                 type="button"
               >
                 <span>Reduce effects</span>

@@ -33,6 +33,7 @@ import { CHARACTER_PACK_PREFIX, convertToFeature, elementForDraft, elementIdOf, 
 import { makePackFormServices } from "./packServices";
 import Icon from "../Icon";
 import Disclosure from "../Disclosure";
+import EmptyRoom from "../EmptyRoom";
 import { ToastStack, useToasts } from "../Toasts";
 import {
   buildCollectionXml,
@@ -1041,32 +1042,36 @@ function HomebrewToolbar({
 
   if (!draft && !characterView) {
     return (
-      <section className="fcb-homebrew-start" aria-label="Homebrew pack actions">
-        <span className="fcb-homebrew-art" aria-hidden="true" />
-        <h2>Start a homebrew pack</h2>
+      <EmptyRoom
+        glyph="book"
+        title="Start a homebrew pack"
+        aria-label="Homebrew pack actions"
+        actions={
+          <>
+            <button
+              type="button"
+              data-testid="hb-new-pack"
+              className="fcb-button fcb-button-primary"
+              onClick={onNewPack}
+              disabled={busy || !packs}
+            >
+              <Icon name="add" />Create new pack
+            </button>
+            <button
+              type="button"
+              data-testid="hb-import-pack"
+              className="fcb-button"
+              onClick={onImport}
+              disabled={busy}
+            >
+              <Icon name="import" />Import pack
+            </button>
+          </>
+        }
+      >
         <p>Group your rules in a pack, then load it into the builder or share it with your table.</p>
         {(characterId || packs?.length > 0) && picker}
-        <div className="fcb-toolbar">
-          <button
-            type="button"
-            data-testid="hb-new-pack"
-            className="fcb-button fcb-button-primary"
-            onClick={onNewPack}
-            disabled={busy || !packs}
-          >
-            <Icon name="add" />Create new pack
-          </button>
-          <button
-            type="button"
-            data-testid="hb-import-pack"
-            className="fcb-button"
-            onClick={onImport}
-            disabled={busy}
-          >
-            <Icon name="import" />Import pack
-          </button>
-        </div>
-      </section>
+      </EmptyRoom>
     );
   }
 
@@ -1146,12 +1151,7 @@ function HomebrewToolbar({
           aria-label="Delete pack"
           title="Delete pack"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h16" />
-            <path d="M9 7V4h6v3" />
-            <path d="m7 7 1 13h8l1-13" />
-            <path d="M10 11v5m4-5v5" />
-          </svg>
+          <Icon name="delete" className="fcb-icon-lg" />
         </button>
       </div>
     </header>
@@ -1341,12 +1341,7 @@ function HomebrewNavigator({
                 aria-label={`Delete ${element.name || element.type}`}
                 title={`Delete ${element.name || element.type}`}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 7h16" />
-                  <path d="M9 7V4h6v3" />
-                  <path d="m7 7 1 13h8l1-13" />
-                  <path d="M10 11v5m4-5v5" />
-                </svg>
+                <Icon name="delete" />
               </button>
             </div>
           ))}

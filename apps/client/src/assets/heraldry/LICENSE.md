@@ -19,7 +19,6 @@ Illustrations from [Game-icons.net](https://game-icons.net/about.html), used und
 - [cross-shield](https://game-icons.net/1x1/delapouite/cross-shield.html)
 - [dagger-rose](https://game-icons.net/1x1/delapouite/dagger-rose.html)
 - [devil-mask](https://game-icons.net/1x1/delapouite/devil-mask.html)
-- [dungeon-gate](https://game-icons.net/1x1/delapouite/dungeon-gate.html)
 - [dwarf-face](https://game-icons.net/1x1/delapouite/dwarf-face.html)
 - [eagle-head](https://game-icons.net/1x1/delapouite/eagle-head.html)
 - [elephant-head](https://game-icons.net/1x1/delapouite/elephant-head.html)

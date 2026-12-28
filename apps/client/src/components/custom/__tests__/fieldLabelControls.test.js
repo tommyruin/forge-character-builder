@@ -1,4 +1,4 @@
-// A control typed inside a caption label must not print in the caption's bold capitals. The rule
+// A control typed inside a caption label must not print in the caption's small bold type. The rule
 // that stops it lives in the stylesheet, so it is pinned from there.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -14,10 +14,12 @@ function ruleBody(selector) {
 describe('controls inside a field label', () => {
   const body = ruleBody(':where(.fcb-field-label) :is(input, select, textarea, option)');
 
-  it('reset the weight, tracking and case the caption sets', () => {
+  it('reset the weight the caption sets', () => {
     expect(body).toMatch(/font-weight: 400;/);
-    expect(body).toMatch(/letter-spacing: normal;/);
-    expect(body).toMatch(/text-transform: none;/);
+  });
+
+  it('need no other reset, because the caption keeps its own case and spacing', () => {
+    expect(ruleBody('.fcb-field-label')).not.toMatch(/text-transform|letter-spacing/);
   });
 
   it('return to the body text size, not the caption size', () => {

@@ -189,7 +189,7 @@ export default function CustomFeatureModal({
             <button type="button" className="fcb-button" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="fcb-button fcb-status-complete" disabled={saving || issues.length > 0} aria-describedby={issues.length > 0 ? needsId : undefined}>
+            <button type="submit" className="fcb-button fcb-button-primary" disabled={saving || issues.length > 0} aria-describedby={issues.length > 0 ? needsId : undefined}>
               {saving ? 'Saving…' : editing ? 'Save changes' : 'Add feature'}
             </button>
           </DialogFooter>

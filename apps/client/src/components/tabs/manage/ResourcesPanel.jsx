@@ -190,7 +190,7 @@ function ManualTrackerModal({ draft, onChange, onSave, onClose, saving, error })
           <button type="button" className="fcb-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="fcb-button fcb-status-complete" disabled={saving || problems.length > 0}>
+          <button type="submit" className="fcb-button fcb-button-primary" disabled={saving || problems.length > 0}>
             {saving ? 'Saving…' : draft.isNew ? 'Add tracker' : 'Save changes'}
           </button>
         </DialogFooter>

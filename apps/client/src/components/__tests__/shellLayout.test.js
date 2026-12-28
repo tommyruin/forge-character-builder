@@ -10,6 +10,10 @@ const workspaceSource = readFileSync(
   'utf8',
 );
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+const workspaceCss = readFileSync(
+  new URL('../../workspace.css', import.meta.url),
+  'utf8',
+);
 
 describe('compact sticky workspace shell', () => {
   it('marks the library and character surfaces as viewport-locked desktop shells', () => {
@@ -112,10 +116,13 @@ describe('compact sticky workspace shell', () => {
     expect(css).toMatch(
       /\.fcb-tab-character\s*\{[^}]*background:\s*color-mix\([^}]*var\(--fcb-teal\)/s,
     );
-    // Active, the character tab takes the same selected tile as the others.
+    // Active, the character tab takes the same fill and edge as the others.
     expect(css).not.toMatch(/\.fcb-tab-character\.is-active\s*\{/);
     expect(css).toMatch(
-      /\.fcb-global-tabs \.fcb-tab\.is-active\s*\{[^}]*border-color:\s*var\(--fcb-primary\);[^}]*background:\s*var\(--fcb-selected-fill\);[^}]*color:\s*var\(--fcb-selected-text\);/s,
+      /\.fcb-global-tabs \.fcb-tab\.is-active\s*\{[^}]*color:\s*var\(--fcb-selected-text\);/s,
+    );
+    expect(workspaceCss).toMatch(
+      /\.fcb-global-tabs \.fcb-tab\.is-active\s*\{[^}]*border-bottom-color:\s*var\(--fcb-highlight\);[^}]*background:\s*var\(--fcb-selected-fill\);/s,
     );
   });
 
@@ -123,8 +130,9 @@ describe('compact sticky workspace shell', () => {
     expect(css).toMatch(
       /\.fcb-topbar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--dmf-header-background\);/s,
     );
-    expect(css).toMatch(
-      /\.fcb-subbar\s*\{[^}]*position:\s*sticky;[^}]*background:\s*var\(--fcb-bg-soft\);/s,
+    expect(css).toMatch(/\.fcb-subbar\s*\{[^}]*position:\s*sticky;/s);
+    expect(workspaceCss).toMatch(
+      /\.fcb-subbar\s*\{[^}]*background:\s*var\(--fcb-bg-soft\);/s,
     );
     expect(css).toMatch(
       /\.fcb-has-subtabs\s*\{[^}]*--fcb-subtab-h:\s*var\(--fcb-navstrip-h\);/s,

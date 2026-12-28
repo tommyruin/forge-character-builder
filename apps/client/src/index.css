@@ -129,6 +129,8 @@
    narrow Split View pane reflows exactly like a narrow window. */
 :root {
   color-scheme: dark;
+  /* Native ticks, sliders and progress bars, in place of the browser's blue. */
+  accent-color: var(--fcb-primary);
   /* Keep application controls at the same fixed scale as the DM Forge portal.
      Character-sheet content retains its own specialist type and sizing below. */
   font-size: 16px;
@@ -208,7 +210,7 @@
   --fcb-menu-focus-ring: var(--dmf-focus-ring, var(--fcb-primary));
   --fcb-menu-selected-text: var(--dmf-primary-text, var(--fcb-selected-text));
   --fcb-menu-divider: var(--dmf-surface-border, var(--fcb-border-soft));
-  --fcb-menu-switch-border: var(--dmf-border-strong, var(--fcb-border));
+  --fcb-switch-border: var(--dmf-border-strong, var(--fcb-border));
   --fcb-red: var(--dmf-danger);
   --fcb-green: var(--dmf-success);
   /* Status palette. Derived from the theme's own danger/success/warning hues so
@@ -239,22 +241,18 @@
     var(--dmf-warning) 45%,
     var(--dmf-text)
   );
-  --fcb-scrim: color-mix(in srgb, var(--dmf-background) 72%, transparent);
+  --fcb-scrim: var(--dmf-scrim, rgb(0 0 0 / 62%));
   /* Controls sit one step above the panel they are placed on. Filling them with
      the panel surface left a button reading as plain text with a hairline. */
-  --fcb-control: color-mix(
-    in srgb,
-    var(--dmf-text) 14%,
-    var(--dmf-surface-strong)
-  );
+  --fcb-control: var(--dmf-surface-strong);
   --fcb-control-hover: color-mix(
     in srgb,
-    var(--dmf-primary) 26%,
-    var(--dmf-surface-strong)
+    var(--dmf-surface-strong) 88%,
+    var(--dmf-text)
   );
   --fcb-control-border: color-mix(
     in srgb,
-    var(--dmf-text) 22%,
+    var(--fcb-field-edge) 50%,
     var(--dmf-border)
   );
   --hb-page: #eee5ce;
@@ -268,18 +266,6 @@
   --fcb-radius: var(--dmf-radius);
   --fcb-radius-lg: var(--dmf-radius-lg);
   --fcb-shadow: var(--dmf-shadow);
-  --fcb-shadow-soft: 0 10px 28px rgba(5, 2, 0, 0.25);
-  --fcb-gradient-primary: linear-gradient(
-    135deg,
-    var(--dmf-primary-strong),
-    var(--dmf-primary)
-  );
-  --fcb-gradient-warm: linear-gradient(
-    135deg,
-    var(--dmf-primary),
-    var(--dmf-accent),
-    var(--dmf-success)
-  );
   --fcb-transition: var(--dmf-transition);
   font-family: var(--dmf-font-body);
 }
@@ -300,10 +286,6 @@
   --fcb-spell-ink: #d5c1ff;
   --fcb-item-ink: #a5e1d7;
   --fcb-feat-ink: #ffce8b;
-  --fcb-control: var(--dmf-surface-strong);
-  --fcb-control-border: color-mix(in srgb, var(--fcb-field-edge) 50%, var(--dmf-border));
-  --fcb-control-hover: color-mix(in srgb, var(--dmf-surface-strong) 90%, var(--dmf-text));
-  --fcb-gradient-primary: var(--dmf-primary);
 }
 
 * {
@@ -491,7 +473,6 @@ button:disabled {
      text included — gets bilinearly resampled and the brand/tabs look fuzzy. The opaque
      surface also prevents page content bleeding through the pinned navigation stack. */
   background: var(--dmf-header-background);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
 .fcb-topbar-inner {
@@ -610,8 +591,6 @@ button:disabled {
   border: 1px solid var(--fcb-control-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-control);
-  box-shadow: 0 1px 2px
-    color-mix(in srgb, var(--dmf-shadow-color) 60%, transparent);
   color: var(--fcb-text-muted);
 }
 
@@ -635,12 +614,16 @@ button:disabled {
 .fcb-topbar-utility .fcb-utility-badge svg {
   width: 10px;
   height: 10px;
-  stroke-width: 1.8;
+}
+
+.fcb-level-hp__lock {
+  width: 12px;
+  height: 12px;
 }
 
 .fcb-utility-badge.is-on {
   background: var(--dmf-success);
-  color: #ffffff;
+  color: var(--dmf-surface, #fff);
 }
 
 .fcb-utility-badge.is-warn {
@@ -711,11 +694,6 @@ button:disabled {
 .fcb-topbar-utility svg {
   width: 18px;
   height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 /* The host's support link: a quiet ghost icon with no outline, fill or glow at
@@ -838,10 +816,8 @@ button:disabled {
 .fcb-topbar-menu-label {
   padding: 4px 8px 2px;
   color: var(--fcb-text-muted);
-  font-size: var(--dmf-type-badge, 11px);
+  font-size: var(--dmf-type-meta, 12px);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-tools-nav-list {
@@ -879,11 +855,6 @@ button:disabled {
   height: 14px;
   flex: 0 0 auto;
   color: var(--fcb-text-muted);
-}
-
-.fcb-theme-menu-icon,
-.fcb-tools-nav-icon {
-  flex: 0 0 auto;
 }
 
 /* On a phone the open character's actions fill the first row of the bar, so
@@ -937,10 +908,8 @@ button:disabled {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--fcb-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
   transition:
     color var(--fcb-transition),
@@ -958,13 +927,9 @@ button:disabled {
   min-width: 0;
   min-height: 40px;
   overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--fcb-control-radius);
   font-family: var(--dmf-font-body);
   font-size: var(--dmf-type-control, 14px);
   font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .fcb-global-tabs .fcb-tab-label--full,
@@ -1002,7 +967,6 @@ button:disabled {
   gap: 2px;
   max-width: 220px;
   background: color-mix(in srgb, var(--fcb-teal) 7%, transparent);
-  text-transform: none;
 }
 
 .fcb-tab-character:hover {
@@ -1011,9 +975,6 @@ button:disabled {
 
 .fcb-global-tabs .fcb-tab.is-active {
   --fcb-primary: var(--fcb-highlight);
-  box-shadow: inset 0 -3px var(--fcb-highlight);
-  border-color: var(--fcb-primary);
-  background: var(--fcb-selected-fill);
   color: var(--fcb-selected-text);
 }
 
@@ -1054,7 +1015,6 @@ button:disabled {
   color: var(--fcb-text-faint);
   font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0;
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1065,7 +1025,6 @@ button:disabled {
   height: 7px;
   border-radius: 999px;
   background: var(--fcb-amber);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
 }
 
 @media (min-width: 821px) and (max-width: 1280px) {
@@ -1136,7 +1095,6 @@ button:disabled {
   border-bottom: 1px solid var(--fcb-border-soft);
   /* No backdrop-blur — see .fcb-topbar. The blur composited this bar into its own layer,
      which resamples (fuzzes) the START submenu text on fractional-DPR displays when scaled. */
-  background: var(--fcb-bg-soft);
 }
 
 /* Keep workspace tab targets clickable when a long-running library action scrolls the
@@ -1300,7 +1258,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.82rem;
   font-weight: 750;
-  letter-spacing: 0.02em;
   transition:
     border-color var(--fcb-transition),
     background var(--fcb-transition),
@@ -1397,30 +1354,12 @@ button:disabled {
   font-size: 1.05rem;
 }
 
-.fcb-info-tip {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 6px;
-  color: var(--dmf-muted, currentColor);
-  opacity: 0.75;
-  cursor: help;
-  vertical-align: middle;
-}
-
-.fcb-info-tip:hover {
-  opacity: 1;
-}
-
-.fcb-info-tip-icon {
-  width: 12px;
-  height: 12px;
-}
-
 .fcb-info-button-wrap {
   display: inline-flex;
 }
 
 .fcb-info-button {
+  position: relative;
   display: inline-grid;
   width: 24px;
   height: 24px;
@@ -1438,9 +1377,18 @@ button:disabled {
   color: var(--fcb-text);
 }
 
-.fcb-info-button .fcb-info-tip-icon {
+.fcb-info-button .fcb-icon {
   width: 16px;
   height: 16px;
+}
+
+/* The mark stays small; under a finger, the area around it takes the press. */
+@media (pointer: coarse) {
+  .fcb-info-button::after {
+    position: absolute;
+    inset: -10px;
+    content: '';
+  }
 }
 
 .fcb-info-popover {
@@ -1450,7 +1398,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text);
   font-size: 0.78rem;
   font-weight: 500;
@@ -1462,10 +1410,8 @@ button:disabled {
   display: flex;
   align-items: center;
   margin: 0 0 6px;
-  font-size: 0.8rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* Spell browser school/source filters share one row; each select gives up its
@@ -1526,7 +1472,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-well);
-  box-shadow: var(--fcb-shadow, 0 12px 32px rgb(0 0 0 / 0.35));
+  box-shadow: var(--fcb-shadow);
   max-height: min(50vh, 320px);
   overflow-y: auto;
 }
@@ -1546,7 +1492,6 @@ button:disabled {
 }
 
 .fcb-filter-select-option.is-selected {
-  box-shadow: inset 3px 0 var(--fcb-highlight);
   background: var(--fcb-selected-fill);
   color: var(--fcb-selected-text);
   font-weight: 700;
@@ -1578,7 +1523,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
 }
 
 .fcb-export-menu-item {
@@ -1744,20 +1689,12 @@ button:disabled {
   container: fcb-pane / inline-size;
 }
 
-.fcb-start-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
 .fcb-panel,
 .fcb-card {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 72px),
     var(--fcb-surface);
-  box-shadow: var(--fcb-shadow-soft);
 }
 
 .fcb-panel {
@@ -1768,23 +1705,19 @@ button:disabled {
   padding: 18px;
 }
 
-.fcb-panel-header,
-.fcb-card-header {
+/* A header that cannot hold its title and its actions on one line wraps the actions below, instead
+   of squeezing a button's label onto two lines. */
+.fcb-panel-header {
   display: flex;
+  /* An expanding list should scroll its body without shrinking the title. */
+  flex-shrink: 0;
+  flex-wrap: wrap;
   background: var(--fcb-heading-bg);
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--dmf-space-12);
   border-bottom: 1px solid var(--fcb-border-soft);
   padding: var(--dmf-space-12) var(--fcb-panel-pad);
-}
-
-/* A header that cannot hold its title and its actions on one line wraps the actions below, instead
-   of squeezing a button's label onto two lines. */
-.fcb-panel-header {
-  /* An expanding list should scroll its body without shrinking the title. */
-  flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 /* The title takes the room left beside the actions; the actions drop below only when the title would
@@ -1958,20 +1891,11 @@ button:disabled {
   }
 }
 
-.fcb-card-header {
-  border-bottom: 0;
-  padding: 0 0 14px;
-}
-
 .fcb-panel-title,
 .fcb-card-title {
   margin: 0;
   color: var(--fcb-text);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
   line-height: 1.2;
-  text-transform: uppercase;
 }
 
 .fcb-panel-subtitle,
@@ -2069,8 +1993,6 @@ button:disabled {
 .fcb-writing-label span {
   color: var(--fcb-text-muted);
   font-weight: 500;
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 .fcb-character-overview {
@@ -2132,7 +2054,6 @@ button:disabled {
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 10px 22px rgb(0 0 0 / 22%);
 }
 
 .fcb-sources-header {
@@ -2248,7 +2169,7 @@ button:disabled {
 }
 
 .fcb-source-group-info-summary:focus-visible {
-  outline: 2px solid var(--fcb-accent, currentColor);
+  outline: 2px solid var(--fcb-highlight);
   outline-offset: 2px;
 }
 
@@ -2307,7 +2228,6 @@ button:disabled {
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 -10px 22px rgb(0 0 0 / 22%);
 }
 
 .fcb-source-footer-actions {
@@ -2560,7 +2480,6 @@ button:disabled {
   margin: 0;
   font-size: clamp(1.45rem, 2vw, 2.05rem);
   font-weight: 800;
-  letter-spacing: 0;
 }
 
 .fcb-page-heading p {
@@ -2596,7 +2515,7 @@ button:disabled {
   /* 28 px, in sentence case on every theme, with no glow: a page heading in
      step with the host's other apps rather than larger than all of them. */
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fcb-cloud-heading p {
@@ -2622,13 +2541,10 @@ button:disabled {
   height: 9px;
   border-radius: 50%;
   background: var(--fcb-text-faint);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--fcb-text-faint) 12%, transparent);
 }
 
 .fcb-cloud-status.is-connected .fcb-cloud-status-dot {
   background: var(--dmf-success);
-  box-shadow: 0 0 0 4px rgba(130, 179, 102, 0.14);
 }
 
 .fcb-cloud-status.is-busy .fcb-cloud-status-dot {
@@ -2654,21 +2570,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.88rem;
   line-height: 1.6;
-}
-
-.fcb-cloud-steps {
-  display: grid;
-  gap: 11px;
-  margin: 0;
-  padding-left: 22px;
-  color: var(--fcb-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.fcb-cloud-steps li::marker {
-  color: var(--fcb-primary-light);
-  font-weight: 800;
 }
 
 .fcb-cloud-actions {
@@ -2773,17 +2674,6 @@ button:disabled {
   font-size: 0.76rem;
 }
 
-.fcb-cloud-privacy {
-  margin: 0;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--fcb-cyan) 26%, transparent);
-  border-radius: var(--fcb-radius-sm);
-  background: color-mix(in srgb, var(--fcb-cyan) 7%, transparent);
-  color: var(--fcb-text-muted);
-  font-size: 0.76rem;
-  line-height: 1.5;
-}
-
 .fcb-cloud-info {
   border-top: 1px solid var(--fcb-border-soft);
   padding-top: 12px;
@@ -2808,7 +2698,7 @@ button:disabled {
   z-index: 80;
   display: flex;
   justify-content: flex-end;
-  background: rgb(0 0 0 / 52%);
+  background: var(--fcb-scrim);
   animation: fcb-drawer-backdrop-in 160ms ease-out;
 }
 
@@ -2823,7 +2713,7 @@ button:disabled {
   height: 100%;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-bg-soft);
-  box-shadow: -20px 0 54px rgb(0 0 0 / 32%);
+  box-shadow: var(--fcb-shadow);
   animation: fcb-drawer-in 180ms ease-out;
 }
 
@@ -2841,15 +2731,7 @@ button:disabled {
   color: var(--fcb-primary-light);
   font-family: var(--dmf-font-display);
   font-size: 1.5rem;
-}
-
-.fcb-cloud-drawer-eyebrow {
-  margin: 0;
-  color: var(--fcb-text-faint);
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .fcb-cloud-drawer-body {
@@ -2890,7 +2772,7 @@ button:disabled {
   height: 100%;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-surface);
-  box-shadow: -20px 0 54px rgb(0 0 0 / 32%);
+  box-shadow: var(--fcb-shadow);
 }
 
 /* The close button is the only way out where no scrim is left to tap, so the
@@ -2997,13 +2879,7 @@ button:disabled {
 .fcb-character-list-heading h1,
 .fcb-content-heading h1,
 .fcb-homebrew-heading h1 {
-  color: var(--fcb-primary-light);
   font-family: var(--dmf-font-display);
-  /* 28 px, in sentence case on every theme, with no glow: a page heading in
-     step with the host's other apps rather than larger than all of them. */
-  font-size: 1.75rem;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 
 .fcb-character-list-heading p,
@@ -3018,8 +2894,6 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(240px, 0.75fr) auto auto;
   align-items: end;
-  gap: 12px;
-  max-width: 960px;
 }
 
 .fcb-character-create-form .fcb-input,
@@ -3070,28 +2944,11 @@ button:disabled {
   font-size: 0.875rem;
 }
 
-.fcb-character-empty {
-  display: grid;
-  min-height: 260px;
-  padding: 30px 20px 38px;
-  place-items: center;
-  align-content: center;
-  gap: 18px;
-  text-align: center;
-}
-
 .fcb-character-list.is-drop-target {
   outline: 2px dashed var(--fcb-highlight);
   outline-offset: 5px;
   border-radius: var(--fcb-radius);
   background: var(--fcb-selected-fill);
-}
-
-.fcb-character-empty .fcb-character-hint {
-  max-width: 48ch;
-  margin: 8px auto 0;
-  font-size: 0.875rem;
-  text-wrap: pretty;
 }
 
 .fcb-import-summary h4 {
@@ -3109,20 +2966,11 @@ button:disabled {
   color: var(--fcb-primary-light);
 }
 
-.fcb-character-empty p {
-  margin: 0;
-  color: var(--fcb-text-muted);
-  font-family: var(--dmf-font-body);
-  font-size: 1rem;
-  letter-spacing: 0;
-}
-
 .fcb-button,
 .fcb-icon-button {
   border: 1px solid var(--fcb-control-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-control);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--dmf-shadow-color) 60%, transparent);
   color: var(--fcb-text);
   font-size: 0.82rem;
   font-weight: 750;
@@ -3154,11 +3002,6 @@ button:disabled {
   display: block;
   width: 18px;
   height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 .fcb-level-up-label {
@@ -3169,16 +3012,6 @@ button:disabled {
   width: var(--dmf-control-min-height);
   min-width: var(--dmf-control-min-height);
   padding: 0;
-}
-
-.fcb-export-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
 }
 
 .fcb-button:hover,
@@ -3193,17 +3026,15 @@ button:disabled {
 }
 
 .fcb-button-primary {
-  border-color: color-mix(in srgb, var(--fcb-primary) 68%, transparent);
-  background: var(--fcb-gradient-primary);
+  border-color: var(--fcb-primary);
+  background: var(--fcb-primary);
   color: var(--dmf-on-primary);
-  box-shadow: 0 10px 22px
-    color-mix(in srgb, var(--fcb-primary) 24%, transparent);
 }
 
 .fcb-button-primary:hover:not(:disabled) {
-  background: var(--fcb-primary);
+  background: var(--fcb-primary-strong);
   color: var(--dmf-on-primary);
-  border-color: var(--fcb-primary-light);
+  border-color: var(--fcb-primary-strong);
 }
 
 .fcb-button-danger {
@@ -3219,29 +3050,9 @@ button:disabled {
    glyph only needs the 3:1 a graphic asks for - both stops clear it. Sits after
    the .fcb-button:hover rules so the neutral hover fill does not win on order. */
 .fcb-level-up-button {
-  --fcb-level-up-fill: color-mix(in srgb, var(--dmf-success) 88%, black);
-
   width: var(--dmf-control-min-height);
   min-width: var(--dmf-control-min-height);
   padding: 0;
-  border-color: color-mix(in srgb, var(--dmf-success) 72%, transparent);
-  background: linear-gradient(
-    135deg,
-    var(--fcb-level-up-fill),
-    var(--dmf-success)
-  );
-  color: #ffffff;
-  box-shadow: 0 10px 22px
-    color-mix(in srgb, var(--dmf-success) 24%, transparent);
-}
-
-.fcb-level-up-button:hover {
-  border-color: var(--dmf-success);
-  background: linear-gradient(
-    135deg,
-    var(--dmf-success),
-    color-mix(in srgb, var(--dmf-success) 82%, white)
-  );
 }
 
 .fcb-button:disabled,
@@ -3256,7 +3067,6 @@ button:disabled {
   border: 1px solid var(--fcb-field-edge);
   border-radius: var(--fcb-radius);
   background: var(--fcb-well);
-  box-shadow: inset 0 2px 4px var(--dmf-shadow-color);
   color: var(--fcb-text);
   outline: none;
   transition:
@@ -3308,8 +3118,6 @@ button:disabled {
   color: var(--fcb-text-faint);
   font-size: 0.625rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-level-hp .fcb-hp-roll-input {
@@ -3352,11 +3160,6 @@ button:disabled {
   touch-action: manipulation;
 }
 
-.fcb-level-hp__nudge svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
 .fcb-level-hp__nudge:hover:not(:disabled) {
   border-color: var(--fcb-primary);
   background: var(--fcb-control-hover);
@@ -3395,11 +3198,9 @@ button:disabled {
 
 .fcb-field-label {
   display: block;
-  color: var(--fcb-primary-light);
-  font-size: 0.72rem;
+  color: var(--fcb-text);
+  font-size: 0.875rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .fcb-field-label > :is(input, select, textarea) {
@@ -3413,14 +3214,12 @@ button:disabled {
 :where(.fcb-field-label) :is(input, select, textarea, option) {
   font-size: 0.875rem;
   font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 .fcb-alert {
   border: 1px solid var(--fcb-danger-border);
   border-radius: var(--fcb-radius);
-  background: rgba(127, 29, 29, 0.32);
+  background: var(--fcb-danger-bg);
   color: var(--fcb-danger-text);
   padding: 11px 12px;
 }
@@ -3510,7 +3309,6 @@ button:disabled {
   cursor: help;
   font-size: 0.64rem;
   font-weight: 850;
-  letter-spacing: 0.04em;
   line-height: 1;
   padding: 2px 4px;
 }
@@ -3562,6 +3360,11 @@ button:disabled {
   align-items: start;
 }
 
+/* Nothing to describe yet, so no column waits for a description. */
+.fcb-two-panel-grid:not(:has(> :nth-child(2))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .fcb-inventory-primary {
   container: fcb-inventory-primary / inline-size;
 }
@@ -3602,10 +3405,8 @@ button:disabled {
   max-width: 460px;
   min-width: 0;
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-status {
@@ -3625,7 +3426,6 @@ button:disabled {
   height: 8px;
   border-radius: 50%;
   background: var(--fcb-teal);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--fcb-teal) 45%, transparent);
 }
 
 .fcb-homebrew-status-dot.is-error {
@@ -3668,16 +3468,6 @@ button:disabled {
 
 .fcb-homebrew-delete-collection {
   color: var(--fcb-danger-text);
-}
-
-.fcb-homebrew-delete-collection svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
 }
 
 .fcb-homebrew-overflow {
@@ -3763,7 +3553,6 @@ button:disabled {
 }
 
 .fcb-homebrew-nav-row.is-active {
-  box-shadow: inset 2px 0 var(--fcb-primary);
   background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
   color: var(--fcb-text);
 }
@@ -3804,20 +3593,16 @@ button:disabled {
 .fcb-homebrew-library-heading span {
   margin: 0;
   color: var(--fcb-text-muted);
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-search-field {
   display: grid;
   gap: 6px;
   color: var(--fcb-text-muted);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-element-list {
@@ -3844,16 +3629,6 @@ button:disabled {
   height: 32px;
   min-height: 32px;
   color: var(--fcb-danger-text);
-}
-
-.fcb-homebrew-delete-element svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
 }
 
 .fcb-homebrew-add-element {
@@ -3931,10 +3706,8 @@ button:disabled {
 .fcb-homebrew-form-section > h3 {
   margin: 0;
   color: var(--fcb-text);
-  font-size: 0.82rem;
+  font-size: 1rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-field-grid {
@@ -3977,10 +3750,8 @@ button:disabled {
   align-items: center;
   gap: 10px;
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-homebrew-inspector-body {
@@ -4243,7 +4014,6 @@ button:disabled {
   border-radius: var(--fcb-control-radius);
   font-size: var(--dmf-type-control, 14px);
   font-weight: 400;
-  letter-spacing: normal;
 }
 
 .fcb-content-filters .fcb-filter-select {
@@ -4423,7 +4193,7 @@ button:disabled {
 }
 
 .fcb-content-dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: var(--fcb-scrim);
 }
 
 .fcb-content-dialog form {
@@ -4447,10 +4217,8 @@ button:disabled {
   background: color-mix(in srgb, var(--fcb-cyan) 10%, transparent);
   color: var(--fcb-cyan);
   padding: 9px 12px;
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-file-drawer-backdrop {
@@ -4459,8 +4227,7 @@ button:disabled {
   z-index: 50;
   display: flex;
   justify-content: flex-end;
-  background: rgba(0, 0, 0, 0.68);
-  backdrop-filter: blur(2px);
+  background: var(--fcb-scrim);
 }
 
 .fcb-file-drawer {
@@ -4471,7 +4238,7 @@ button:disabled {
   overflow: hidden;
   border-left: 1px solid var(--fcb-border);
   background: var(--fcb-surface);
-  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--fcb-shadow);
   animation: fcb-file-drawer-enter 180ms ease-out;
 }
 
@@ -4579,7 +4346,6 @@ button:disabled {
   font-family: inherit;
   font-size: 0.76rem;
   font-weight: 750;
-  letter-spacing: 0.02em;
 }
 
 .fcb-import-mode button:hover {
@@ -4589,7 +4355,6 @@ button:disabled {
 .fcb-import-mode button.is-active {
   background: var(--fcb-surface-3);
   color: var(--fcb-text);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .fcb-import-device-form,
@@ -4851,7 +4616,6 @@ button:disabled {
 
 .fcb-nav-item.is-active {
   border-color: var(--fcb-highlight);
-  box-shadow: inset 3px 0 var(--fcb-highlight);
   background: var(--fcb-selected-fill);
   color: var(--fcb-selected-text);
 }
@@ -4861,10 +4625,6 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 850;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .fcb-nav-item-detail {
@@ -4973,8 +4733,7 @@ button:disabled {
   overflow-y: visible;
 }
 
-.fcb-option-row,
-.fcb-table-row-button {
+.fcb-option-row {
   border: 1px solid var(--fcb-border-soft);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-bg-soft) 72%, transparent);
@@ -4982,9 +4741,6 @@ button:disabled {
   transition:
     border-color var(--fcb-transition),
     background var(--fcb-transition);
-}
-
-.fcb-option-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   /* The info button has a fixed height, so without this it would sit at the
@@ -5003,8 +4759,7 @@ button:disabled {
   justify-self: stretch;
 }
 
-.fcb-option-row.is-selected,
-.fcb-table-row-button.is-selected {
+.fcb-option-row.is-selected {
   border-color: color-mix(in srgb, var(--fcb-primary) 72%, transparent);
   background: color-mix(in srgb, var(--fcb-primary) 16%, transparent);
 }
@@ -5017,9 +4772,8 @@ button:disabled {
   text-align: left;
 }
 
-.fcb-option-main:hover,
-.fcb-table-row-button:hover {
-  background: rgba(148, 163, 184, 0.08);
+.fcb-option-main:hover {
+  background: var(--fcb-stripe);
 }
 
 .fcb-option-title {
@@ -5043,13 +4797,11 @@ button:disabled {
   top: 0;
   z-index: 1;
   background: var(--fcb-heading-bg);
-  color: var(--fcb-primary-light);
-  font-size: 0.68rem;
+  color: var(--fcb-text-muted);
+  font-size: 0.8125rem;
   font-weight: 850;
-  letter-spacing: 0.1em;
   padding: 8px 10px;
   text-align: left;
-  text-transform: uppercase;
 }
 
 .fcb-table td {
@@ -5165,7 +4917,6 @@ button:disabled {
   font-family: "MrEavesRemake", "NodestoCapsCondensed", Georgia, serif;
   font-size: clamp(1.85rem, 3vw, 2.45rem);
   font-weight: 400;
-  letter-spacing: 0;
   line-height: 0.96;
 }
 
@@ -5177,7 +4928,6 @@ button:disabled {
   color: var(--hb-muted);
   font-family: "ScalySansSmallCapsRemake", "ScalySansRemake", sans-serif;
   font-size: 0.78rem;
-  letter-spacing: 0.04em;
 }
 
 .fcb-source-link {
@@ -5261,7 +5011,6 @@ button:disabled {
 .fcb-hb-caption {
   color: #3b2a17;
   font-family: "ScalySansSmallCapsRemake", "ScalySansRemake", sans-serif;
-  letter-spacing: 0.03em;
 }
 
 .fcb-rich-text p {
@@ -5741,7 +5490,6 @@ button:disabled {
   flex: 1;
   min-width: 0;
   height: 8px;
-  accent-color: var(--fcb-primary);
 }
 
 .fcb-ability-summary strong {
@@ -5837,7 +5585,6 @@ button:disabled {
 }
 
 .fcb-build-progress button {
-  min-height: 40px;
   padding-block: 6px;
   border-bottom: 1px solid var(--fcb-border-soft);
 }
@@ -5860,8 +5607,6 @@ button:disabled {
 
 .fcb-build-summary progress {
   width: 100%;
-  height: 9px;
-  accent-color: var(--fcb-primary);
 }
 
 :is(.fcb-build-summary, .fcb-ability-summary) progress {
@@ -5954,10 +5699,8 @@ button:disabled {
 .fcb-ability-row-header {
   align-items: center;
   color: var(--fcb-text-faint);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 850;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .fcb-ability-name,
@@ -6032,13 +5775,10 @@ button:disabled {
 
 .fcb-character-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
 }
 
 .fcb-character-card {
   display: grid;
-  gap: 14px;
 }
 
 @media (min-width: 461px) {
@@ -6054,9 +5794,6 @@ button:disabled {
 
 .fcb-character-card-main {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .fcb-portrait {
@@ -6066,7 +5803,7 @@ button:disabled {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   border-radius: 50%;
-  background: var(--fcb-gradient-primary);
+  background: var(--fcb-primary);
 }
 
 .fcb-portrait img {
@@ -6217,7 +5954,7 @@ button:disabled {
 }
 
 .fcb-upload-list .is-rejected {
-  color: #fca5a5;
+  color: var(--fcb-danger-text);
 }
 
 /* Narrow editor container — Split View on, or a small window. Container-based (not
@@ -6290,7 +6027,6 @@ button:disabled {
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-title {
     font-size: 0.7rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
   }
 
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-detail {
@@ -6376,7 +6112,7 @@ button:disabled {
   display: none;
   flex-basis: 100%;
   color: var(--fcb-text-muted);
-  font-size: var(--dmf-type-caption, 0.75rem);
+  font-size: var(--dmf-type-meta, 12px);
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -6473,19 +6209,6 @@ button:disabled {
    that actual inventory column rather than the outer viewport/container. */
 .fcb-inventory-action-icon {
   display: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-
-.fcb-inventory-action-glyph {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 14px;
-  text-align: center;
 }
 
 .fcb-inventory-item-header {
@@ -6562,7 +6285,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: var(--fcb-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--fcb-shadow);
 }
 
 .fcb-inventory-more-item {
@@ -6786,7 +6509,6 @@ button:disabled {
     color: var(--fcb-text-faint);
     font-size: 0.74rem;
     font-weight: 700;
-    letter-spacing: 0.02em;
     margin-right: 6px;
   }
 
@@ -7035,7 +6757,6 @@ button:disabled {
     padding-right: 4px;
     padding-left: 4px;
     font-size: 0.66rem;
-    letter-spacing: 0.06em;
     line-height: 1.2;
     text-align: center;
     white-space: normal;
@@ -7058,8 +6779,6 @@ button:disabled {
     min-height: 44px;
     padding: 0 4px;
     font-size: clamp(0.72rem, 3.35vw, 0.86rem);
-    letter-spacing: 0.01em;
-    text-transform: none;
   }
 
   .fcb-global-tabs .fcb-tab-character {
@@ -7210,7 +6929,6 @@ button:disabled {
     padding: 4px 6px calc(4px + var(--dmf-safe-area-bottom));
     border-top: 1px solid var(--fcb-border);
     background: color-mix(in srgb, var(--fcb-bg-soft) 98%, transparent);
-    box-shadow: 0 -10px 30px rgb(0 0 0 / 22%);
   }
 
   .fcb-mobile-workspace-nav button {
@@ -7228,7 +6946,6 @@ button:disabled {
     color: var(--fcb-text-faint);
     font-size: 0.66rem;
     font-weight: 650;
-    letter-spacing: 0;
   }
 
   .fcb-mobile-workspace-nav button::before {
@@ -7243,7 +6960,6 @@ button:disabled {
   }
 
   .fcb-mobile-workspace-nav button.is-active {
-    background: transparent;
     color: var(--fcb-primary-light);
   }
 
@@ -7264,18 +6980,11 @@ button:disabled {
 
   .fcb-mobile-workspace-nav button.is-active::before {
     background: var(--fcb-primary);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   }
 
   .fcb-mobile-workspace-nav svg {
     width: 21px;
     height: 21px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.65;
   }
 
   .fcb-segmented-tabs {
@@ -7300,9 +7009,7 @@ button:disabled {
     border: 0;
     border-radius: calc(var(--fcb-radius) - 3px);
     font-size: 0.72rem;
-    letter-spacing: 0;
     text-overflow: ellipsis;
-    text-transform: none;
     white-space: nowrap;
   }
 
@@ -7402,15 +7109,9 @@ button:disabled {
     );
   }
 
-  .fcb-builder-layout > .fcb-left-nav .fcb-nav-item {
-    text-transform: none;
-  }
-
   .fcb-builder-layout > .fcb-left-nav .fcb-nav-item-title {
     font-size: 0.72rem;
-    letter-spacing: 0;
     line-height: 1.2;
-    text-transform: none;
   }
 
   .fcb-rule-list {
@@ -7492,7 +7193,6 @@ button:disabled {
     max-width: calc(100% - 20px);
     justify-content: center;
     margin: 10px auto;
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--fcb-bg) 38%, transparent);
   }
 
   .fcb-description-panel .fcb-empty-copy {
@@ -7620,12 +7320,6 @@ button:disabled {
     min-height: 0;
   }
 
-  .fcb-character-list-heading h1,
-  .fcb-content-heading h1,
-  .fcb-homebrew-heading h1 {
-    font-size: 1.75rem;
-  }
-
   .fcb-character-create-form {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
@@ -7639,12 +7333,6 @@ button:disabled {
   .fcb-character-create-form .fcb-version span,
   .fcb-character-create-form .fcb-button {
     min-height: 48px;
-  }
-
-  .fcb-character-empty {
-    min-height: 0;
-    padding: var(--dmf-space-8) var(--dmf-space-8) var(--dmf-space-16);
-    gap: var(--dmf-space-12);
   }
 
   .fcb-ability-methods {
@@ -7692,15 +7380,7 @@ button:disabled {
 
 @media (max-width: 460px) {
   .fcb-character-create-form .fcb-button {
-    padding-inline: 6px;
     gap: 4px;
-  }
-
-  .fcb-character-list-heading h1,
-  .fcb-content-heading h1,
-  .fcb-homebrew-heading h1 {
-    font-size: 1.3rem;
-    line-height: 1.15;
   }
 
   .fcb-character-grid {
@@ -7766,7 +7446,6 @@ button:disabled {
   .fcb-secondary-tabs .fcb-tab,
   .fcb-spell-level-tab,
   .fcb-mode-button,
-  .fcb-subtab-action,
   .fcb-export-menu-item {
     min-height: var(--dmf-control-height-lg);
   }
@@ -7875,7 +7554,6 @@ button:disabled {
     padding: 0 0 6px;
     border-top: 0;
     font-size: 0.58rem;
-    letter-spacing: 0.05em;
   }
 
   .fcb-ability-column-name,
@@ -8005,7 +7683,6 @@ button:disabled {
     display: inline;
     color: var(--fcb-text);
     font-weight: 700;
-    text-transform: uppercase;
   }
 }
 
@@ -8018,19 +7695,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    radial-gradient(
-      120% 90% at 50% 0%,
-      color-mix(in srgb, var(--fcb-primary) 16%, transparent) 0%,
-      transparent 60%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--fcb-bg-soft) 98%, transparent) 0%,
-      color-mix(in srgb, var(--fcb-bg) 99%, transparent) 100%
-    );
-  /* No backdrop-blur: the gradient above is ~opaque so the blur was invisible, but it
-     composited the splash and fuzzed the loading text on fractional-DPR displays. */
+  background: var(--fcb-bg);
   animation: fcb-boot-fade 200ms ease both;
 }
 
@@ -8075,13 +7740,6 @@ button:disabled {
     box-shadow: 0 0 28px
       color-mix(in srgb, var(--fcb-primary) 42%, transparent);
   }
-}
-
-.fcb-boot-title {
-  margin: 14px 0 4px;
-  font-size: 1.4rem;
-  letter-spacing: 0.06em;
-  color: var(--fcb-text);
 }
 
 .fcb-boot-sub {
@@ -8194,7 +7852,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: 999px;
   background: color-mix(in srgb, var(--fcb-surface) 94%, transparent);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text-muted);
   font-size: 0.82rem;
   animation: fcb-boot-fade 200ms ease both;
@@ -8236,13 +7894,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius-lg);
   background:
-    radial-gradient(
-      100% 120% at 0% 0%,
-      color-mix(in srgb, var(--fcb-primary) 12%, transparent),
-      transparent 58%
-    ),
     var(--fcb-surface);
-  box-shadow: var(--fcb-shadow-soft);
 }
 
 .fcb-character-loading-heading {
@@ -8251,11 +7903,9 @@ button:disabled {
 }
 
 .fcb-character-loading-kicker {
-  color: var(--fcb-amber);
-  font-size: 0.7rem;
+  color: var(--fcb-text-muted);
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
 }
 
 .fcb-character-loading h2 {
@@ -8280,12 +7930,7 @@ button:disabled {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--fcb-primary) 76%, white),
-    var(--fcb-amber)
-  );
-  box-shadow: 0 0 18px color-mix(in srgb, var(--fcb-amber) 38%, transparent);
+  background: var(--fcb-primary);
   transition: width 180ms ease-out;
 }
 
@@ -8390,7 +8035,7 @@ button:disabled {
   border: 1px solid color-mix(in srgb, var(--fcb-primary) 55%, transparent);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-surface) 96%, transparent);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text);
   font-size: 0.84rem;
   animation: fcb-toast-in 180ms ease both;
@@ -8442,7 +8087,6 @@ button:disabled {
   flex: 0 0 auto;
   border-radius: 999px;
   background: var(--fcb-cyan);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--fcb-cyan) 16%, transparent);
 }
 
 .fcb-fast-start-notice.is-building .fcb-fast-start-notice-dot {
@@ -8451,8 +8095,6 @@ button:disabled {
 
 .fcb-fast-start-notice.is-error .fcb-fast-start-notice-dot {
   background: var(--fcb-red);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--fcb-red) 16%, transparent);
 }
 
 @keyframes fcb-fast-start-pulse {
@@ -8495,10 +8137,10 @@ button:disabled {
   align-items: center;
   margin-left: 8px;
   padding: 1px 6px;
-  border: 1px solid rgba(111, 141, 87, 0.55);
+  border: 1px solid var(--fcb-success-border);
   border-radius: 999px;
-  background: rgba(95, 127, 85, 0.16);
-  color: #a7c48f;
+  background: var(--fcb-success-bg);
+  color: var(--fcb-success-text);
   font-size: 0.68rem;
   font-weight: 800;
   white-space: nowrap;
@@ -8639,8 +8281,7 @@ button:disabled {
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
   background: color-mix(in srgb, var(--fcb-surface) 88%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--fcb-shadow-soft);
+  box-shadow: var(--fcb-shadow);
   color: var(--fcb-text-faint);
   font-size: 0.76rem;
 }
@@ -8669,10 +8310,8 @@ button:disabled {
   border-radius: 999px;
   background: transparent;
   color: var(--fcb-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
   transition:
     color var(--fcb-transition),
@@ -8709,10 +8348,8 @@ button:disabled {
   align-self: center;
   padding: 0 4px;
   color: var(--fcb-text-faint);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -8755,7 +8392,6 @@ button:disabled {
   color: var(--fcb-text-muted);
   font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -8766,9 +8402,9 @@ button:disabled {
 }
 
 .fcb-cast-badge[data-cast="reaction"] {
-  border-color: rgba(111, 141, 87, 0.6);
-  background: rgba(111, 141, 87, 0.16);
-  color: #a9c58c;
+  border-color: var(--fcb-success-border);
+  background: var(--fcb-success-bg);
+  color: var(--fcb-success-text);
 }
 
 .fcb-cast-badge[data-cast="long"] {
@@ -8853,16 +8489,6 @@ button:disabled {
   flex: 0 0 auto;
 }
 
-.fcb-spell-level-heading {
-  margin: 0;
-  padding: 10px 14px 6px;
-  color: var(--fcb-text-faint);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 /* Companion stat block: the six-ability strip. */
 /* The portrait anchors the identity block, so the name and its subtitle sit
    beside it rather than above the stat block. */
@@ -8945,14 +8571,13 @@ button:disabled {
   text-align: center;
   border: 1px solid var(--fcb-border);
   border-radius: var(--fcb-radius);
-  background: rgba(148, 163, 184, 0.05);
+  background: var(--fcb-stripe);
 }
 
 .fcb-companion-ability-name {
   color: var(--fcb-text-faint);
   font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
 }
 
 .fcb-companion-ability-score {
@@ -9124,13 +8749,11 @@ button:disabled {
   min-height: 46px;
   padding: 0 var(--fcb-panel-pad);
   font: 600 1rem/1.2 var(--dmf-font-body);
-  text-transform: none;
-  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .fcb-equipment-views .fcb-tab.is-active {
-  background: linear-gradient(0deg, var(--fcb-selected-fill), transparent);
+  background: var(--fcb-selected-fill);
 }
 
 .fcb-equipment-header > .fcb-toolbar {
@@ -9291,11 +8914,10 @@ button:disabled {
 }
 
 .fcb-equipment-filters .fcb-input {
-  height: var(--dmf-control-height);
+  height: var(--dmf-control-height, 40px);
   margin: 4px 0 0;
   font-size: var(--dmf-type-control, 14px);
   font-weight: 400;
-  letter-spacing: normal;
 }
 
 .fcb-list-filters .fcb-spell-filter-row {
@@ -9801,7 +9423,6 @@ button:disabled {
   color: var(--fcb-selected-text);
   font-size: var(--dmf-type-meta, 12px);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
 }
 
 .fcb-nav-item.is-active .fcb-section-count {
@@ -10485,7 +10106,6 @@ button:disabled {
     overflow-y: hidden;
   }
 
-  .fcb-spell-point-table-wrap,
   .fcb-secondary-tabs,
   .fcb-subtab-bar {
     overflow-y: hidden;
@@ -10756,7 +10376,6 @@ html.fcb-busy-cursor * {
 
 .fcb-tab-dot-repick {
   background: var(--dmf-danger);
-  box-shadow: 0 0 12px var(--fcb-danger-border);
 }
 
 .fcb-scrim-overlay {
@@ -10830,7 +10449,6 @@ html.fcb-busy-cursor * {
   color: var(--fcb-text);
   font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
@@ -11084,15 +10702,15 @@ html.fcb-busy-cursor * {
   width: 52px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--fcb-border);
+  border: 1px solid var(--fcb-switch-border);
   border-radius: 999px;
-  background: var(--fcb-bg);
+  background: transparent;
   cursor: pointer;
 }
 
 .fcb-switch.is-on {
   border-color: var(--fcb-primary);
-  background: color-mix(in srgb, var(--fcb-primary) 35%, var(--fcb-bg));
+  background: var(--fcb-primary);
 }
 
 .fcb-switch-knob {
@@ -11107,7 +10725,7 @@ html.fcb-busy-cursor * {
 }
 
 .fcb-switch.is-on .fcb-switch-knob {
-  background: var(--fcb-primary);
+  background: var(--dmf-on-primary);
   transform: translateX(22px);
 }
 
@@ -11230,10 +10848,8 @@ html.fcb-busy-cursor * {
 .fcb-progression-table thead th {
   background: color-mix(in srgb, var(--fcb-bg-soft) 70%, transparent);
   color: var(--fcb-text-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -11381,6 +10997,11 @@ html.fcb-busy-cursor * {
   margin-right: 4px;
 }
 
+/* The pill's own button is on the left, so the press area grows the other way. */
+.fcb-effect-chip .fcb-info-button::after {
+  left: 0;
+}
+
 /* Every "show more" section (Disclosure.jsx): one sentence-case label with one chevron that points
    right when closed and down when open. The browser's own marker is hidden so it never doubles up. */
 .fcb-disclosure > summary {
@@ -11488,10 +11109,8 @@ html.fcb-busy-cursor * {
 .fcb-base-group-heading {
   padding: 4px 8px;
   color: var(--fcb-text-faint);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* The Modal body is the dialog's one scroller. Its action row sticks to the bottom of it, so Add and
@@ -11550,14 +11169,7 @@ html.fcb-busy-cursor * {
   display: inline-block;
   width: 32px;
   height: 18px;
-  border-color: var(--fcb-menu-switch-border);
-  background: transparent;
   pointer-events: none;
-}
-
-.fcb-switch.fcb-menu-switch.is-on {
-  border-color: var(--fcb-primary);
-  background: color-mix(in srgb, var(--fcb-primary) 15%, transparent);
 }
 
 .fcb-switch.fcb-menu-switch .fcb-switch-knob {

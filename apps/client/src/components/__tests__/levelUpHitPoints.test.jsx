@@ -67,7 +67,7 @@ const renderHistory = (classProgressions, usesAverageHitPoints = false) => {
   const hitPoints = buildHitPointIndex(classProgressions);
   return renderToStaticMarkup(
     <section>
-      <h4>Level History</h4>
+      <h4>Level history</h4>
       <HitPointRuleBadge usesAverageHitPoints={usesAverageHitPoints} />
       <HitPointTotals classProgressions={classProgressions} />
       <ol data-testid="hit-point-history">
@@ -136,7 +136,7 @@ describe('LevelUpHitPoints', () => {
   it('puts each class level roll in its own history row', () => {
     const markup = renderHistory([fighter, barbarian]);
 
-    expect(markup).toContain('Level History');
+    expect(markup).toContain('Level history');
     expect(markup.match(/>Rolled</g)).toHaveLength(1);
     expect(
       markup.match(/Values shown before the Constitution modifier/g),
@@ -454,13 +454,13 @@ describe('LevelUpHitPoints', () => {
     expect(transport).toContain('setHitPointRoll:');
     expect(transport).toContain('"setHitPointRoll"');
 
-    // The rolls live inside the Level History list now, not in a panel of
+    // The rolls live inside the Level history list now, not in a panel of
     // their own below it.
     expect(flyout).not.toContain('<LevelUpHitPoints');
-    const levelUpActions = flyout.indexOf('>Level Up</h4>');
-    const levelHistory = flyout.indexOf('>Level History</h4>');
+    const levelUpActions = flyout.indexOf('>Level up</h4>');
+    const levelHistory = flyout.indexOf('>Level history</h4>');
     const rollInRow = flyout.indexOf('<HitPointRoll');
-    const lowerLevel = flyout.indexOf('>Lower Level</h4>');
+    const lowerLevel = flyout.indexOf('>Lower level</h4>');
     expect(levelUpActions).toBeGreaterThan(-1);
     expect(levelHistory).toBeGreaterThan(levelUpActions);
     expect(rollInRow).toBeGreaterThan(levelHistory);

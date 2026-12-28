@@ -26,7 +26,7 @@ export function assertProgressionResponse(value) {
   return value;
 }
 
-// The "Level Up & XP" flyout: shows class progression and offers the
+// The "Level up & XP" flyout: shows class progression and offers the
 // three engine level-up modes - advance the main class, advance an existing
 // multiclass, or start a new multiclass (which creates a Multiclass selection
 // rule to resolve on the Build > Class section).
@@ -174,7 +174,7 @@ export default function LevelUpFlyout({ onClose }) {
           role="dialog"
         >
           <div className="fcb-side-drawer-header">
-            <h3 className="fcb-panel-title" id="fcb-level-up-title">Level Up & XP</h3>
+            <h3 className="fcb-panel-title" id="fcb-level-up-title">Level up & XP</h3>
             <button onClick={onClose} className="fcb-icon-button" aria-label="Close" ref={closeButtonRef} type="button"><Icon name="close" /></button>
           </div>
 
@@ -190,7 +190,7 @@ export default function LevelUpFlyout({ onClose }) {
           <div className="space-y-5 text-sm">
             <section className="space-y-2">
               <div className="flex items-baseline justify-between gap-3">
-                <h4 className="fcb-card-title text-sm">Level Up</h4>
+                <h4 className="fcb-card-title text-sm">Level up</h4>
                 <span className="text-xs text-[var(--fcb-text-faint)]">
                   Level {detail.level} ·{' '}
                   {Number(detail.experience).toLocaleString()} XP
@@ -297,7 +297,7 @@ export default function LevelUpFlyout({ onClose }) {
 
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <h4 className="fcb-card-title text-sm">Level History</h4>
+                <h4 className="fcb-card-title text-sm">Level history</h4>
                 <HitPointRuleBadge
                   usesAverageHitPoints={progression.usesAverageHitPoints}
                 />
@@ -311,7 +311,7 @@ export default function LevelUpFlyout({ onClose }) {
                 {levelHistory.map((entry) => (
                   <li
                     key={entry.totalLevel}
-                    className="flex items-center gap-3 rounded-[var(--fcb-radius)] border border-[var(--fcb-border-soft)] bg-[var(--fcb-surface-raised)] px-3 py-2"
+                    className="flex items-center gap-3 rounded-[var(--fcb-radius)] border border-[var(--fcb-border-soft)] bg-[var(--fcb-surface-2)] px-3 py-2"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--fcb-border)] text-xs font-semibold">
                       {entry.totalLevel}
@@ -350,7 +350,7 @@ export default function LevelUpFlyout({ onClose }) {
             </section>
 
             <section className="space-y-2">
-              <h4 className="fcb-card-title text-sm">Lower Level</h4>
+              <h4 className="fcb-card-title text-sm">Lower level</h4>
               <button
                 disabled={
                   busy ||
@@ -435,7 +435,7 @@ export default function LevelUpFlyout({ onClose }) {
           <>
             <ul
               aria-label="Level removal summary"
-              className="space-y-1 rounded-[var(--fcb-radius)] border border-[var(--fcb-border-soft)] bg-[var(--fcb-surface-raised)] p-3 text-xs"
+              className="space-y-1 rounded-[var(--fcb-radius)] border border-[var(--fcb-border-soft)] bg-[var(--fcb-surface-2)] p-3 text-xs"
             >
               <li>
                 Total level {detail.level} →{' '}

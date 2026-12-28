@@ -7,6 +7,7 @@ import PortraitControls from "./PortraitControls";
 import { readDefaultRulesetMode } from "../rulesetPreferences";
 import RulesVersion, { rulesLabel } from "./RulesVersion";
 import Icon from './Icon';
+import EmptyRoom from './EmptyRoom';
 
 export default function CharacterList({
   active = true,
@@ -261,19 +262,14 @@ export default function CharacterList({
       {error && <p role="alert" className="fcb-alert mb-4">{error}</p>}
       {!characters && !error && <p className="fcb-empty-copy">Loading…</p>}
       {characters?.length === 0 && (
-        <section
-          className="fcb-character-empty"
-          aria-label="Empty character collection"
-        >
-          <span className="fcb-collection-art" aria-hidden="true" />
-          <div>
-            <p>No characters yet</p>
-            <p className="fcb-character-hint">
-              {portable ? "Enter a name above or drop a .dnd5e or .dnd5e-pkg file here to preview it." : "Enter a name and choose your rules above."}
-            </p>
-            <p className="fcb-character-hint">Saved in this browser. Export a copy for backup.</p>
-          </div>
-        </section>
+        <EmptyRoom glyph="helm" title="No characters yet" aria-label="Empty character collection">
+          <p>
+            {portable
+              ? 'Enter a name above, or drop a .dnd5e or .dnd5e-pkg file here to preview it.'
+              : 'Enter a name and choose your rules above.'}
+          </p>
+          <p>Saved in this browser. Export a copy for backup.</p>
+        </EmptyRoom>
       )}
 
       {(characters?.length > 1 || query) && (

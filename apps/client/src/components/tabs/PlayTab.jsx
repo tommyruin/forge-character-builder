@@ -359,9 +359,9 @@ function Vitals({ sheet, state, store, mode, onMode, onRoll, onAction, onDamaged
           <div className="fcb-play-popover-row">
             <div className="fcb-resource-counter" role="group" aria-label="Exhaustion">
               <span className="fcb-field-label">Exhaustion</span>
-              <button type="button" className="fcb-icon-button" aria-label="Lower exhaustion" disabled={state.exhaustion === 0} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion - 1))}>−</button>
+              <button type="button" className="fcb-icon-button" aria-label="Lower exhaustion" disabled={state.exhaustion === 0} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion - 1))}><Icon name="remove" /></button>
               <strong aria-live="polite">{state.exhaustion}</strong>
-              <button type="button" className="fcb-icon-button" aria-label="Raise exhaustion" disabled={state.exhaustion === 6} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion + 1))}>+</button>
+              <button type="button" className="fcb-icon-button" aria-label="Raise exhaustion" disabled={state.exhaustion === 6} onClick={() => adjustPlayState(store, 'exhaustion', (current) => setExhaustion(current, current.exhaustion + 1))}><Icon name="add" /></button>
             </div>
             <button
               type="button"
@@ -624,9 +624,9 @@ function Slots({ sheet, state, store }) {
         <div className="fcb-play-slot-row" data-testid="play-spell-points">
           <span className="fcb-field-label">Spell points</span>
           <div className="fcb-resource-counter" role="group" aria-label="Spell points">
-            <button type="button" className="fcb-icon-button" aria-label="Spend a spell point" disabled={spellPointsLeft(state, sheet) === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed + 1))}>−</button>
+            <button type="button" className="fcb-icon-button" aria-label="Spend a spell point" disabled={spellPointsLeft(state, sheet) === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed + 1))}><Icon name="remove" /></button>
             <strong aria-live="polite">{spellPointsLeft(state, sheet)} of {sheet.spellPoints.max}</strong>
-            <button type="button" className="fcb-icon-button" aria-label="Regain a spell point" disabled={state.spellPointsUsed === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed - 1))}>+</button>
+            <button type="button" className="fcb-icon-button" aria-label="Regain a spell point" disabled={state.spellPointsUsed === 0} onClick={() => adjustPlayState(store, 'spell point change', (current) => setSpellPointsUsed(current, sheet, current.spellPointsUsed - 1))}><Icon name="add" /></button>
           </div>
         </div>
       )}
@@ -676,7 +676,7 @@ function Checks({ sheet, state, onRoll }) {
                 <Icon name="roll" /> <strong>{bonus(check, sheet, state)}</strong>
               </button>
               <button type="button" className="fcb-button" aria-label={`${check.label} save ${bonus(save, sheet, state)}`} title={breakdown(save, sheet, state)} data-testid={`play-roll-${save.id}`} onClick={() => onRoll(save)}>
-                <Icon name="armor" /> <strong>{bonus(save, sheet, state)}</strong>
+                <Icon name="shield" /> <strong>{bonus(save, sheet, state)}</strong>
               </button>
             </div>
           );

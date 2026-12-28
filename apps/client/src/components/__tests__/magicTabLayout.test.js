@@ -88,10 +88,9 @@ describe('MagicTab compact layout', () => {
     const casterHeaderStart = source.lastIndexOf('<header', casterHeading);
     const casterHeaderEnd = source.indexOf('</header>', casterHeading);
     const casterHeader = source.slice(casterHeaderStart, casterHeaderEnd);
-    const emptyHeading = source.indexOf('>No spellcasting</h2>');
-    const emptyHeaderStart = source.lastIndexOf('<header', emptyHeading);
-    const emptyHeaderEnd = source.indexOf('</header>', emptyHeading);
-    const emptyHeader = source.slice(emptyHeaderStart, emptyHeaderEnd);
+    const emptyRoom = source.match(
+      /<EmptyRoom[^>]*title="No spellcasting"[^>]*>/,
+    )?.[0];
 
     expect(summary).toContain('ABILITY_ABBREVIATIONS');
     expect(summary).toContain('ATK');
@@ -114,7 +113,7 @@ describe('MagicTab compact layout', () => {
       'liveCasters.length === 0 && addSpellAction()',
     );
     expect(casterHeader).toContain('addSpellAction()');
-    expect(emptyHeader).toContain('addSpellAction()');
+    expect(emptyRoom).toContain('actions={addSpellAction()}');
   });
 
   it('keeps spell choice progress in the picker or beside a single choice', () => {

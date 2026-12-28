@@ -1035,7 +1035,7 @@ function Catalog({
         {...descriptionPanelProps}
         elementId={preview?.id}
         hideEmptyOnMobile
-        placeholder="Equipment"
+        placeholder="Select an item to read its description."
         returnLabel="Back to equipment"
         detailsLabel="Equipment details"
       />
@@ -1570,7 +1570,7 @@ function Inventory({
         {...descriptionPanelProps}
         elementId={describedRecord ? inspected : null}
         hideEmptyOnMobile
-        placeholder="Inventory"
+        placeholder="Select an item to read its description."
         returnLabel="Back to inventory"
         detailsLabel="Inventory item details"
         title={describedRecord?.customName ? describedRecord.name : undefined}

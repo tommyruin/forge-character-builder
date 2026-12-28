@@ -1,43 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icon';
 
-function ToolsIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="fcb-tools-nav-icon"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
-    >
-      <rect height="7" rx="1.5" width="7" x="3" y="3" />
-      <rect height="7" rx="1.5" width="7" x="14" y="3" />
-      <rect height="7" rx="1.5" width="7" x="3" y="14" />
-      <rect height="7" rx="1.5" width="7" x="14" y="14" />
-    </svg>
-  );
-}
-
-function ExternalMark() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="fcb-tools-nav-external"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
-      <path d="M7 17 17 7M8 7h9v9" />
-    </svg>
-  );
-}
-
 // The links in the open panel, in reading order. The current entry is not a
 // link, so focus skips it.
 const linksIn = (root) => [...(root?.querySelectorAll('a.fcb-tools-nav-entry') ?? [])];
@@ -52,7 +15,7 @@ function ToolEntry({ tool, external }) {
         {ToolIcon ? <ToolIcon size={16} /> : null}
       </span>
       <span className="fcb-tools-nav-entry-label">{tool.label}</span>
-      {external && !tool.current ? <ExternalMark /> : null}
+      {external && !tool.current ? <Icon name="external" className="fcb-tools-nav-external" /> : null}
     </>
   );
 
@@ -159,7 +122,7 @@ export default function ToolsNav({ tools }) {
         title="Tools"
         type="button"
       >
-        <ToolsIcon />
+        <Icon name="array" />
         <span className="fcb-topbar-utility-label">Tools</span>
         <Icon name="chevron-down" className="fcb-icon-sm fcb-topbar-utility-label" />
       </button>

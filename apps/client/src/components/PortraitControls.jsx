@@ -1,37 +1,9 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { blobToBase64, normalizePortraitUpload } from '../media/portrait';
+import Icon from './Icon';
 
 const PORTRAIT_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
-
-function UploadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M12 16V4m0 0L7 9m5-5 5 5M5 20h14"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-      />
-    </svg>
-  );
-}
-
-function RemoveIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="m7 7 10 10M17 7 7 17"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="2.25"
-      />
-    </svg>
-  );
-}
 
 /**
  * @param {{
@@ -137,7 +109,7 @@ export default function PortraitControls({
             aria-label={`${hasPortrait ? 'Change' : 'Upload'} portrait for ${displayName}`}
             title={`${hasPortrait ? 'Change' : 'Upload'} portrait`}
           >
-            <UploadIcon />
+            <Icon name="import" />
           </button>
           {hasPortrait && (
             <button
@@ -148,7 +120,7 @@ export default function PortraitControls({
               aria-label={`Remove portrait for ${displayName}`}
               title="Remove portrait"
             >
-              <RemoveIcon />
+              <Icon name="close" />
             </button>
           )}
         </div>

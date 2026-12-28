@@ -77,7 +77,6 @@ export default function DriveSyncDrawer({
       >
         <header className="fcb-cloud-drawer-header">
           <div>
-            <p className="fcb-cloud-drawer-eyebrow">Character Builder</p>
             <h1 id="fcb-cloud-drawer-title">Storage & sync</h1>
           </div>
           <button

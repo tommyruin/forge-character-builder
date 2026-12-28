@@ -114,7 +114,7 @@ export default function PromoteDialog({ subject, plan, packs, defaultPackId = ''
           <button type="button" className="fcb-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="fcb-button fcb-status-complete" data-testid="hb-promote-confirm" disabled={!ready}>
+          <button type="submit" className="fcb-button fcb-button-primary" data-testid="hb-promote-confirm" disabled={!ready}>
             {creating ? 'Create pack and copy' : `Copy to ${target?.name ?? 'pack'}`}
           </button>
         </DialogFooter>

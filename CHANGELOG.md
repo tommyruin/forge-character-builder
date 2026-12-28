@@ -85,6 +85,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - A spell's attack row also quotes dice its description adds to the damage,
   such as Sorcerous Burst's extra d8s and their limit.
 - The theme menu marks the chosen theme with a plain tick.
+- Icons are one hand-drawn set, panels and buttons are flat, and labels use
+  sentence case throughout.
+- An empty character list, homebrew editor or spell list shows a room on a
+  dungeon map that says what to do first. A host shell can colour it with the
+  optional `--dmf-ink-*` tokens; see `docs/host-shell.md`.
 - A host shell directory now also supplies `theme.js`, a JSX-free module
   exporting `AVAILABLE_THEMES` and `DEFAULT_THEME`. The build writes its list
   into the page's pre-boot theme script (which no longer hard-codes dark,
@@ -138,6 +143,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The chosen theme stays when the builder opens in another tab.
+- Tap the (i) beside a sheet page, colour or typeface to read what it changes.
 - Returning to Characters immediately after editing now shows the latest autosaved details on the card.
 
 - Build counts every required slot, keeps uncommitted ability scores across tabs and ignores late option lists.

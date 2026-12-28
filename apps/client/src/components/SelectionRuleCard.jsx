@@ -318,13 +318,17 @@ export default function SelectionRuleCard({
               {selectedCount}/{count} selected
             </span>
           ) : !isMulti && rule.hasSelection ? (
-            <span className="fcb-status-badge fcb-status-complete" aria-label="Selected" title="Selected">✓</span>
-          ) : !suppressIncompleteReminder ? (
-            <span className="fcb-status-badge fcb-status-needed">
-              {open && options ? `${filtered.length} ${filtered.length === 1 ? 'option' : 'options'}` : 'Choose'}
+            <span className="fcb-status-badge fcb-status-complete" role="img" aria-label="Selected" title="Selected">
+              <Icon name="tick" className="fcb-icon-sm" />
             </span>
-          ) : null}
-          <span className="fcb-muted-copy" aria-hidden="true">{open ? '−' : '+'}</span>
+          ) : suppressIncompleteReminder ? null : open && options ? (
+            <span className="fcb-muted-copy">
+              {filtered.length} {filtered.length === 1 ? 'option' : 'options'}
+            </span>
+          ) : (
+            <span className="fcb-status-badge fcb-status-needed">Choose</span>
+          )}
+          <Icon name="chevron-down" className="fcb-rule-chevron" />
         </div>
       </button>
 

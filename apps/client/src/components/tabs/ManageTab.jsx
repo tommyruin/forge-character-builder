@@ -591,7 +591,7 @@ export default function ManageTab({ draftState }) {
             {(randomizeRows.length > 0 || randomize.alignment) && (
               <table className="mt-3 w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-[var(--fcb-text-faint)]">
+                  <tr className="text-left text-xs text-[var(--fcb-text-faint)]">
                     <th className="py-1 pr-2 font-semibold">Field</th>
                     <th className="py-1 pr-2 font-semibold">Current</th>
                     <th className="py-1 font-semibold">Suggested</th>
