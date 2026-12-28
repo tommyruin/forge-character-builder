@@ -184,3 +184,26 @@ describe("2024 spell grants without prepared=\"true\"", () => {
     expect(service.exportCharacterXml(id)).toBe(before);
   });
 });
+
+describe("a spell choice with prepared=\"true\"", () => {
+  // The Arcana Domain adds one wizard spell of each high level to its domain spells.
+  it("keeps the picks always prepared, beside the ones the Cleric prepares", () => {
+    const service = new CharacterService(undefined, library, { rng: seededRng(7) });
+    const id = service.createCharacter("Arcana").id;
+    service.setAbilities(id, ABILITIES);
+    const pick = (type: string, choose: (name: string) => boolean): string => {
+      const state = service.getCharacter(id);
+      const rule = pendingSelectionRules(state).find((candidate) => candidate.type === type && !candidate.hasSelection && choose(candidate.name))!;
+      return rule.identifier;
+    };
+    service.setSelection(id, pick("Class", () => true), "ID_WOTC_PHB_CLASS_CLERIC");
+    service.levelUpTo(id, { level: 17 });
+    service.setSelection(id, pick("Archetype", () => true), "ID_WOTC_SCAG_ARCHETYPE_ARCANA_DOMAIN");
+    const cleric = () => service.getSpellcasting(id).find((caster) => caster.name === "Cleric")!;
+    const { currentPreparedCount } = cleric();
+    service.setSelection(id, pick("Spell", (name) => name.startsWith("6th-level")), "ID_PHB_SPELL_CHAIN_LIGHTNING");
+
+    expect(cleric().knownSpells.find((spell) => spell.id === "ID_PHB_SPELL_CHAIN_LIGHTNING")).toMatchObject({ isAlwaysPrepared: true });
+    expect(cleric().currentPreparedCount).toBe(currentPreparedCount);
+  });
+});

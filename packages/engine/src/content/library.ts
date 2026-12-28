@@ -16,6 +16,7 @@ import {
   type ParsedElement,
   type UnreadContent,
 } from "./parser.js";
+import { slipCorrector } from "./corrections.js";
 import { generateItemProxies } from "./proxies.js";
 import { normalizeSourceName } from "./sourceIdentity.js";
 import { reapplyCharacterPacks } from "./character-packs.js";
@@ -552,8 +553,9 @@ export function replaceLibraryFiles(
     if (tierDelta !== 0) return tierDelta;
     return comparePath(a, b);
   });
+  const correct = slipCorrector(fileContents.values());
   for (const relative of fileOrder) {
-    const text = fileContents.get(relative)!;
+    const text = correct(fileContents.get(relative)!);
     let fileElementCount = 0;
     for (const element of parseElementsFile(text, relative, (found) => unread.push({ found, file: relative }))) {
       const id = element.identity.id;

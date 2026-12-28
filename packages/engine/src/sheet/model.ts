@@ -16,7 +16,7 @@ import { mergeSheetSpellcasters } from "./spell-groups.js";
 
 import type { TrackerDto } from "@forge-cb/api";
 import type { CharacterState, RegisteredElement } from "../character/state.js";
-import type { ElementLibrary } from "../content/library.js";
+import { elementById, type ElementLibrary } from "../content/library.js";
 import type { ParsedElement, ParsedSheetEntry, SheetDescription } from "../content/parser.js";
 import {
   computeInlineValues,
@@ -27,6 +27,7 @@ import {
   switchGateOpen,
   type StatisticsValues,
 } from "../statistics/calculator.js";
+import { fillPlaceholders } from "../statistics/placeholders.js";
 import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
 import { buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
 import { isPhysicalEquipment, MOUNTS_AND_VEHICLES, normalizeItemCategory } from "../content/equipment/categories.js";
@@ -294,27 +295,6 @@ function signed(value: number): string {
   return value >= 0 ? `+${value}` : `${value}`;
 }
 
-/**
- * {{stat}} substitutions resolve against the final statistics values first,
- * then against the inline (text-valued) statistics — the chosen draconic
- * ancestry's damage type substitutes as its text, not a number. Unresolved
- * tokens stay verbatim.
- */
-export function substitute(
-  text: string,
-  values: StatisticsValues,
-  inline?: Readonly<Record<string, string>>,
-): string {
-  return text.replace(/\{\{([^}]+)\}\}/g, (match, rawKey: string) => {
-    const key = rawKey.trim();
-    const value = values[key];
-    if (typeof value === "number" && Number.isFinite(value)) return `${value}`;
-    const inlineValue = inline?.[key.toLowerCase()];
-    if (inlineValue !== undefined) return inlineValue;
-    return match;
-  });
-}
-
 /** The description applying at `level`: highest level attr <= level, tie: last. */
 export function sheetDescriptionAtLevel(
   sheet: ParsedSheetEntry,
@@ -412,7 +392,7 @@ export function buildCharacterSheetModel(
   if (options.mode === "full" && wants("itemCards") && !options.canonical) {
     for (const item of state.items) {
       if (!item.card || !isMountOrVehicle(item, library) || isHiddenInventoryItem(item, library)) continue;
-      const block = mountBlock(state, library, library.byId.get(item.itemId)!, itemDisplayName(item, library));
+      const block = mountBlock(state, library, elementById(library, item.itemId)!, itemDisplayName(item, library));
       if (!block) continue;
       const page = pages.length + 1;
       printedMounts.add(item.identifier);
@@ -740,7 +720,7 @@ function buildFormValues(
   const equippedShield = state.items.find((item) =>
     item.equipped &&
     (item.location ?? "").toLowerCase() === "secondary hand" &&
-    library.byId.get(item.itemId)?.identity.type === "Armor"
+    elementById(library, item.itemId)?.identity.type === "Armor"
   );
   // Unarmored characters still show their working calculation ("Unarmored (11)",
   // or the class alt like "Unarmored Defense (Barbarian)") instead of a blank box.
@@ -759,7 +739,7 @@ function buildFormValues(
   set("details_armor_resistances", [fields["details_armor_conditional"], fields["details_resistances"]].filter((text) => text !== undefined && text !== "").join("\n"));
   const stealthDisadvantage = [equippedArmor, equippedShield].some((item) => {
     if (item === undefined) return false;
-    const element = library.byId.get(item.itemId);
+    const element = elementById(library, item.itemId);
     return element?.setters.find((setter) => setter.name === "stealth")?.value.toLowerCase() === "disadvantage";
   });
   if (stealthDisadvantage) set("details_armor_stealth_disadvantage", "true");
@@ -1225,7 +1205,7 @@ function defenceLines(
       // an item) reads the character level.
       const description = sheetDescriptionAtLevel(sheet, classLevels.get(id) ?? state.level);
       if (description === undefined) continue;
-      const text = substitute(description.text, values, inline).trim();
+      const text = fillPlaceholders(description.text, values, inline).trim();
       if (text === "") continue;
       hasSheetText = true;
       if (seen.has(text)) continue;
@@ -1515,7 +1495,7 @@ function activeControlGrantIds(state: CharacterState, library: ElementLibrary): 
   const out: string[] = [];
   let ctx: ReturnType<typeof createRegistrationContext> | undefined;
   for (const item of state.items) {
-    const element = library.byId.get(item.itemId);
+    const element = elementById(library, item.itemId);
     if (element === undefined || isPhysicalEquipment(element)) continue;
     if (!itemBenefitsActive(library, item)) continue;
     for (const rule of element.rules) {
@@ -1740,7 +1720,7 @@ function collectFeatures(
       usages.push({
         elementId: id,
         title: sheet.alt !== undefined && sheet.alt !== "" ? sheet.alt : element.identity.name,
-        usage: substitute(usageLine, values, inline),
+        usage: fillPlaceholders(usageLine, values, inline),
       });
     }
     out.push({
@@ -1748,8 +1728,8 @@ function collectFeatures(
       class: cls,
       type: element.identity.type,
       title: sheet.alt !== undefined && sheet.alt !== "" ? sheet.alt : element.identity.name,
-      parenthetical: parenthetical === "" ? null : substitute(parenthetical, values, inline),
-      description: substitute(
+      parenthetical: parenthetical === "" ? null : fillPlaceholders(parenthetical, values, inline),
+      description: fillPlaceholders(
         JOIN_SHEET_TEXT_IDS.has(id) ? description.text.replace(/\s*[\r\n]+\s*/g, " ") : description.text,
         values,
         inline,
@@ -1772,7 +1752,7 @@ function collectFeatures(
     usages.push({
       elementId: id,
       title: sheet.alt !== undefined && sheet.alt !== "" ? sheet.alt : element.identity.name,
-      usage: substitute(usageLine, values, inline),
+      usage: fillPlaceholders(usageLine, values, inline),
     });
   }
   // A tracker closes the text of the first printed feature that spends it.
@@ -2358,7 +2338,7 @@ function buildInventoryPage(
     const records = stateItem === undefined ? [] : [stateItem];
     if (magicFlags[i] === true) magic.push({ item, records });
     else {
-      const type = library.byId.get(item.itemId)?.identity.type;
+      const type = elementById(library, item.itemId)?.identity.type;
       const aggregate = stateItem !== undefined && (type === "Weapon" || type === "Armor") && !item.isEquipped && stateItem.adorners.length === 0;
       const existing = aggregate ? gear.find((entry) => entry.item.itemId === item.itemId && !entry.item.isEquipped) : undefined;
       if (existing !== undefined) {
@@ -2645,7 +2625,7 @@ function equipmentTables(
  */
 function isMountOrVehicle(record: CharacterState["items"][number], library: ElementLibrary): boolean {
   if (record.adorners.length > 0) return false;
-  const element = library.byId.get(record.itemId);
+  const element = elementById(library, record.itemId);
   if (element === undefined || element.identity.type !== "Item") return false;
   if (normalizeItemCategory(itemCategory(record, library)).toLocaleLowerCase() !== MOUNTS_AND_VEHICLES) return false;
   const type = element.setters.find((setter) => setter.name === "type")?.value.trim().toLocaleLowerCase() ?? "";
@@ -2679,7 +2659,7 @@ function mountSlots(
   const key = (name: string): string => name.trim().toLocaleLowerCase();
   const matched = new Set<number>();
   const unplaced = mounts.filter(({ record, row }) => {
-    const candidates = new Set([key(row.name), key(library.byId.get(record.itemId)?.identity.name ?? "")]);
+    const candidates = new Set([key(row.name), key(elementById(library, record.itemId)?.identity.name ?? "")]);
     const slot = names.findIndex((name, index) => !matched.has(index) && !isPlaceholderContainer(name) && candidates.has(key(name)));
     if (slot < 0) return true;
     matched.add(slot);
@@ -2767,7 +2747,7 @@ export function inventoryColumnEntries(
  * ITEMS table; its display name joins the adorner and the base. */
 function isMagicItem(item: { itemId: string; adorners: string[] }, library: ElementLibrary): boolean {
   if (item.adorners.length > 0) return true;
-  const element = library.byId.get(item.itemId);
+  const element = elementById(library, item.itemId);
   if (element === undefined) return false;
   return element.identity.type === "Magic Item";
 }
@@ -2794,13 +2774,13 @@ function isHiddenInventoryItem(
 ): boolean {
   if (item === undefined) return false;
   if (item.itemId.includes("INTERNAL_ITEM")) return true;
-  const element = library.byId.get(item.itemId);
+  const element = elementById(library, item.itemId);
   return element !== undefined && !isPhysicalEquipment(element);
 }
 
 /** The item's authored category setter ("Treasure", "Adventuring Gear", …). */
 function itemCategory(item: { itemId: string }, library: ElementLibrary): string {
-  const element = library.byId.get(item.itemId);
+  const element = elementById(library, item.itemId);
   return element?.setters.find((setter) => setter.name === "category")?.value ?? "";
 }
 
@@ -2809,10 +2789,10 @@ function effectiveItemElement(
   library: ElementLibrary,
 ): ParsedElement | undefined {
   if (item.adorners.length > 0) {
-    const adorner = library.byId.get(item.adorners[0]!);
+    const adorner = elementById(library, item.adorners[0]!);
     if (adorner !== undefined) return adorner;
   }
-  return library.byId.get(item.itemId);
+  return elementById(library, item.itemId);
 }
 
 function itemDisplayName(item: CharacterState["items"][number], library: ElementLibrary): string {
@@ -3526,7 +3506,7 @@ function buildItemDescriptionPage(
   for (const item of state.items) {
     if (!item.card || printedMounts.has(item.identifier)) continue;
     if (isHiddenInventoryItem(item, library)) continue;
-    const base = library.byId.get(item.itemId);
+    const base = elementById(library, item.itemId);
     const element = effectiveItemElement(item, library);
     if (base === undefined || element === undefined) continue;
     const descriptionHtml = canonical ? element.descriptionXml ?? "" : expandDescriptionReferences(library, element.descriptionXml);

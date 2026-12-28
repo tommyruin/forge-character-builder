@@ -1,9 +1,8 @@
 /**
  * Ingest-time proxy Item generation (the "Additional ..." items).
  *
- * The library contains Item proxies BEYOND the static corpus
- * (Item 14,309 vs corpus 766; Magic Item 2,370 vs 1,835 — the residual is
- * exactly the generated proxy set). The generation rule:
+ * The library contains Item proxies BEYOND the static corpus. The generation
+ * rule:
  *
  *   For every Spell element: one proxy per spellcasting name (Arcane
  *   Trickster, Artificer, Bard, Cleric, Druid, Eldritch Knight, Paladin,
@@ -12,25 +11,23 @@
  *   For every "Ability Score Improvement" element with an ID_INTERNAL_* id:
  *   one proxy.
  *
- * Proxy ids embed the granted element's source slug, the grant (spellcasting
- * name slug or the element type token), and a kind derived from the granted
- * element's id:
+ * Proxy ids embed the code of the book the granted element is in, the grant
+ * (spellcasting name slug or the element type token), and a kind derived from
+ * the granted element's id:
  *
- *   ID_{SOURCE}_INTERNAL_ITEM_{GRANT}_SPELL_PROXY_{KIND}   (spells)
- *   ID_{SOURCE}_INTERNAL_ITEM_{TYPE}_PROXY_{KIND}          (lang/prof/feat)
- *   ID_{SOURCE}_INTERNAL_ITEM_PROXY_ASI_{ABILITY}          (ASI)
+ *   ID_{BOOK}_INTERNAL_ITEM_{GRANT}_SPELL_PROXY_{KIND}   (spells)
+ *   ID_{BOOK}_INTERNAL_ITEM_{TYPE}_PROXY_{KIND}          (lang/prof/feat)
+ *   ID_{BOOK}_INTERNAL_ITEM_PROXY_ASI_{ABILITY}          (ASI)
  *
  * KIND: the granted element id minus "ID_", truncated to the last occurrence
  * of the type token (SPELL/LANGUAGE/PROFICIENCY) or, for feats, minus the
- * leading source tokens and the FEAT token. The source slug is a per-source
- * name mapping ("Unearthed Arcana:*" sources derive
- * "UA" + the date token of their Source element id, e.g. UA20160606).
- *
- * The generated set is exactly 13,548 proxy ids.
+ * leading source tokens and the FEAT token. The book's code is the
+ * abbreviation its own Source element states.
  */
 
-import type { ParsedElement, Rule } from "./parser.js";
+import type { ParsedElement } from "./parser.js";
 import type { ElementLibrary } from "./library.js";
+import { normalizeSourceName } from "./sourceIdentity.js";
 
 /** The granted types that generate proxies, with their id type tokens. */
 const PROXY_TYPES: Array<{ type: string; token: string }> = [
@@ -71,46 +68,12 @@ const SPELLCASTING_NAMES: Record<string, string> = {
 };
 
 /**
- * Source name -> proxy id slug (the slug is the granted element's source;
- * names not listed here generate nothing).
+ * The code of the base book, and of the one the public elements repository
+ * later moved its shared languages, proficiencies and feats to. A saved
+ * character may hold one of their items under either, whichever library it is
+ * opened with, so these items are made under both.
  */
-const SOURCE_SLUGS: Record<string, string> = {
-  "Acquisitions Incorporated": "ACQINC",
-  "Adventurers League: State of Hillsfar": "ALSOH",
-  "Astral Adventurer's Guide": "AAG",
-  "Aurora Legacy Essentials": "ALE",
-  "Bigby Presents: Glory of the Giants": "GOTG",
-  "Dragon+ Magazine": "DPM",
-  "Dragonlance: Shadow of the Dragon Queen": "DSDQ",
-  "Dungeon Master’s Guide": "DMG",
-  "Eberron: Rising from the Last War": "ERLW",
-  "Explorer’s Guide to Wildemount": "EGTW",
-  "Fizban's Treasury of Dragons": "FTOD",
-  "Guildmasters’ Guide to Ravnica": "GGTR",
-  "Icewind Dale: Rime of the Frostmaiden": "ROTF",
-  "Lost Laboratory of Kwalish": "LLOK",
-  "Monster Manual": "MM",
-  "Monstrous Compendium Volume One: Spelljammer Creatures": "MCV1",
-  "Monstrous Compendium Volume Three: Minecraft Creatures": "MCV3",
-  "Mordenkainen’s Tome of Foes": "MTOF",
-  "Mythic Odysseys of Theros": "MOOT",
-  "One Grung Above": "OGA",
-  "Plane Shift: Amonkhet": "PSA",
-  "Plane Shift: Dominaria": "PSD",
-  "Plane Shift: Ixalan": "PSIX",
-  "Plane Shift: Kaladesh": "PSK",
-  "Plane Shift: Zendikar": "PSZ",
-  "Player’s Handbook": "PHB",
-  "Player’s Handbook (2024)": "PHB24",
-  "Princes of the Apocalypse": "POTA",
-  "Sigil and the Outlands": "SATO",
-  "Strixhaven: A Curriculum Of Chaos": "SCOC",
-  "Sword Coast Adventurer’s Guide": "SCAG",
-  "Tasha’s Cauldron of Everything": "TCOE",
-  "The Book of Many Things": "BOMT",
-  "Volo’s Guide to Monsters": "VGTM",
-  "Xanathar’s Guide to Everything": "XGTE",
-};
+const BASE_BOOK_CODES: readonly string[] = ["PHB", "ALE"];
 
 /** The proxy items' standard description body. */
 const PROXY_DESCRIPTION =
@@ -154,8 +117,8 @@ export function spellScrollSlug(spellId: string): string {
 }
 
 /**
- * The slug a homebrew pack's proxies carry. A pack has no entry in the source
- * table above, so the marker the builder writes on its Source element (the
+ * The code a homebrew pack's proxies carry, whatever abbreviation the pack
+ * gives itself. The marker the builder writes on its Source element (the
  * `homebrew` setter) is what says an element's source is a pack; each proxy is
  * told apart by the granted element's whole id, which is unique already.
  */
@@ -180,18 +143,15 @@ function homebrewSourceNames(sources: ElementLibrary["sources"]): ReadonlySet<st
   return names;
 }
 
-/** The granted element's source slug for a proxy id. */
-export function proxySourceSlug(
-  source: string,
-  sources: ElementLibrary["sources"],
-): string | null {
-  if (source.startsWith("Unearthed Arcana")) {
-    const element = [...sources.values()].find((s) => s.identity.name === source);
-    const last = element ? element.identity.id.split("_").pop() : null;
-    if (last !== undefined && last !== null && /^\d+$/.test(last)) return `UA${last}`;
-    return null;
+/** The code each book's proxy ids carry, by its normalised name: the abbreviation it states. */
+export function bookCodes(sources: ElementLibrary["sources"]): ReadonlyMap<string, string> {
+  const codes = new Map<string, string>();
+  for (const source of sources.values()) {
+    const abbreviation = source.setters.find((setter) => setter.name === "abbreviation")?.value ?? "";
+    const code = abbreviation.toUpperCase().replace(/[^A-Z0-9]+/g, "");
+    if (code !== "") codes.set(normalizeSourceName(source.identity.name), code);
   }
-  return SOURCE_SLUGS[source] ?? null;
+  return codes;
 }
 
 /** The kind segment of a proxy id, derived from the granted element's id. */
@@ -231,13 +191,32 @@ function homebrewProxy(element: ParsedElement, type: string, token: string, cate
   };
 }
 
+/** The "Additional X" item of a book that gives one of its elements. */
+function bookProxy(id: string, label: string, element: ParsedElement): ParsedElement {
+  const { id: grantedId, name, type, source } = element.identity;
+  return {
+    identity: { id, name: `Additional ${label}, ${name}`, type: "Item", source },
+    descriptionXml: `${PROXY_DESCRIPTION}${grantedId}" />\n\t\t\t</div>`,
+    setters: [],
+    rules: [{ kind: "grant", type, id: grantedId }],
+    supports: [],
+    compendiumHidden: false,
+    sheets: [],
+    children: [],
+    declaredBy: "",
+  };
+}
+
 /** Builds the ingest-generated proxy items for a library. */
 export function generateItemProxies(library: {
   byType: ElementLibrary["byType"];
   sources: ElementLibrary["sources"];
 }): ParsedElement[] {
   const out: ParsedElement[] = [];
+  /** The base book's items under its other code. */
+  const recoded: ParsedElement[] = [];
   const homebrewSources = homebrewSourceNames(library.sources);
+  const codes = bookCodes(library.sources);
   for (const { type, token } of PROXY_TYPES) {
     const elements = library.byType.get(type) ?? [];
     for (const element of elements) {
@@ -255,74 +234,29 @@ export function generateItemProxies(library: {
       ) {
         continue;
       }
-      const slug = proxySourceSlug(element.identity.source, library.sources);
-      if (slug === null) continue;
+      const code = codes.get(normalizeSourceName(element.identity.source));
+      if (code === undefined) continue;
       const kind = proxyKindSlug(element.identity.id, token);
       if (kind === "") continue;
-      const grantedId = element.identity.id;
-      const description = `${PROXY_DESCRIPTION}${grantedId}" />\n\t\t\t</div>`;
-      const grantType = type === "Ability Score Improvement" ? "Ability Score Improvement" : type;
-      const rule: Rule = { kind: "grant", type: grantType, id: grantedId };
       if (type === "Spell") {
         for (const casting of [...SPELLCASTINGS, ""]) {
-          const name =
-            casting === ""
-              ? `Additional Spell, ${element.identity.name}`
-              : `Additional ${SPELLCASTING_NAMES[casting]} Spell, ${element.identity.name}`;
-          out.push({
-            identity: {
-              id: `ID_${slug}_INTERNAL_ITEM_${casting}_SPELL_PROXY_${kind}`,
-              name,
-              type: "Item",
-              source: element.identity.source,
-            },
-            descriptionXml: description,
-            setters: [],
-            rules: [rule],
-            supports: [],
-            compendiumHidden: false,
-            sheets: [],
-            children: [],
-            declaredBy: "",
-          });
+          const label = casting === "" ? "Spell" : `${SPELLCASTING_NAMES[casting]} Spell`;
+          out.push(bookProxy(`ID_${code}_INTERNAL_ITEM_${casting}_SPELL_PROXY_${kind}`, label, element));
         }
-      } else if (type === "Ability Score Improvement") {
-        out.push({
-          identity: {
-            id: `ID_${slug}_INTERNAL_ITEM_PROXY_${kind}`,
-            name: `Additional Ability Score Improvement, ${element.identity.name}`,
-            type: "Item",
-            source: element.identity.source,
-          },
-          descriptionXml: description,
-          setters: [],
-          rules: [rule],
-          supports: [],
-          compendiumHidden: false,
-          sheets: [],
-          children: [],
-          declaredBy: "",
-        });
-      } else {
-        out.push({
-          identity: {
-            id: `ID_${slug}_INTERNAL_ITEM_${token}_PROXY_${kind}`,
-            name: `Additional ${token[0]!}${token.slice(1).toLowerCase()}, ${element.identity.name}`,
-            type: "Item",
-            source: element.identity.source,
-          },
-          descriptionXml: description,
-          setters: [],
-          rules: [rule],
-          supports: [],
-          compendiumHidden: false,
-          sheets: [],
-          children: [],
-          declaredBy: "",
-        });
+        continue;
       }
+      const isAbility = type === "Ability Score Improvement";
+      const label = isAbility ? type : `${token[0]!}${token.slice(1).toLowerCase()}`;
+      const rest = isAbility ? `PROXY_${kind}` : `${token}_PROXY_${kind}`;
+      out.push(bookProxy(`ID_${code}_INTERNAL_ITEM_${rest}`, label, element));
+      if (!BASE_BOOK_CODES.includes(code)) continue;
+      const other = BASE_BOOK_CODES.find((candidate) => candidate !== code)!;
+      recoded.push(bookProxy(`ID_${other}_INTERNAL_ITEM_${rest}`, label, element));
     }
   }
+  // Where both books have an item of their own under an id, that one stands.
+  const made = new Set(out.map((item) => item.identity.id));
+  for (const item of recoded) if (!made.has(item.identity.id)) out.push(item);
   for (const spell of library.byType.get("Spell") ?? []) {
     const slug = spellScrollSlug(spell.identity.id);
     if (slug === "") continue;

@@ -6,15 +6,15 @@
 		</description>
 	</element>
 	<element name="Tool Proficiency (Dice set)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_GAMING_SET_PROFICIENCY_DICE_SET">
-		<supports>Gaming Set</supports>
+		<supports>Tool, Gaming Set</supports>
 	</element>
 	<element name="Tool Proficiency (Dragonchess set)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_GAMING_SET_PROFICIENCY_DRAGONCHESS_SET">
-		<supports>Gaming Set</supports>
+		<supports>Tool, Gaming Set</supports>
 	</element>
 	<element name="Tool Proficiency (Playing card set)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_GAMING_SET_PROFICIENCY_PLAYING_CARD_SET">
-		<supports>Gaming Set</supports>
+		<supports>Tool, Gaming Set</supports>
 	</element>
 	<element name="Tool Proficiency (Three-Dragon Ante set)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_GAMING_SET_PROFICIENCY_THREE_DRAGON_ANTE_SET">
-		<supports>Gaming Set</supports>
+		<supports>Tool, Gaming Set</supports>
 	</element>
 </elements>

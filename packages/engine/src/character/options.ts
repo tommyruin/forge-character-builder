@@ -122,10 +122,10 @@ function registeredSubtreeIds(node: RegisteredElement): string[] {
 function itemGrantSources(state: CharacterState, library: ElementLibrary): Map<string, string[]> {
   const sources = new Map<string, string[]>();
   for (const node of state.elements) {
-    if (!isItemContentElement(library.byId.get(node.id), library)) continue;
+    if (!isItemContentElement(elementById(library, node.id), library)) continue;
     const record = state.items.find((item) => (item.adorners[0] ?? item.itemId) === node.id);
     if (record === undefined) continue;
-    const name = library.byId.get(node.id)?.identity.name ?? record.name;
+    const name = elementById(library, node.id)?.identity.name ?? record.name;
     for (const id of registeredSubtreeIds(node)) {
       const names = sources.get(id) ?? [];
       if (!names.includes(name)) names.push(name);
@@ -338,7 +338,7 @@ export function planItemEdits(
   itemId: string,
   enabled: boolean,
 ): RawEdit[] {
-  const element = library.byId.get(itemId);
+  const element = elementById(library, itemId);
   if (!element || (element.identity.type !== "Item" && element.identity.type !== "Magic Item")) {
     throw engineError("not-found", `item '${itemId}' not found`);
   }

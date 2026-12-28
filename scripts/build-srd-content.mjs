@@ -349,7 +349,8 @@ function parseNode(kind, source, path) {
     settingIds: [],
     selects: [],
     requirements: [],
-    level: undefined,
+    /** What its settings say that a filter may name, as the engine reads them. */
+    facts: [],
   };
   const body = source.slice(openTag.length);
   const supportsText = /<supports>([^<]*)<\/supports>/.exec(body)?.[1];
@@ -371,7 +372,11 @@ function parseNode(kind, source, path) {
   }
   const requirements = /<requirements>([^<]*)<\/requirements>/.exec(body)?.[1] ?? attr(openTag, "requirements");
   if (requirements) node.requirements = requirements.split(/[,|&()!\s]+/).filter((token) => token.startsWith("ID_"));
-  node.level = /<set name="level">([^<]*)<\/set>/.exec(body)?.[1]?.trim();
+  const setting = (name) => new RegExp(`<set name="${name}">([^<]*)</set>`).exec(body)?.[1]?.trim() ?? "";
+  const facts = [setting("level"), setting("school")];
+  if (node.type === "Spell" && setting("isRitual").toLowerCase() === "true") facts.push("Ritual");
+  if (node.type === "Companion") facts.push(setting("type").replace(/\s*\(.*$/, ""), setting("size"), setting("challenge"));
+  node.facts = facts.filter(Boolean);
   return node;
 }
 
@@ -433,12 +438,7 @@ export function evaluateSupports(expression, have) {
   return or();
 }
 
-const tagSet = (element) => {
-  const have = new Set(element.supports);
-  have.add(element.id);
-  if (element.level !== undefined) have.add(element.level);
-  return have;
-};
+const tagSet = (element) => new Set([...element.supports, element.id, ...element.facts]);
 
 // ------------------------------------------------------------- load corpus
 

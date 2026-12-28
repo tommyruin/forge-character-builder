@@ -51,6 +51,47 @@ describe("what the parser reads", () => {
   });
 });
 
+describe("the slips the parser reads through", () => {
+  const rule = (written: string) => parse(`<rules>${written}</rules>`).element.rules[0]!;
+
+  it("takes a grant's id from its name when that is where it was written", () => {
+    expect(rule('<grant type="Feat" name="ID_HB_GIFT" />')).toEqual(rule('<grant type="Feat" id="ID_HB_GIFT" />'));
+    expect(rule('<grant type="Feat" name="Gift" />')).toMatchObject({ name: "Gift", id: undefined });
+    expect(rule('<grant type="Feat" name="ID_HB_GIFT" id="ID_HB_OTHER" />')).toMatchObject({ id: "ID_HB_OTHER" });
+  });
+
+  it("reads a type and an ability whatever their capitals", () => {
+    expect(rule('<grant type="racial trait" id="ID_HB_GIFT" />')).toEqual(rule('<grant type="Racial Trait" id="ID_HB_GIFT" />'));
+    expect(rule('<select type="spell" />')).toEqual(rule('<select type="Spell" />'));
+    expect(rule('<stat name="Wisdom" value="1" />')).toEqual(rule('<stat name="wisdom" value="1" />'));
+    expect(rule('<stat name="Wisdom:max" value="1" />')).toEqual(rule('<stat name="wisdom:max" value="1" />'));
+  });
+
+  it("keeps the capitals of a statistic that is not an ability", () => {
+    expect(rule('<stat name="equipment:ID_HB_ARMOUR" value="1" />')).toMatchObject({ name: "equipment:ID_HB_ARMOUR" });
+    expect(rule('<stat name="Proficiency" value="1" />')).toMatchObject({ name: "Proficiency" });
+    expect(rule('<stat name="Wisdomless" value="1" />')).toMatchObject({ name: "Wisdomless" });
+  });
+
+  it("reads a short or singular name for a tag or an attribute", () => {
+    expect(rule('<stat name="ac" value="3" max="2" />')).toEqual(rule('<stat name="ac" value="3" maximum="2" />'));
+    expect(parse('<setter><set name="action">Bonus Action</set></setter>').element.setters)
+      .toEqual(parse('<setters><set name="action">Bonus Action</set></setters>').element.setters);
+    expect(parse("<sheet><descr>Text.</descr></sheet>").element.sheets)
+      .toEqual(parse("<sheet><description>Text.</description></sheet>").element.sheets);
+  });
+
+  it("takes the text of a sheet with no description as its description", () => {
+    expect(parse("<sheet><p>Text.</p></sheet>").element.sheets[0]!.descriptions).toMatchObject([{ descriptionXml: "<p>Text.</p>", text: "Text." }]);
+    expect(parse("<sheet>Text.</sheet>").element.sheets[0]!.descriptions).toMatchObject([{ text: "Text." }]);
+    expect(parse('<sheet display="false"> </sheet>').element.sheets[0]!.descriptions).toEqual([]);
+  });
+
+  it("parts the element's own tags at a pipe as at a comma", () => {
+    expect(parse("<supports>Exotic||Coastal Speech, Old</supports>").element.supports).toEqual(["Exotic", "Coastal Speech", "Old"]);
+  });
+});
+
 describe("what the parser reports", () => {
   const about = { elementId: "ID_HB_TEST", elementName: "Test Feature" };
 
@@ -61,7 +102,7 @@ describe("what the parser reports", () => {
   it("a tag it does not know, wherever it stands", () => {
     expect(parse("<descr><p>Text.</p></descr>").unread).toEqual([{ ...about, tag: "descr" }]);
     expect(parse("<rules><bonus name=\"ac\" /></rules>").unread).toEqual([{ ...about, tag: "rules/bonus" }]);
-    expect(parse("<sheet><note>Text.</note></sheet>").unread).toEqual([{ ...about, tag: "sheet/note" }]);
+    expect(parse("<sheet><description>Text.</description><note>More.</note></sheet>").unread).toEqual([{ ...about, tag: "sheet/note" }]);
     expect(parse('<multiclass id="ID_HB_MULTI"><extra /></multiclass>').unread).toEqual([{ ...about, tag: "multiclass/extra" }]);
   });
 

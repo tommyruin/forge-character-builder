@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { classifyRuleset, createEmptyLibrary, replaceLibraryFiles, rulesetSourcesByName, type ElementLibrary } from "../content/library.js";
-import { parseElementsFile } from "../content/parser.js";
+import { parseElementsFile, READ_ATTRIBUTES } from "../content/parser.js";
 import {
   serializeContentLibrary,
   hydrateContentLibrary,
@@ -86,6 +86,28 @@ describe("content library graph codec (vendored corpus)", () => {
     const warlock = hydrated.byId.get("ID_WOTC_PHB_CLASS_WARLOCK")!;
     expect(warlock.multiclass).toBeDefined();
     expect(warlock.rules[warlock.rules.length - 1]).toEqual(library.byId.get("ID_WOTC_PHB_CLASS_WARLOCK")!.rules.at(-1));
+  });
+
+  // The books use only some of them together, and homemade content uses one that no book does.
+  it("keeps every attribute the parser reads from a rule", () => {
+    const values: Record<string, string> = { level: "3", number: "2", expand: "true", optional: "true", prepared: "true", inline: "true" };
+    const rules = ["grant", "stat", "select"].map((tag) => {
+      const attributes = [...READ_ATTRIBUTES[tag]!].map((name) => `${name}="${values[name] ?? `a ${name}`}"`);
+      return `<${tag} ${attributes.join(" ")} />`;
+    });
+    const synthetic = createEmptyLibrary();
+    replaceLibraryFiles(synthetic, [[
+      "testdata/every-attribute.xml",
+      `<elements><element name="Everything" type="Feat" source="Sample" id="ID_EVERYTHING"><rules>${rules.join("")}</rules></element></elements>`,
+    ]]);
+    const element = synthetic.byId.get("ID_EVERYTHING")!;
+    expect(element.rules.map((rule) => Object.keys(rule).length)).toEqual([
+      READ_ATTRIBUTES.grant!.size + 1,
+      // "max" is another spelling of "maximum".
+      READ_ATTRIBUTES.stat!.size,
+      READ_ATTRIBUTES.select!.size + 1,
+    ]);
+    expect(roundTripped(serializeContentLibrary(synthetic)).byId.get("ID_EVERYTHING")).toEqual(element);
   });
 
   it("round-trips a pack's extras block with gold, fixed items, and choices", () => {

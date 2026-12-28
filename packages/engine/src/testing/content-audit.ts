@@ -7,7 +7,8 @@
 import type { ElementLibrary } from "../content/library.js";
 import { missingGrantDiagnostics } from "../content/missing-grants.js";
 import type { ParsedElement, Rule, SelectRule } from "../content/parser.js";
-import { proxySourceSlug } from "../content/proxies.js";
+import { bookCodes } from "../content/proxies.js";
+import { normalizeSourceName } from "../content/sourceIdentity.js";
 import { evaluateRequirements, requirementsSyntaxError, type RequirementContext } from "../selection/expr.js";
 import { ENGINE_INTERNAL_ELEMENTS, matchesSupports } from "../selection/selection.js";
 
@@ -122,6 +123,31 @@ export function choicesWithNothing(library: ElementLibrary): string[] {
 }
 
 /**
+ * Tags and ids that a choice's filter or a class's spell list names and no
+ * loaded element of that type answers to. One part of an "or" can find nothing
+ * while the choice still offers the rest, so it shows nowhere else.
+ */
+export function filtersOnNothing(library: ElementLibrary): string[] {
+  const answers = new Map<string, boolean>();
+  const check = (type: string, filter: string | undefined): void => {
+    for (const part of (filter ?? "").split(/[|&,()!]+/)) {
+      const name = part.trim();
+      // Text in "$(…)" is filled in from the character.
+      if (name === "" || /[$[\]:]/.test(name)) continue;
+      const key = `${type} | ${name}`;
+      if (!answers.has(key)) {
+        answers.set(key, (library.byType.get(type) ?? []).some((candidate) => matchesSupports(name, candidate)));
+      }
+    }
+  };
+  for (const element of everyElement(library)) {
+    for (const rule of rulesOf(element)) if (rule.kind === "select") check(rule.type, rule.supports);
+    for (const list of [element.spellcasting?.list, ...(element.spellcasting?.extend ?? [])]) check("Spell", list);
+  }
+  return [...answers].filter(([, answered]) => !answered).map(([key]) => key).sort();
+}
+
+/**
  * Elements a bundled choice would offer with the repository's tags and does
  * not with the bundled ones: a tag left out of the bundled content.
  */
@@ -184,9 +210,10 @@ const ITEM_TYPES = ["Feat", "Language", "Proficiency", "Spell"] as const;
 /** Books with something to add as an item, and no code to name it by. */
 export function booksWithoutACode(library: ElementLibrary): string[] {
   const books = new Set<string>();
+  const codes = bookCodes(library.sources);
   for (const type of ITEM_TYPES) {
-    for (const element of library.byType.get(type) ?? []) {
-      if (proxySourceSlug(element.identity.source, library.sources) === null) books.add(element.identity.source);
+    for (const { identity } of library.byType.get(type) ?? []) {
+      if (!codes.has(normalizeSourceName(identity.source))) books.add(identity.source);
     }
   }
   return [...books].sort();

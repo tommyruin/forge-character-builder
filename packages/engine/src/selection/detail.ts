@@ -8,7 +8,7 @@
 import type { ContentOrigin } from "@forge-cb/api";
 import { contentOrigin } from "../custom/placement.js";
 import { randomUuid } from "../platform.js";
-import type { ElementLibrary } from "../content/library.js";
+import { elementById, type ElementLibrary } from "../content/library.js";
 import type { CharacterState, RegisteredElement } from "../character/state.js";
 import { evaluateRequirements } from "./expr.js";
 import { classLevelLookup, computeStatistics, initiativeAdvantageSources } from "../statistics/calculator.js";
@@ -165,7 +165,7 @@ function resolveElementInfo(
   state: CharacterState,
   library?: ElementLibrary,
 ): RegisteredElementInfo {
-  const fromLibrary = library?.byId.get(id);
+  const fromLibrary = library && elementById(library, id);
   if (fromLibrary) {
     const origin = contentOrigin(library, id);
     return {
@@ -197,7 +197,7 @@ function abilityBonuses(state: CharacterState, library?: ElementLibrary): Map<st
   const byAbility = new Map<string, AbilityBonusSource[]>();
   const ctx = requirementContextOf(state, library);
   for (const entry of state.sum.elements) {
-    const element = library?.byId.get(entry.id);
+    const element = library && elementById(library, entry.id);
     if (!element) continue;
     for (const rule of element.rules) {
       if (rule.kind !== "stat") continue;

@@ -439,7 +439,7 @@ export function itemBenefitsActive(
 function extractEntriesOf(library: ElementLibrary, entries: ExtractEntry[]): ExtractEntryDto[] {
   return entries.map((entry) => ({
     itemId: entry.id,
-    name: library.byId.get(entry.id)?.identity.name ?? "",
+    name: elementById(library, entry.id)?.identity.name ?? "",
     amount: entry.amount,
   }));
 }
@@ -496,7 +496,7 @@ function isSlotFree(state: CharacterState, key: string): boolean {
 
 /** The element of an item's base (for the sum registration type). */
 function sumEntryType(library: ElementLibrary, id: string): string {
-  return library.byId.get(id)?.identity.type ?? "";
+  return elementById(library, id)?.identity.type ?? "";
 }
 
 // ---------------------------------------------------------------------------
@@ -1011,14 +1011,14 @@ export function planAddItemEdits(
   library: ElementLibrary,
   options: AddItemOptions,
 ): AddItemPlan {
-  const element = library.byId.get(options.itemId);
+  const element = elementById(library, options.itemId);
   if (!element) throw engineError("not-found", `item '${options.itemId}' not found`);
   const cardPolicy = resolveItemCardPolicy(options.cardPolicy);
   const amount = options.amount ?? 1;
   let base = element;
   let adornerId: string | null = null;
   if (options.baseElementId) {
-    const given = library.byId.get(options.baseElementId);
+    const given = elementById(library, options.baseElementId);
     if (!given) throw engineError("not-found", `base item '${options.baseElementId}' not found`);
     base = given;
     adornerId = element.identity.id;
@@ -1060,7 +1060,7 @@ export function planAddItemEdits(
       };
     }
   }
-  const adorner = adornerId !== null ? library.byId.get(adornerId) : undefined;
+  const adorner = adornerId !== null ? elementById(library, adornerId) : undefined;
   const node = renderItemNode({
     identifier,
     name: base.identity.name,
@@ -1891,7 +1891,7 @@ export function extractedArmorToWear(
   added: readonly ExtractedItemRecord[],
 ): Array<{ identifier: string; location: string }> {
   const wearable = added.flatMap((record) => {
-    const base = library.byId.get(record.baseId);
+    const base = elementById(library, record.baseId);
     if (base?.identity.type !== "Armor") return [];
     const location = equipLocationsFor(base)[0];
     return location === undefined ? [] : [{ identifier: record.identifier, location }];

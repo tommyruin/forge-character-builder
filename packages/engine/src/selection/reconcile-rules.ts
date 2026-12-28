@@ -41,7 +41,9 @@ import { evaluateRequirements, type RequirementContext } from "./expr.js";
 import {
   ENGINE_INTERNAL_ELEMENTS,
   createRegistrationContext,
+  matchesSupports,
   nodeByPath,
+  registerDefaultCompanion,
   registerElement,
   removeNodeEdit,
   resolveElementType,
@@ -50,6 +52,7 @@ import {
   subtreeIds,
   type RawEdit,
   type TreeNode,
+  type WrapperNode,
 } from "./selection.js";
 
 /** One rule the sweep switched on or off, for diagnostics and tests. */
@@ -66,8 +69,6 @@ export interface RuleReconcileResult {
   changed: boolean;
   flips: RuleFlip[];
 }
-
-type WrapperNode = TreeNode & { kind: "wrapper" };
 
 const NOTHING: RuleReconcileResult = { edits: [], changed: false, flips: [] };
 
@@ -163,6 +164,50 @@ function findWrapper(
           child.name === wrapper.name &&
           child.requiredLevel === wrapper.requiredLevel),
   );
+}
+
+/** Whether a select that applies is the one behind what a look-alike's wrapper holds. */
+function holdsPick(
+  rule: SelectRule,
+  child: RegisteredElement,
+  leaving: readonly SelectRule[],
+  library: ElementLibrary,
+): boolean {
+  const picked = library.byId.get(child.registered ?? "");
+  if (picked === undefined) return true;
+  // A companion that came with its rule leaves with it: the Drakewarden's
+  // Small drake makes room for the Medium one, which is a rule of its own.
+  const cameWith = (other: SelectRule): boolean => other.type === "Companion" && other.default === picked.identity.id;
+  if (!cameWith(rule) && leaving.some(cameWith)) return false;
+  const filter = rule.supports ?? "";
+  return filter.includes("$(") || matchesSupports(filter, picked);
+}
+
+/**
+ * The wrappers that belong to the owner's selects that stay. Content states
+ * one choice several times where its terms differ, once for each edition's
+ * class or for each size a companion grows to, and a wrapper does not record
+ * which of the look-alikes put it there. So the ones that still apply claim
+ * theirs first, and the ones that do not may only take away what is left.
+ */
+function claimedWrappers(
+  node: RegisteredElement,
+  owner: ParsedElement,
+  leaving: ReadonlySet<Rule>,
+  library: ElementLibrary,
+): Set<RegisteredElement> {
+  const claimed = new Set<RegisteredElement>();
+  const leavingSelects = [...leaving].filter((rule): rule is SelectRule => rule.kind === "select");
+  if (leavingSelects.length === 0) return claimed;
+  for (const rule of owner.rules) {
+    if (rule.kind !== "select" || rule.level !== undefined || leaving.has(rule)) continue;
+    const count = rule.number ?? 1;
+    for (let number = 1; number <= count; number++) {
+      const child = findWrapper(node, wrapperFor(owner.identity.id, rule, count, number), claimed);
+      if (child !== undefined && holdsPick(rule, child, leavingSelects, library)) claimed.add(child);
+    }
+  }
+  return claimed;
 }
 
 /**
@@ -307,7 +352,7 @@ export function reconcileRegistrationRules(
 
   // Pass A — everything the current registrations switch off, decided against
   // the pre-sweep registered set so no removal depends on walk order.
-  const takenWrappers = new Set<RegisteredElement>();
+  const removedWrappers = new Set<RegisteredElement>();
   const claimed = claimedChoices(state.elements);
   const walkRemovals = (nodes: RegisteredElement[], path: number[]): void => {
     nodes.forEach((node, index) => {
@@ -315,19 +360,23 @@ export function reconcileRegistrationRules(
       const owner = ownerElement(library, node);
       if (owner !== undefined) {
         const ctx = contextFor(levelAt(here));
+        const leaving = new Set(
+          owner.rules.filter(reconcilable).filter((rule) => {
+            if (ruleEligible(rule, owner, state, ctx)) return false;
+            return removable(rule, ctx, rule.kind !== "grant" || grantSwitchOpen(state, owner.identity.id, rule.condition));
+          }),
+        );
+        const taken = claimedWrappers(node, owner, leaving, library);
         let held: Set<string> | undefined;
-        for (const rule of owner.rules) {
-          if (!reconcilable(rule)) continue;
-          const eligible = ruleEligible(rule, owner, state, ctx);
-          const switchOpen = rule.kind !== "grant" || grantSwitchOpen(state, owner.identity.id, rule.condition);
+        for (const rule of leaving) {
           if (rule.kind === "select") {
             const count = rule.number ?? 1;
             for (let number = 1; number <= count; number++) {
               const wrapper = wrapperFor(owner.identity.id, rule, count, number);
-              const child = findWrapper(node, wrapper, takenWrappers);
+              const child = findWrapper(node, wrapper, taken);
               if (child === undefined) continue;
-              takenWrappers.add(child);
-              if (eligible || !removable(rule, ctx, switchOpen)) continue;
+              taken.add(child);
+              removedWrappers.add(child);
               removals.push({
                 path: [...here, node.children.indexOf(child)],
                 ids: subtreeIds([child]),
@@ -336,7 +385,6 @@ export function reconcileRegistrationRules(
             }
             continue;
           }
-          if (rule.kind !== "grant" || eligible || !removable(rule, ctx, switchOpen)) continue;
           const target = resolveGrant(rule, library);
           if (target === undefined) continue;
           held ??= heldGrantTargets(owner, library, state, ctx);
@@ -385,6 +433,7 @@ export function reconcileRegistrationRules(
         const spawned: TreeNode[] = [];
         const sumIds: string[] = [];
         const flips: RuleFlip[] = [];
+        const taken = new Set(removedWrappers);
         for (const rule of owner.rules) {
           if (!reconcilable(rule)) continue;
           if (!ruleEligible(rule, owner, state, ctx)) continue;
@@ -392,9 +441,18 @@ export function reconcileRegistrationRules(
             const count = rule.number ?? 1;
             for (let number = 1; number <= count; number++) {
               const wrapper = wrapperFor(owner.identity.id, rule, count, number);
-              if (findWrapper(node, wrapper, new Set()) !== undefined) continue;
+              const standing = findWrapper(node, wrapper, taken);
+              if (standing !== undefined) {
+                taken.add(standing);
+                continue;
+              }
               const claimant = claimed.get(wrapperIdentity(wrapper));
               if (claimant !== undefined && claimant !== owner.identity.id) continue;
+              if (number === 1) {
+                const before = ctx.ids.length;
+                registerDefaultCompanion(wrapper, rule, library, state, ctx, new Set());
+                sumIds.push(...ctx.ids.slice(before));
+              }
               spawned.push(wrapper);
               flips.push({ kind: "select-added", ownerId: owner.identity.id, key: wrapper.checksum ?? "" });
             }

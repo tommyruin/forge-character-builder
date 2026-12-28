@@ -74,14 +74,15 @@ Two snapshot kinds exist, both gzip'd canonical JSON:
 Because a Fast Start snapshot stores the finalized library, **any change to what
 the library build produces** — parsing, proxies, normalization, generated
 elements, ruleset classification — is invisible to a user holding a stored
-snapshot unless the version is bumped. Three values move together:
+snapshot unless the version is bumped. Two values move together:
 
-1. `PARSER_VERSION` in `packages/engine/src/snapshot/codec.ts`
-2. `FAST_START_PARSER_REVISION` in `apps/client/src/transport/fastStartSnapshot.js`
-3. the pinned digest in `packages/engine/src/snapshot/finalization-revision.test.ts`
+1. `SNAPSHOT_PARSER_VERSION` in `packages/api/src/identities.ts`, which the
+   engine and the client both read
+2. the pinned digest in `packages/engine/src/snapshot/finalization-revision.test.ts`
 
-That test is the tripwire: if it fails, the library build changed and all three
-need updating deliberately.
+That test is the tripwire: if it fails, the library build changed and both need
+updating deliberately. A newer copy of the elements repository changes the
+digest too, and needs only the second.
 
 ## The `.dnd5e` compatibility guarantee
 

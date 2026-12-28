@@ -19,7 +19,7 @@ import {
   type Dnd5eNode,
 } from "../dnd5e/document.js";
 import { engineError } from "../errors.js";
-import type { ElementLibrary } from "../content/library.js";
+import { elementById, type ElementLibrary } from "../content/library.js";
 import { pointBuyRemaining } from "./point-buy.js";
 import {
   applyRawEdits,
@@ -2774,7 +2774,7 @@ export class CharacterService {
       const identifier = String(body.identifier ?? "");
       const item = state.items.find((candidate) => candidate.identifier === identifier);
       if (item === undefined) throw engineError("not-found", `item '${identifier}' not found`);
-      const base = this.library.byId.get(item.itemId);
+      const base = elementById(this.library, item.itemId);
       if (base === undefined || base.identity.type !== "Weapon") {
         throw engineError("invalid-argument", "Only a weapon can be added as an attack.");
       }

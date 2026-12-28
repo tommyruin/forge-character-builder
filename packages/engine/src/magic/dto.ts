@@ -39,6 +39,7 @@ import {
   isGeneratedSpellProxyId,
 } from "./granted-spells.js";
 import { contentOrigin } from "../custom/placement.js";
+import { filledUsage } from "../statistics/placeholders.js";
 
 /**
  * Magic DTO projections.
@@ -220,24 +221,6 @@ function toKnownSpellDto(info: SpellInfo, flags: { prepared: boolean; always: bo
   };
 }
 
-/**
- * A declared usage with its `{{stat}}` tokens filled from the statistics
- * (Favored Enemy's "{{favored enemy:usage}}/Long Rest" reads "2/Long Rest"), or
- * null when a token has no value, since a raw template means nothing on a
- * sheet. The sheet's `substitute` is not reused: sheet/model.ts imports this
- * module.
- */
-function resolvedUsage(usage: string, statistics: Readonly<Record<string, number>>): string | null {
-  let unresolved = false;
-  const text = usage.replace(/\{\{([^}]+)\}\}/g, (match, rawKey: string) => {
-    const value = statistics[rawKey.trim()];
-    if (typeof value === "number" && Number.isFinite(value)) return `${value}`;
-    unresolved = true;
-    return match;
-  });
-  return unresolved ? null : text;
-}
-
 /** The ids of the DM grants that name `casterName` as the caster that casts them. */
 export function namedGrantIds(state: CharacterState, casterName: string): Set<string> {
   const ids = new Set<string>();
@@ -407,7 +390,7 @@ export function buildSpellcastingDto(
     const knownSpells = spellInfos.map((info) => {
       const spell = toKnownSpellDto(info, flags.get(info.id) ?? { prepared: false, always: alwaysSet.has(info.id) });
       const declared = casterUsages?.get(info.id);
-      const usage = declared === undefined ? null : resolvedUsage(declared.usage, statistics);
+      const usage = declared === undefined ? null : filledUsage(declared.usage, statistics);
       const through = requiresPreparation && info.level > 0 && !spell.isAlwaysPrepared ? featureGranted.get(info.id) : undefined;
       return {
         ...spell,
@@ -605,6 +588,7 @@ function featureCasterDto(
   abilityModifier: (ability: string) => number,
 ): SpellcasterDto {
   const modifier = abilityModifier(feature.ability);
+  const freeCasts = feature.usage === null ? null : filledUsage(feature.usage, statistics);
   // A feature's spells are filed under the feature that gave them, not under the
   // spell's own book, so a boon's Moonbeam reads as the boon's. The name is the
   // caster's resolved banner: the granting element itself may be an ability
@@ -625,7 +609,7 @@ function featureCasterDto(
   };
   const knownSpells = [
     ...feature.cantripIds.map((id) => toDto(id, null)),
-    ...feature.spellIds.map((id) => toDto(id, feature.usage)),
+    ...feature.spellIds.map((id) => toDto(id, freeCasts)),
   ]
     .filter((spell): spell is KnownSpellDto => spell !== null)
     .sort((left, right) => left.level - right.level || left.name.localeCompare(right.name));

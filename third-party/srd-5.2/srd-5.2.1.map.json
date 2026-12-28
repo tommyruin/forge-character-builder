@@ -312,9 +312,7 @@
       "choices": []
     }
   },
-  "toleratedEmptySelects": {
-    "ID_WOTC_PHB24_CLASS_FEATURE_ELDRITCH_INVOCATION_PACT_OF_THE_TOME": "selects spells by a 'Ritual' supports tag that no corpus spell carries (the engine derives ritual casting from the spell's setter instead); empty with the full corpus too"
-  },
+  "toleratedEmptySelects": {},
   "unmappedChapters": {
     "magicItems": "not mapped yet: the corpus gained the 2024 Dungeon Master's Guide in 2026, and its magic items still have to be matched to the document and reviewed",
     "weaponProperties": "the general weapon properties ship with the 2014 core content and are shared by both editions",
@@ -2328,6 +2326,8 @@
     ]
   },
   "curated": {
+    "ID_WOTC_PHB24_FEAT_BLESSED_WARRIOR": "the option SRD 5.2.1 prints inside the Paladin's Fighting Style feature; the corpus writes it as a feat",
+    "ID_WOTC_PHB24_FEAT_DRUIDIC_WARRIOR": "the option SRD 5.2.1 prints inside the Ranger's Fighting Style feature; the corpus writes it as a feat",
     "ID_WOTC_MM25_COMPANION_IMP": "Find Familiar / Pact of the Chain form; an SRD 5.2.1 monster stat block",
     "ID_WOTC_MM25_COMPANION_PSEUDODRAGON": "Find Familiar / Pact of the Chain form; an SRD 5.2.1 monster stat block",
     "ID_WOTC_MM25_COMPANION_QUASIT": "Find Familiar / Pact of the Chain form; an SRD 5.2.1 monster stat block",
@@ -2439,8 +2439,6 @@
     "ID_WOTC_PHB24_BACKGROUND_SAILOR": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_BACKGROUND_SCRIBE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_BACKGROUND_WAYFARER": "not in SRD 5.2.1",
-    "ID_WOTC_PHB24_FEAT_BLESSED_WARRIOR": "not in SRD 5.2.1",
-    "ID_WOTC_PHB24_FEAT_DRUIDIC_WARRIOR": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_ENERGY_RESISTANCE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_FORTITUDE": "not in SRD 5.2.1",
     "ID_WOTC_PHB24_FEAT_BOON_OF_RECOVERY": "not in SRD 5.2.1",

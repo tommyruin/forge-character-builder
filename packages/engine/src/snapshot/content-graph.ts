@@ -455,6 +455,7 @@ function serializeRule(rule: Rule): Rule {
       setEncodedOptional(out, rule, "requirements", rule.requirements);
       setEncodedOptional(out, rule, "prepared", rule.prepared);
       setEncodedOptional(out, rule, "spellcasting", rule.spellcasting);
+      setEncodedOptional(out, rule, "condition", rule.condition);
       return out;
     }
     case "stat": {
@@ -485,6 +486,7 @@ function serializeRule(rule: Rule): Rule {
       setEncodedOptional(out, rule, "optional", rule.optional);
       setEncodedOptional(out, rule, "requirements", rule.requirements);
       setEncodedOptional(out, rule, "spellcasting", rule.spellcasting);
+      setEncodedOptional(out, rule, "prepared", rule.prepared);
       setEncodedOptional(out, rule, "items", rule.items, (value) =>
         (value as SelectListItem[]).map((item) => ({ id: item.id, text: item.text })),
       );
@@ -617,7 +619,7 @@ function decodeRule(value: unknown, context: string): Rule {
   if (typeof kind !== "string") fail(context, "missing rule kind");
   switch (kind) {
     case "grant": {
-      expectKeys(record, ["kind"], ["type", "name", "id", "level", "supports", "requirements", "prepared", "spellcasting"], context);
+      expectKeys(record, ["kind"], ["type", "name", "id", "level", "supports", "requirements", "prepared", "spellcasting", "condition"], context);
       const rule: GrantRule = { kind: "grant" };
       setDecodedOptional(rule, record, "type", context, expectString);
       setDecodedOptional(rule, record, "name", context, expectString);
@@ -627,6 +629,7 @@ function decodeRule(value: unknown, context: string): Rule {
       setDecodedOptional(rule, record, "requirements", context, expectString);
       setDecodedOptional(rule, record, "prepared", context, expectBoolean);
       setDecodedOptional(rule, record, "spellcasting", context, expectString);
+      setDecodedOptional(rule, record, "condition", context, expectString);
       return rule;
     }
     case "stat": {
@@ -647,7 +650,7 @@ function decodeRule(value: unknown, context: string): Rule {
       return rule;
     }
     case "select": {
-      expectKeys(record, ["kind", "type"], ["name", "id", "number", "expand", "default", "supports", "level", "optional", "requirements", "spellcasting", "items"], context);
+      expectKeys(record, ["kind", "type"], ["name", "id", "number", "expand", "default", "supports", "level", "optional", "requirements", "spellcasting", "prepared", "items"], context);
       const rule: SelectRule = { kind: "select", type: expectString(record.type, `${context}.type`) };
       setDecodedOptional(rule, record, "name", context, expectString);
       setDecodedOptional(rule, record, "id", context, expectString);
@@ -659,6 +662,7 @@ function decodeRule(value: unknown, context: string): Rule {
       setDecodedOptional(rule, record, "optional", context, expectBoolean);
       setDecodedOptional(rule, record, "requirements", context, expectString);
       setDecodedOptional(rule, record, "spellcasting", context, expectString);
+      setDecodedOptional(rule, record, "prepared", context, expectBoolean);
       setDecodedOptional(rule, record, "items", context, decodeSelectItems);
       return rule;
     }

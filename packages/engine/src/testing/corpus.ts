@@ -19,7 +19,7 @@ export const SYSTEM_ROOT = join(REPO_ROOT, "apps", "client", "public", "content"
  * content/system-elements.test.ts and the sheet counts in
  * content/sheet-grammar.test.ts.
  */
-export const CORPUS_COUNTS = { elements: 26780, sources: 138, files: 762 } as const;
+export const CORPUS_COUNTS = { elements: 27039, sources: 138, files: 762 } as const;
 
 /** The system elements plus every corpus file `includePath` admits. */
 export function buildCorpusLibrary(includePath?: (relativePath: string) => boolean): Promise<ElementLibrary> {

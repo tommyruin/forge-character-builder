@@ -87,8 +87,7 @@
     }
   },
   "toleratedEmptySelects": {
-    "ID_BACKGROUND_ACOLYTE": "the optional 'Variant Feature' select (supports Optional Background Feature) has no candidates in the shipped set; it is an optional hook for uploaded content and was empty before this change",
-    "ID_WOTC_PHB_CLASS_FEATURE_ELDRITCH_INVOCATION_BOOK_OF_ANCIENT_SECRETS": "selects spells by a 'Ritual' supports tag that no spell carries (the engine derives ritual casting from the spell's setter instead); empty before this change too"
+    "ID_BACKGROUND_ACOLYTE": "the optional 'Variant Feature' select (supports Optional Background Feature) has no candidates in the shipped set; it is an optional hook for uploaded content and was empty before this change"
   },
   "unmappedChapters": {
     "deities": "generated from the document's pantheon tables into the deities file; the corpus pantheon is not SRD content"

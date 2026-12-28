@@ -285,7 +285,7 @@ describe("the multiclass-capable rogue build (structural, checksum/rndhp masked)
     expect(treeSeq(twin.elements, "Background")).toEqual(actualTree);
     expect([...sumIds(state)].sort()).toEqual([...sumIds(twin)].sort());
 
-    expect(state.sum.elementCount).toBe(78);
+    expect(state.sum.elementCount).toBe(79);
     expect(state.levelCount).toBe(5);
     expect(state.registeredCount).toBe(12);
 
@@ -296,7 +296,7 @@ describe("the multiclass-capable rogue build (structural, checksum/rndhp masked)
     expect(() => parseDnd5e(xml)).not.toThrow();
     const reimported = service.importCharacterXml("BillyGateRe", xml);
     expect(treeSeq(reimported.elements, "Background")).toEqual(actualTree);
-    expect(reimported.sum.elementCount).toBe(78);
+    expect(reimported.sum.elementCount).toBe(79);
     expect(reimported.level).toBe(5);
   });
 
@@ -451,7 +451,7 @@ describe("delevel and undo", () => {
     const after = service.getCharacter("BillyGate");
     expect(after.level).toBe(4);
     expect(after.levelCount).toBe(4);
-    expect(after.sum.elementCount).toBe(76);
+    expect(after.sum.elementCount).toBe(77);
     expect(treeSeq(after.elements)).toEqual(
       without(before, ["ID_LEVEL_5", "ID_WOTC_PHB_CLASS_FEATURE_ROGUE_UNCANNY_DODGE"]),
     );
@@ -470,7 +470,7 @@ describe("delevel and undo", () => {
     expect(afterUndo.levelCount).toBe(5);
     expect(treeSeq(afterUndo.elements)).toEqual(before);
     expect([...sumIds(afterUndo)].sort()).toEqual([...beforeSum].sort());
-    expect(afterUndo.sum.elementCount).toBe(78);
+    expect(afterUndo.sum.elementCount).toBe(79);
     expect(service.getProgression("BillyGate").canUndoDelevel).toBe(false);
   });
 
@@ -503,7 +503,7 @@ describe("delevel and undo", () => {
     expect(restored.character.level).toBe(3);
     const afterUndo = service.getCharacter("BillyGate");
     expect(treeSeq(afterUndo.elements)).toEqual(beforeThird);
-    expect(afterUndo.sum.elementCount).toBe(74);
+    expect(afterUndo.sum.elementCount).toBe(75);
     expect(service.getProgression("BillyGate").canUndoDelevel).toBe(false);
   });
 

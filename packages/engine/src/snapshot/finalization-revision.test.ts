@@ -2,12 +2,13 @@
  * Fast Start snapshots persist the FINALIZED library, so any change to what
  * the library build produces (parsing, proxies, normalization, generated
  * elements, ruleset classification) is invisible to users with a stored
- * snapshot unless PARSER_VERSION is bumped alongside it.
+ * snapshot unless the version is bumped alongside it.
  *
  * This pin fails whenever the finalized output changes without a version
- * bump. On failure: bump PARSER_VERSION in codec.ts AND the client's
- * FAST_START_PARSER_REVISION in apps/client/src/transport/fastStartSnapshot.js,
- * then re-pin both values here.
+ * bump. On failure: bump SNAPSHOT_PARSER_VERSION in packages/api/src/identities.ts,
+ * which the engine and the client both read, then re-pin both values here. The
+ * public elements repository is in the digest too, so a newer copy of it
+ * changes the digest alone.
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -27,7 +28,7 @@ describe("finalization revision tripwire", () => {
   it("pins the finalized-library digest to the snapshot parser version", async () => {
     const digest = await contentLibraryDigest(serializeContentLibrary(library));
     expect(`${PARSER_VERSION}:${digest}`).toBe(
-      "13:b16aebd72739b31f26f3a69ec72499c836b3566521d537bf88f119364af8d39f",
+      "14:67cacbef9d724bb2ad0c883b762b57fe343a1c051c774271d107c891cdf02579",
     );
   });
 });

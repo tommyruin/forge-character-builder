@@ -148,6 +148,7 @@ export function ownKnownSpells(library: ElementLibrary, caster: MagicCasterBlock
  *   child of the granting node. Registration is where `grantEligible()`
  *   applied the rule's `level=` and `<requirements>` gates, so reading it back
  *   honours a `level="5"` grant (the Draconic Sorcerer's Fear) for free.
+ * - The spells picked in a choice carrying `prepared="true"`.
  *
  * The XML `always-prepared` attribute is NOT read (captured: stale fixture
  * attributes project false when no grant backs them).
@@ -176,6 +177,12 @@ function activeClassSpellGrants(state: CharacterState, library: ElementLibrary):
       if (element !== undefined) {
         const registeredChildren = new Set(registered.children.map((child) => child.id));
         for (const rule of element.rules) {
+          if (rule.kind === "select" && rule.type === "Spell" && rule.prepared === true && rule.spellcasting !== undefined) {
+            for (const pick of registered.children) {
+              if (pick.type !== "Spell" || pick.name !== rule.name || !pick.registered) continue;
+              grants.push({ element, casterName: rule.spellcasting, spellId: pick.registered });
+            }
+          }
           if (rule.kind !== "grant" || rule.type !== "Spell" || rule.id === undefined) continue;
           if (rule.prepared !== true && !registeredChildren.has(rule.id)) continue;
           const casterName = rule.spellcasting;

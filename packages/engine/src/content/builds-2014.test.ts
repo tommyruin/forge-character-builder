@@ -20,21 +20,10 @@ function faults(library: ElementLibrary): string[] {
   return [...found].sort();
 }
 
-/** Faults of ours, to be fixed. */
-const KNOWN: readonly string[] = [
-  "nothing to choose | ID_WOTC_ARCHETYPEFEATURE_RANGER_RANGERS_COMPANION | Companion | Ranger’s Companion",
-  "nothing to choose | ID_WOTC_FTOD_ARCHETYPE_FEATURE_DRAKEWARDEN_DRAKE_COMPANION | Companion | Drake Companion",
-  "nothing to choose | ID_WOTC_UA20220523_ARCHETYPE_FEATURE_CIRCLE_OF_THE_PRIMEVAL_PRIMEVAL_COMPANION | Companion | Primeval Companion",
-  "unfinished text | playSheet | {{charisma:modifier}}",
-  "unfinished text | playSheet | {{lingering magic:amount}}",
-  "unfinished text | spellcasting | {{charisma:modifier}}",
-  "unfinished text | spellcasting | {{lingering magic:amount}}",
-];
-
 it("builds them all from the bundled content", async () => {
   expect(faults(await shippedLibrary())).toEqual([]);
 }, 120_000);
 
 it("builds them all after an import", async () => {
-  expect(faults(await importedLibrary())).toEqual(KNOWN);
+  expect(faults(await importedLibrary())).toEqual([]);
 }, 120_000);

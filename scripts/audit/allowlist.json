@@ -17,11 +17,6 @@
       "reason": "asserts the exporter header round-trips byte-exact"
     },
     {
-      "path": "packages/engine/src/content/proxies.ts",
-      "pattern": "Aurora Legacy Essentials",
-      "reason": "content-source display name whose proxy prefix is baked into element ids"
-    },
-    {
       "path": "packages/engine/src/worker-handlers.test.ts",
       "pattern": "ID_SOURCE_AURORA_LEGACY_ESSENTIALS",
       "reason": "element id from the corpus"

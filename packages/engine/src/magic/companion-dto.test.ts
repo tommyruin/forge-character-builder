@@ -136,6 +136,8 @@ const CONTENT_XML = `<elements>
   ${seedBeast("SERVANT", "-", "15", "", `
       <stat name="companion:proficiency" value="proficiency" bonus="base" />
       <stat name="companion:perception:proficiency" value="companion:proficiency" bonus="base" />`)}
+  ${seedBeast("SWIMMER", "0", "10", "", `
+      <stat name="companion:speed" value="swim 40" bonus="base" />`).replace("30 ft.", "swim 40 ft.")}
   ${seedBeast("SENSES_BOND", "\u2014", "14", `<set name="senses">Darkvision 60 ft.; Passive Perception 12</set>`, `
       <stat name="companion:proficiency" value="proficiency" bonus="base" />
       <stat name="companion:proficiency" value="-2" bonus="base companion PB removal" />
@@ -217,6 +219,12 @@ describe("companion DTO", () => {
     expect(companion!.maxHp).toBe(0);
     // The block's Dex 12.
     expect(companion!.initiative).toBe(1);
+  });
+
+  it("reads the speed of a creature that only swims", () => {
+    const { companion } = seededCompanion("SWIMMER", 1);
+    expect(companion.speed).toBe(0);
+    expect(companion.speedSwim).toBe(40);
   });
 });
 

@@ -21,7 +21,7 @@ import { type ElementLibrary } from "../content/library.js";
 import { CharacterService } from "../character/service.js";
 import { type CharacterState, type RegisteredElement } from "../character/state.js";
 import { computeInlineValues, computeStatistics } from "./calculator.js";
-import { substitute } from "../sheet/model.js";
+import { fillPlaceholders } from "./placeholders.js";
 import { reconcileRegistrationRules } from "../selection/reconcile-rules.js";
 import { pendingSelectionRules, selectionOptions } from "../selection/selection.js";
 import { buildCorpusLibrary } from "../testing/corpus.js";
@@ -96,7 +96,7 @@ describe("dragonborn draconic ancestry", () => {
     const values = computeStatistics(state, library);
     const inline = computeInlineValues(state, library);
     expect(inline["draconic-ancestry"]).toBe("Black");
-    expect(substitute(BREATH_SHEET_TEXT, values, inline)).toBe(
+    expect(fillPlaceholders(BREATH_SHEET_TEXT, values, inline)).toBe(
       "Exhale destructive energy. Your breath weapon does 2d6 Acid damage in a 5 by 30 ft. line (Dex. save)  DC 12",
     );
   });

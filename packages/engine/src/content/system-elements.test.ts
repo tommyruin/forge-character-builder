@@ -25,7 +25,7 @@ const PINNED_TYPE_COUNTS: Record<string, number> = {
   Grants: 1131,
   "Class Feature": 1269,
   "Racial Trait": 998,
-  Item: 14461,
+  Item: 14720,
   "Feat Feature": 381,
   Feat: 320,
   Deity: 296,

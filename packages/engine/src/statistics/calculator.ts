@@ -409,41 +409,33 @@ function equippedInfo(state: CharacterState, library: ElementLibrary): EquippedI
   return info;
 }
 
-/** Equipment condition of a stat rule ("[armor:any]", "![armor:heavy]", ...). */
+/** Equipment condition of a stat rule ("[armor:any]", "!([armor:heavy]||[shield:any])", ...). */
 function equipmentMatches(equipped: string, info: EquippedInfo, library: ElementLibrary): boolean {
-  for (const clause of equipped.split(",")) {
-    const text = clause.trim();
-    if (text === "") continue;
-    const negated = text.startsWith("!");
-    const inner = negated ? text.slice(1) : text;
-    const match = /^\[([a-z -]+):([a-z -]+)\]$/.exec(inner);
-    if (!match) return false;
-    const slot = match[1]!.trim();
-    const value = match[2]!.trim();
-    let ok = false;
-    switch (slot) {
-      case "armor":
-        ok = value === "any" ? info.armor !== "none" : info.armor === value;
-        break;
-      case "shield":
-        ok = value === "any" ? info.hasShield : value === "none" ? !info.hasShield : false;
-        break;
-      case "primary":
-        ok = value === "any" ? info.primary.length > 0 : value === "none" ? info.primary.length === 0 : info.primary.some((id) => weaponMatches(id, value, library));
-        break;
-      case "secondary":
-        ok = value === "any" ? info.secondary.length > 0 : value === "none" ? info.secondary.length === 0 : info.secondary.some((id) => weaponMatches(id, value, library));
-        break;
-      default:
-        return false;
-    }
-    if (negated ? ok : !ok) return false;
-  }
-  return true;
+  const holds = (held: readonly string[], kind: string): boolean =>
+    kind === "any" ? held.length > 0 : kind === "none" ? held.length === 0 : held.some((id) => weaponMatches(id, kind, library));
+  return evaluateRequirements(equipped, {
+    hasElement: () => false,
+    ability: () => Number.NaN,
+    level: 0,
+    worn: (slot, kind) => {
+      switch (slot) {
+        case "armor":
+          return kind === "any" ? info.armor !== "none" : info.armor === kind;
+        case "shield":
+          return kind === "any" ? info.hasShield : kind === "none" && !info.hasShield;
+        case "primary":
+          return holds(info.primary, kind);
+        case "secondary":
+          return holds(info.secondary, kind);
+        default:
+          throw new Error(`unknown slot '${slot}'`);
+      }
+    },
+  });
 }
 
 function weaponMatches(id: string, value: string, library: ElementLibrary): boolean {
-  const element = library.byId.get(id);
+  const element = elementById(library, id);
   if (!element) return false;
   const idLower = id.toLowerCase();
   switch (value) {
@@ -529,7 +521,7 @@ function treeClassContexts(state: CharacterState): Map<string, number> {
 export function validTreeIds(state: CharacterState, library: ElementLibrary): Set<string> {
   const valid = new Set<string>();
   const resolves = (id: string): boolean =>
-    library.byId.has(id) || ENGINE_INTERNAL_ELEMENTS.has(id) || classElementForMulticlass(library, id) !== undefined;
+    elementById(library, id) !== undefined || ENGINE_INTERNAL_ELEMENTS.has(id) || classElementForMulticlass(library, id) !== undefined;
   const walk = (nodes: RegisteredElement[], parentValid: boolean): void => {
     for (const node of nodes) {
       const wrapperValid = (node.registered ?? "") === "" || resolves(node.registered!);
@@ -1419,7 +1411,7 @@ export function computeStatistics(
     // An attack links to every weapon it references: by item
     // identifier, by exact name, and (for re-added items) by shared words.
     const byIdentifier = state.items.find((item) => item.identifier === attack.identifier);
-    addWeapon(byIdentifier ? library.byId.get(byIdentifier.itemId) : undefined);
+    addWeapon(byIdentifier ? elementById(library, byIdentifier.itemId) : undefined);
     // The identifier names the one item the attack is for; a name only stands in
     // when it does not, and then every item carrying it counts (two editions'
     // Longswords share a name), never just the first.
@@ -1427,14 +1419,14 @@ export function computeStatistics(
     const byName = byIdentifier?.name.toLowerCase() === attackName
       ? [byIdentifier]
       : state.items.filter((item) => item.name.toLowerCase() === attackName);
-    for (const item of byName) addWeapon(library.byId.get(item.itemId));
+    for (const item of byName) addWeapon(elementById(library, item.itemId));
     if (byName.length === 0) {
       const attackWords = new Set(attackName.split(/[^a-z]+/).filter((w) => w.length > 2));
       const shared = state.items.find((item) => {
         const words = item.name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2);
         return words.some((word) => attackWords.has(word));
       });
-      addWeapon(shared ? library.byId.get(shared.itemId) : undefined);
+      addWeapon(shared ? elementById(library, shared.itemId) : undefined);
     }
   }
   for (const name of weaponNames) {

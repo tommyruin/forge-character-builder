@@ -8,6 +8,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ElementLibrary } from "../content/library.js";
 import { CharacterService } from "./service.js";
+import { buildCharacterSheetModel } from "../sheet/model.js";
 import { buildCorpusLibrary } from "../testing/corpus.js";
 
 
@@ -35,6 +36,26 @@ describe("legacy item id migration", () => {
     expect(detail.loadIssues.filter((issue) => issue.kind === "equipmentMissing")).toEqual([]);
     const attacks = reload.getAttacks("LEG2");
     expect(attacks.some((row) => row.name === "Longsword" && row.damage.includes("slashing"))).toBe(true);
+  });
+
+  it("shows the same item on the sheet, the play tab and in the details", () => {
+    const service = new CharacterService(undefined, library);
+    service.createCharacter("NOW");
+    const item = service.addItem("NOW", { itemId: ID_LONGSWORD, amount: 1, baseElementId: null }).items[0]!;
+    service.equipItem("NOW", item.identifier, item.equipLocations[0]!);
+    const saved = service.exportCharacterXml("NOW");
+    const pages = (xml: string): unknown => {
+      const opened = new CharacterService(undefined, library);
+      opened.importCharacterXml("SAME", xml);
+      const shown = JSON.stringify([
+        buildCharacterSheetModel(opened.getCharacter("SAME"), library, { mode: "full" }),
+        opened.getPlaySheet("SAME"),
+        opened.getCharacterDetail("SAME"),
+      ]);
+      // Opening a file gives some of its parts a new random identifier.
+      return JSON.parse(shown.replaceAll(ID_LEGACY_LONGSWORD, ID_LONGSWORD).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "random"));
+    };
+    expect(pages(saved.replaceAll(ID_LONGSWORD, ID_LEGACY_LONGSWORD))).toEqual(pages(saved));
   });
 
   it("keeps a legacy id that still exists in the library untouched", () => {

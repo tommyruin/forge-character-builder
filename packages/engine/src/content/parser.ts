@@ -92,6 +92,8 @@ export interface SelectRule {
   requirements?: string;
   /** The spellcasting list name for $(spellcasting:list) expansions. */
   spellcasting?: string;
+  /** `prepared="true"`: the spells picked are always prepared for that caster. */
+  prepared?: boolean;
   /** Inline choices carried by `<select type="List">` rules. */
   items?: SelectListItem[];
 }
@@ -286,11 +288,12 @@ export type UnreadContentListener = (found: UnreadContent) => void;
 export const READ_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   grant: new Set(["type", "name", "id", "level", "supports", "requirements", "prepared", "spellcasting", "condition"]),
   stat: new Set([
-    "name", "value", "maximum", "bonus", "group", "requirements", "entry", "type", "level", "equipped", "alt", "inline",
-    "condition",
+    "name", "value", "maximum", "max", "bonus", "group", "requirements", "entry", "type", "level", "equipped", "alt",
+    "inline", "condition",
   ]),
   select: new Set([
     "type", "name", "id", "number", "expand", "default", "supports", "level", "optional", "requirements", "spellcasting",
+    "prepared",
   ]),
   append: new Set(["type", "name", "id", "level", "supports"]),
   require: new Set(["type", "name", "id", "level", "supports"]),
@@ -358,15 +361,34 @@ function booleanAttr(node: XmlNode, name: string): boolean | undefined {
   return value.trim().toLowerCase() === "true";
 }
 
+/** An element type, whose words the content writes with a capital: a grant of a "spell" is one of a "Spell". */
+function elementType(type: string | undefined): string | undefined {
+  return type?.replace(/(^|\s)[a-z]/g, (first) => first.toUpperCase());
+}
+
+/**
+ * A statistic's name. An ability has one spelling, all in lower case, so a
+ * capital there would raise a statistic that nothing reads. Other names keep
+ * their capitals: some hold an element's id, and some are a title.
+ */
+function statName(name: string): string {
+  return name.replace(/^(?:strength|dexterity|constitution|intelligence|wisdom|charisma)(?=$|:)/i, (ability) => ability.toLowerCase());
+}
+
+/** What a grant gives. Older files write the id as the name. */
+function grantTarget(node: XmlNode): Pick<GrantRule, "name" | "id"> {
+  const { name, id } = node.attrs;
+  return id === undefined && name?.trim().startsWith("ID_") ? { id: name.trim() } : { name, id };
+}
+
 function parseRule(node: XmlNode): Rule {
   const kind = node.name;
   switch (kind) {
     case "grant":
       return {
         kind,
-        type: node.attrs.type,
-        name: node.attrs.name,
-        id: node.attrs.id,
+        type: elementType(node.attrs.type),
+        ...grantTarget(node),
         level: numberAttr(node, "level"),
         supports: node.attrs.supports,
         requirements: node.attrs.requirements,
@@ -375,12 +397,13 @@ function parseRule(node: XmlNode): Rule {
         // Present only when written, so content without it parses exactly as before.
         ...(node.attrs.condition !== undefined && node.attrs.condition.trim() !== "" ? { condition: node.attrs.condition } : {}),
       };
-    case "stat":
+    case "stat": {
+      const maximum = node.attrs.maximum ?? node.attrs.max;
       return {
         kind,
-        name: node.attrs.name ?? "",
+        name: statName(node.attrs.name ?? ""),
         value: node.attrs.value,
-        ...(node.attrs.maximum !== undefined && node.attrs.maximum.trim() !== "" ? { maximum: node.attrs.maximum } : {}),
+        ...(maximum !== undefined && maximum.trim() !== "" ? { maximum } : {}),
         bonus: node.attrs.bonus,
         group: node.attrs.group,
         requirements: node.attrs.requirements,
@@ -392,6 +415,7 @@ function parseRule(node: XmlNode): Rule {
         inline: booleanAttr(node, "inline"),
         condition: node.attrs.condition,
       };
+    }
     case "select":
       {
         const items = childElements(node, "item")
@@ -399,7 +423,7 @@ function parseRule(node: XmlNode): Rule {
           .filter((item) => item.id !== "");
         return {
         kind,
-        type: node.attrs.type ?? "",
+        type: elementType(node.attrs.type) ?? "",
         name: node.attrs.name,
         id: node.attrs.id,
         number: numberAttr(node, "number"),
@@ -410,6 +434,7 @@ function parseRule(node: XmlNode): Rule {
         optional: booleanAttr(node, "optional"),
         requirements: node.attrs.requirements,
         spellcasting: node.attrs.spellcasting,
+        prepared: booleanAttr(node, "prepared"),
         ...(items.length > 0 ? { items } : {}),
         };
       }
@@ -434,6 +459,43 @@ function parseRule(node: XmlNode): Rule {
     default:
       return { kind: "other", name: kind, attrs: { ...node.attrs } };
   }
+}
+
+/** The `<set>` rows of a setters block. */
+function parseSetters(node: XmlNode): Setter[] {
+  return childElements(node, "set").map((setNode) => {
+    const { name, value: _value, ...extra } = setNode.attrs;
+    const attrs = Object.entries(extra);
+    return { name: name ?? "", value: textContent(setNode), ...(attrs.length > 0 ? { attrs: Object.fromEntries(attrs) } : {}) };
+  });
+}
+
+/**
+ * The descriptions of a `<sheet>` block. One without the tag for them holds
+ * its text directly, in paragraphs or as it stands.
+ */
+function parseSheetDescriptions(
+  sheet: XmlNode,
+  onUnread: UnreadContentListener | undefined,
+  identity: ElementIdentity,
+): SheetDescription[] {
+  const isDescription = (tag: string): boolean => tag === "description" || tag === "descr";
+  const written = childElements(sheet).filter((child) => isDescription(child.name));
+  if (written.length === 0) {
+    const text = textContent(sheet);
+    return text === "" ? [] : [{ descriptionXml: serializeXmlChildren(sheet), text }];
+  }
+  reportTags(sheet, isDescription, onUnread, identity);
+  return written.map((node) => {
+    reportAttributes(node, "sheet/description", onUnread, identity);
+    return {
+      level: numberAttr(node, "level"),
+      usage: node.attrs.usage,
+      action: node.attrs.action,
+      descriptionXml: serializeXmlChildren(node),
+      text: textContent(node),
+    };
+  });
 }
 
 export function parseElement(node: XmlNode, declaredBy: string, onUnread?: UnreadContentListener): ParsedElement {
@@ -515,18 +577,7 @@ export function parseElement(node: XmlNode, declaredBy: string, onUnread?: Unrea
       }
       case "sheet": {
         reportAttributes(child, "sheet", onUnread, identity);
-        reportTags(child, (tag) => tag === "description", onUnread, identity);
-        const descriptions: SheetDescription[] = [];
-        for (const descriptionNode of childElements(child, "description")) {
-          reportAttributes(descriptionNode, "sheet/description", onUnread, identity);
-          descriptions.push({
-            level: numberAttr(descriptionNode, "level"),
-            usage: descriptionNode.attrs.usage,
-            action: descriptionNode.attrs.action,
-            descriptionXml: serializeXmlChildren(descriptionNode),
-            text: textContent(descriptionNode),
-          });
-        }
+        const descriptions = parseSheetDescriptions(child, onUnread, identity);
         const displayAttr = child.attrs.display;
         sheets.push({
           display: displayAttr === undefined ? undefined : displayAttr.trim().toLowerCase() === "true",
@@ -539,24 +590,17 @@ export function parseElement(node: XmlNode, declaredBy: string, onUnread?: Unrea
         break;
       }
       case "setters":
-        for (const setNode of childElements(child, "set")) {
-          const { name, value: _value, ...extra } = setNode.attrs;
-          const setter: Setter = {
-            name: name ?? "",
-            value: textContent(setNode),
-          };
-          const extras = Object.entries(extra);
-          if (extras.length > 0) setter.attrs = Object.fromEntries(extras);
-          setters.push(setter);
-        }
+      case "setter":
+        setters.push(...parseSetters(child));
         break;
       case "supports": {
         // The corpus spells support tags either as child elements with
         // id/type attributes or as comma-separated text ("Dwarf", or
-        // "Light Armor, ID_INTERNAL_ARMOR_GROUP_LIGHT").
+        // "Light Armor, ID_INTERNAL_ARMOR_GROUP_LIGHT"). A pipe between two
+        // tags belongs to a choice's filter; here it can only part them too.
         const childTags = childElements(child);
         if (childTags.length === 0) {
-          for (const tag of textContent(child).split(",")) {
+          for (const tag of textContent(child).split(/,|\|\|/)) {
             const trimmed = tag.trim();
             if (trimmed !== "") supports.push(trimmed);
           }
@@ -624,16 +668,8 @@ function parseMulticlass(
         requirements = textContent(child) || child.attrs.id || child.attrs.name;
         break;
       case "setters":
-        for (const setNode of childElements(child, "set")) {
-          const { name, value: _value, ...extra } = setNode.attrs;
-          const setter: Setter = {
-            name: name ?? "",
-            value: textContent(setNode),
-          };
-          const extras = Object.entries(extra);
-          if (extras.length > 0) setter.attrs = Object.fromEntries(extras);
-          setters.push(setter);
-        }
+      case "setter":
+        setters.push(...parseSetters(child));
         break;
       case "rules":
         rules.push(...parseRules(child, onUnread, identity));

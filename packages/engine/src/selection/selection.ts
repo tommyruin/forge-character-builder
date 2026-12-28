@@ -87,6 +87,9 @@ export type TreeNode =
       children?: TreeNode[];
     };
 
+/** A choice's place in the tree, filled or waiting. */
+export type WrapperNode = TreeNode & { kind: "wrapper" };
+
 export interface RegistrationContext extends RequirementContext {
   registered: Set<string>;
   /** Running list of ids registered by the current registration call. */
@@ -915,24 +918,30 @@ function maxSpellSlotLevel(state: CharacterState, casterName: string): number {
 }
 
 /**
+ * The facts about an element that a filter may name and the content writes as
+ * settings, not as tags: a spell's level and school and whether it is a ritual,
+ * and a creature's type ("Fiend (Devil)" is a Fiend), size and challenge.
+ */
+function factTags(candidate: ParsedElement): string[] {
+  const read = (name: string): string => candidate.setters.find((setter) => setter.name === name)?.value.trim() ?? "";
+  const facts = [read("level"), read("school")];
+  if (candidate.identity.type === "Spell" && read("isRitual").toLowerCase() === "true") facts.push("Ritual");
+  if (candidate.identity.type === "Companion") facts.push(read("type").replace(/\s*\(.*$/, ""), read("size"), read("challenge"));
+  return facts.filter((fact) => fact !== "");
+}
+
+/**
  * Select-supports matching: the corpus encodes AND with "," (or "&"), OR with
  * "|" runs, and groups sub-expressions with parentheses (an expanded spell
  * list reads "Wizard,(Enchantment||Illusion)"). A bare tag tests membership
  * in the candidate's tag set; "!" negates. The candidate's tag set is its
  * <supports> list plus its own id (proficiency selections name candidates
- * by id), its level setter value (selects carry numeric level tags such
- * as the cantrip level "0"), and its school setter value.
+ * by id) and the facts its settings hold.
  */
 export function matchesSupports(selectSupports: string, candidate: ParsedElement): boolean {
   const have = new Set(candidate.supports.map((tag) => tag.trim()));
   have.add(candidate.identity.id);
-  const level = candidate.setters.find((setter) => setter.name === "level")?.value;
-  if (level !== undefined) have.add(level.trim());
-  // Spells carry their school as a setter, not a supports tag, while the
-  // school-restricted selects (an evoker's Evocation Savant) name the school
-  // in their supports expression.
-  const school = candidate.setters.find((setter) => setter.name === "school")?.value;
-  if (school !== undefined && school.trim() !== "") have.add(school.trim());
+  for (const fact of factTags(candidate)) have.add(fact);
   return evaluateSupportsExpression(selectSupports, have);
 }
 
@@ -1488,6 +1497,34 @@ export function orderSumEntries(
 }
 
 /**
+ * Registers the companion a new choice starts with, where its rule names one.
+ * Reference-pinned: a Companion select with a default auto-registers it as
+ * soon as the rule becomes available (the Battle Smith's Steel Defender).
+ */
+export function registerDefaultCompanion(
+  wrapper: WrapperNode,
+  select: SelectRule,
+  library: ElementLibrary,
+  state: CharacterState,
+  ctx: RegistrationContext,
+  visited: Set<string>,
+): void {
+  if (select.type !== "Companion" || select.default === undefined) return;
+  const companion = library.byId.get(select.default);
+  if (companion === undefined || companion.identity.type !== select.type) return;
+  const { id, source } = companion.identity;
+  if (!evaluateRequirements(companion.requirements, ctx) || ctx.hasElement(id)) return;
+  if (isSourceRestricted(state, library, source)) return;
+  if (state.rulesetMode === "2014" && rulesetOf(library, id) === "2024") return;
+  if (state.rulesetMode === "2024" && rulesetOf(library, id) === "2014") return;
+  if (select.supports !== undefined && !matchesSupports(select.supports, companion)) return;
+  const registered = registerElement(companion, library, state, ctx, visited);
+  if (registered === null) return;
+  wrapper.registered = id;
+  wrapper.children = registered;
+}
+
+/**
  * Registers the element and its subtree: nested corpus children first, then
  * select rules (spawning pending wrappers), then grant rules (recursively
  * registering elements), cycle-guarded and de-duplicated. Returns null when
@@ -1525,7 +1562,7 @@ export function registerElement(
   for (const select of selects) {
     const count = select.number ?? 1;
     for (let i = 1; i <= count; i++) {
-      const wrapper: TreeNode = {
+      const wrapper: WrapperNode = {
         kind: "wrapper",
         type: select.type,
         name: select.name ?? select.type,
@@ -1534,28 +1571,7 @@ export function registerElement(
         checksum: selectionRuleChecksum(element.identity.id, select, i),
         isList: select.type === "List",
       };
-      // Reference-pinned: a Companion select with a default auto-registers it as
-      // soon as the rule becomes available (the Battle Smith's Steel Defender).
-      if (i === 1 && select.type === "Companion" && select.default !== undefined) {
-        const defaultElement = library.byId.get(select.default);
-        if (defaultElement !== undefined && defaultElement.identity.type === select.type) {
-          const eligible =
-            evaluateRequirements(defaultElement.requirements, ctx) &&
-            !ctx.hasElement(defaultElement.identity.id) &&
-            !isSourceRestricted(state, library, defaultElement.identity.source) &&
-            (state.rulesetMode !== "2014" || rulesetOf(library, defaultElement.identity.id) !== "2024") &&
-            (state.rulesetMode !== "2024" || rulesetOf(library, defaultElement.identity.id) !== "2014") &&
-            (select.supports === undefined ||
-              matchesSupports(select.supports, defaultElement));
-          if (eligible) {
-            const registered = registerElement(defaultElement, library, state, ctx, visited);
-            if (registered !== null) {
-              wrapper.registered = select.default;
-              wrapper.children = registered;
-            }
-          }
-        }
-      }
+      if (i === 1) registerDefaultCompanion(wrapper, select, library, state, ctx, visited);
       nodes.push(wrapper);
     }
   }

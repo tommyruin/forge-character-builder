@@ -212,6 +212,9 @@ export function buildCompanionDto(
 
   const statAc = statistics["companion:ac"] ?? 0;
   const statSpeed = statistics["companion:speed"] ?? 0;
+  // A creature that only swims has "swim 40 ft." and no statistic to match.
+  const speedBy = (mode: string): number =>
+    statistics[`companion:speed:${mode}`] || Number(new RegExp(`\\b${mode} (\\d+)`, "i").exec(speedText)?.[1] ?? 0);
 
   return {
     elementId: element.id,
@@ -232,10 +235,10 @@ export function buildCompanionDto(
       (statistics["companion:initiative"] ?? 0) +
       (statistics["companion:initiative:misc"] ?? 0),
     speed: statSpeed > 0 ? statSpeed : leadingNumber(speedText),
-    speedFly: statistics["companion:speed:fly"] ?? 0,
-    speedClimb: statistics["companion:speed:climb"] ?? 0,
-    speedSwim: statistics["companion:speed:swim"] ?? 0,
-    speedBurrow: statistics["companion:speed:burrow"] ?? 0,
+    speedFly: speedBy("fly"),
+    speedClimb: speedBy("climb"),
+    speedSwim: speedBy("swim"),
+    speedBurrow: speedBy("burrow"),
     speedText,
     attackBonus: statistics["companion:attack"] ?? 0,
     damageBonus: statistics["companion:damage"] ?? 0,

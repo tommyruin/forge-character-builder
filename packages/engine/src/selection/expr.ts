@@ -14,8 +14,10 @@
  * with more segments split on the last colon into a stat path and a minimum
  * (`[innate speed:climb:1]`), resolved through the context's `ability()` —
  * contexts back unknown names with the computed statistics, and a name that
- * resolves nowhere evaluates to false. Malformed input never throws; any
- * parse failure yields false.
+ * resolves nowhere evaluates to false. One that ends in a word asks about
+ * what is worn or held (`[armor:heavy]`, `[primary:versatile]`): the grammar
+ * of a stat rule's `equipped` condition is this one too. Malformed input never
+ * throws; any parse failure yields false.
  */
 
 export interface RequirementContext {
@@ -26,6 +28,8 @@ export interface RequirementContext {
   level: number;
   /** Levels gained in the class with the given (lowercased) name (`[level:wizard:1]`). */
   classLevel?(name: string): number;
+  /** Whether what is worn or held in the slot is of the given kind (`[armor:heavy]`). */
+  worn?(slot: string, kind: string): boolean;
 }
 
 const isIdentChar = (code: number): boolean =>
@@ -236,7 +240,7 @@ class Parser {
     const name = parts.slice(0, -1).join(":");
     if (name === "type" && parts.length === 2) return this.ctx.hasType?.(parts[1]!) ?? false;
     const minimum = Number(parts[parts.length - 1]);
-    if (Number.isNaN(minimum)) return false;
+    if (Number.isNaN(minimum)) return this.ctx.worn?.(name, parts[parts.length - 1]!) ?? false;
     if (name === "level" || name === "character") return this.ctx.level >= minimum;
     if (name.startsWith("level:")) {
       const className = name.slice("level:".length).toLowerCase();

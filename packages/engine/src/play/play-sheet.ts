@@ -26,7 +26,7 @@ import type {
 import type { AttackRoll, AttackRollRow } from "../attacks/attacks.js";
 import { attackRollFromText, parseDamageText } from "../attacks/attacks.js";
 import type { CharacterState } from "../character/state.js";
-import type { ElementLibrary } from "../content/library.js";
+import { elementById, type ElementLibrary } from "../content/library.js";
 import type { InventoryDto } from "../inventory/inventory.js";
 import { parseSpellSave, type MagicAttackSpellOptionDto } from "../magic/reconcile.js";
 import { AT_WILL_USAGE } from "../magic/feature-casters.js";
@@ -457,7 +457,7 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
 function itemActions(input: PlaySheetInput): PlayActionSpec[] {
   const out: PlayActionSpec[] = [];
   for (const item of input.inventory.items) {
-    const element = input.library.byId.get(item.displayElementId);
+    const element = elementById(input.library, item.displayElementId);
     const id = `item:${item.identifier}`;
     const use = itemUse(element, item.category, input.statistics, `${id}:roll`);
     if (use === null) continue;
