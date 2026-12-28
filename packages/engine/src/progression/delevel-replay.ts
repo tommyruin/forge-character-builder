@@ -12,8 +12,7 @@
 import type { CharacterState, LevelHistoryEntry, RegisteredElement } from "../character/state.js";
 import type { ElementLibrary } from "../content/library.js";
 import { engineError } from "../errors.js";
-import { pendingSelectionRules, selectionOptions, type SelectionRule } from "../selection/selection.js";
-import { classElementForMulticlass } from "./leveling.js";
+import { classElementForMulticlass, pendingSelectionRules, selectionOptions, type SelectionRule } from "../selection/selection.js";
 
 /** Restoring one choice can create the rule another one needs, so restore repeats. */
 const MAX_RESTORE_PASSES = 20;
@@ -168,6 +167,36 @@ export function restoreSelections(
     if (!progressed) break;
   }
   return outstanding;
+}
+
+/**
+ * Makes the choices of a second class again after it moved to its version in
+ * the other rules, where the same choice often has another name (Arcane
+ * Tradition, Wizard Subclass) and other slots. Each goes to the first open
+ * choice of its type in that class that offers it, one of the same name before
+ * any other. Returns the choices that found no place.
+ */
+export function carrySelections(
+  choices: WrapperSnapshot[],
+  library: ElementLibrary,
+  getState: () => CharacterState,
+  setSelection: (ruleIdentifier: string, selectionId: string) => void,
+): WrapperSnapshot[] {
+  for (let left = choices; ; ) {
+    const missed = left.filter((choice) => {
+      const state = getState();
+      const rule = pendingSelectionRules(state)
+        .filter(({ type, path }) => type === choice.type && path[0] === choice.path[0] && path[1] === choice.path[1])
+        .sort((a, b) => Number(b.name === choice.name) - Number(a.name === choice.name))
+        .find((candidate) => selectionOptions(state, library, candidate).some((option) => option.id === choice.registered));
+      if (rule === undefined) return true;
+      setSelection(rule.identifier, choice.registered);
+      return false;
+    });
+    // A choice can open the one the next belongs to, so go on while any lands.
+    if (missed.length === left.length) return missed;
+    left = missed;
+  }
 }
 
 /** The pending rules standing for choices the replay could not restore. */

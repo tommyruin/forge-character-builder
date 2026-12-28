@@ -14,6 +14,7 @@ import { characterPackOwners } from "../content/character-packs.js";
 import { allowsDuplicate, type ElementLibrary } from "../content/library.js";
 import type { ParsedElement } from "../content/parser.js";
 import type { CharacterState } from "../character/state.js";
+import { planSumAppendEdits, planSumReplaceEdits } from "../progression/leveling.js";
 import { buildSectionOfType, contentOrigin } from "../custom/placement.js";
 import {
   attrValueRange,
@@ -72,34 +73,6 @@ function removeNodeEdit(raw: string, node: Dnd5eNode): RawEdit {
   if (start > 0 && raw[start - 1] === "\n") start -= 1;
   if (start > 0 && raw[start - 1] === "\r") start -= 1;
   return { start, end: node.end, replacement: "" };
-}
-
-function planSumAppendEdits(document: Dnd5eDocument, entries: Array<{ type: string; id: string }>): RawEdit[] {
-  const edits: RawEdit[] = [];
-  const sumView = document.root.build.sum;
-  if (!sumView) return edits;
-  const sumNode = sumView.node;
-  const all = [...sumView.elements().map((e) => ({ type: e.type ?? "", id: e.id ?? "" })), ...entries];
-  const inner = `\r\n${all
-    .map((entry) => `\t\t\t<element type="${escapeXml(entry.type)}" id="${escapeXml(entry.id)}" />`)
-    .join("\r\n")}\r\n\t\t`;
-  edits.push({ start: sumNode.openEnd, end: sumNode.closeStart ?? sumNode.openEnd, replacement: inner });
-  const count = attrValueRange(document.raw, sumNode, "element-count");
-  if (count) edits.push({ start: count.start, end: count.end, replacement: String(all.length) });
-  return edits;
-}
-
-function planSumReplaceEdits(document: Dnd5eDocument, remaining: Array<{ type: string; id: string }>): RawEdit[] {
-  const sumView = document.root.build.sum;
-  if (!sumView) return [];
-  const sumNode = sumView.node;
-  const inner = `\r\n${remaining
-    .map((entry) => `\t\t\t<element type="${escapeXml(entry.type)}" id="${escapeXml(entry.id)}" />`)
-    .join("\r\n")}\r\n\t\t`;
-  const edits: RawEdit[] = [{ start: sumNode.openEnd, end: sumNode.closeStart ?? sumNode.openEnd, replacement: inner }];
-  const count = attrValueRange(document.raw, sumNode, "element-count");
-  if (count) edits.push({ start: count.start, end: count.end, replacement: String(remaining.length) });
-  return edits;
 }
 
 /** Recomputes the elements registered-count after a grant delta. */

@@ -25,7 +25,7 @@ import { registrationCount } from "../character/registration-count.js";
 import { randomUuid } from "../platform.js";
 import { getAttr, childElements, type Dnd5eDocument, type Dnd5eNode } from "../dnd5e/document.js";
 import { engineError } from "../errors.js";
-import { escapeXml, evaluateSupportsExpression } from "../selection/selection.js";
+import { attrValueRange, escapeXml, evaluateSupportsExpression } from "../selection/selection.js";
 import { elementById, type ElementLibrary } from "../content/library.js";
 import { displayItemId, savedItemId } from "../content/proxies.js";
 import { isContentAllowedForCharacter } from "../content/access.js";
@@ -704,14 +704,6 @@ function removeNodeEdit(raw: string, node: Dnd5eNode): RawEdit {
   if (start > 0 && raw[start - 1] === "\n") start -= 1;
   if (start > 0 && raw[start - 1] === "\r") start -= 1;
   return { start, end: node.end, replacement: "" };
-}
-
-function attrValueRange(raw: string, node: Dnd5eNode, name: string): { start: number; end: number } | null {
-  const openEnd = node.openEnd;
-  const open = raw.slice(node.start, openEnd);
-  const match = new RegExp(`\\b${name}="([^"]*)"`).exec(open);
-  if (!match) return null;
-  return { start: node.start + match.index + match[0].indexOf('"') + 1, end: node.start + match.index + match[0].length - 1 };
 }
 
 /**

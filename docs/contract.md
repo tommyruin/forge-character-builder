@@ -423,7 +423,12 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - `getCharacterAdjustments` → `[{key, elementId, name, source, category, description, enabled, grantedBy}]`; `enabled` is true only for a registration the character owns (a top-level elements node or a carried control record), so `setCharacterControl` can switch it off; `grantedBy` lists the display names of inventory records whose own registration carries the element (an attuned item granting a Supernatural Gift), which is on the character but not removable here
 - `getCharacterControls` → `[{key, elementId, name, type, enabled}]`; `setCharacterControl({key, enabled})` accepts `option:`/`item:` prefixes
 - `getRulesetMode` → `{mode, availableModes, rules2014Count, rules2024Count, sharedCount, incompatibleWith2014, incompatibleWith2024}`
-- `setRulesetMode(mode)` → `{mode, repaired, removed, unresolved}` with `RulesetChangeItemDto {ruleName, ruleType, previousElementId, previousElementName, previousSource, newElementId, newElementName, newSource}`
+- `setRulesetMode(mode)` → `{mode, repaired, removed, unresolved}` with `RulesetChangeItemDto {ruleName, ruleType, previousElementId, previousElementName, previousSource, newElementId, newElementName, newSource}`.
+  A class after the first moves to its version in the other rules with its
+  levels, hit points and choices; the class and each choice that changed or was
+  lost are listed on their own. One the other rules do not have, or that the
+  character already has in both versions, is kept as it is: it is in
+  `unresolved` and not in `removed`
 - `LoadIssueDto` (in `getCharacter` detail): `{kind, ruleType, ruleName, requiredLevel, previousElementId, previousElementName, message}` (kinds: `elementMissing`, `equipmentMissing`, `selectionInvalidated`). A missing pick, item or feature stays in the character's file and is reported on every load until its content is back or it is replaced. `previousElementName` is null when the library does not have the element, and for an item or a `List` pick; a name means the element is there but no longer allowed
 - `getInventory` → `InventoryDto {items: InventoryItemDto[], coins: Coinage, equipmentWeight: number, attunedItemCount: number, maxAttunedItemCount: number}`
 - `InventoryItemDto`: `{identifier, itemId, displayElementId, name, type, amount, isEquippable, isEquipped, equippedLocation, isAttunable, isAttuned, displayPrice, source, equipLocations, weight, category, isPhysicalEquipment, description, rarity, attunement: {required, addition}, isExtractable, extractableContents: {itemId, name, amount}[], hasAttackRow: boolean, card: boolean, sidebar: boolean}`

@@ -19,10 +19,11 @@ import {
   type Dnd5eNode,
 } from "../dnd5e/document.js";
 import { engineError } from "../errors.js";
-import { elementById, type ElementLibrary } from "../content/library.js";
+import { elementById, rulesetOf, type ElementLibrary } from "../content/library.js";
 import { pointBuyRemaining } from "./point-buy.js";
 import {
   applyRawEdits,
+  classElementForMulticlass,
   pendingSelectionRules,
   planSelectionEdits,
   selectionOptions,
@@ -44,7 +45,6 @@ import {
   type RegisteredElement,
 } from "./state.js";
 import {
-  classElementForMulticlass,
   MAX_LEVEL,
   planClassRndhpEdit,
   planDelevelEdits,
@@ -56,19 +56,27 @@ import {
   reconstructLevelRegistrations,
   planSetHitPointRollEdits,
   planStartMulticlassEdits,
+  planClassLevelEdits,
+  planMoveClassEdits,
+  secondClasses,
+  strandedClass,
+  type SecondClass,
   planUndoDelevelEdits,
   xpForLevel,
 } from "../progression/leveling.js";
 import {
   repickRules,
   resolveDelevelTarget,
+  carrySelections,
   restoreSelections,
   wrapperSnapshots,
+  type WrapperSnapshot,
 } from "../progression/delevel-replay.js";
 import { buildProgression, type Progression } from "../progression/progression.js";
 import { buildCharacterDetail, type CharacterDetail } from "../selection/detail.js";
 import {
   computeRulesetChange,
+  rulesetAlternative,
   getCharacterAdjustments,
   getCharacterControls,
   getOptionalRules,
@@ -944,6 +952,7 @@ export class CharacterService {
     if (legacy !== null) this.replayLegacyDmGrants(id, legacy);
     this.sweepItemRegistrations(id);
     if (this.library !== undefined) {
+      this.fillStrandedClasses(id);
       const current = this.require(id);
       const owed = reconcileRegistrationRules(current.document, current.state, this.library, true);
       if (owed.changed) {
@@ -1128,9 +1137,114 @@ export class CharacterService {
       const edits = planRulesetTagEdit(document, "all");
       return this.applyRulesetPlan(id, state, document, edits, "all");
     }
-    const change = computeRulesetChange(state, this.library, mode as "2014" | "2024");
-    const edits = planRulesetModeEdits(state, document, this.library, mode as "2014" | "2024");
-    return this.applyRulesetPlan(id, state, document, edits, mode, change);
+    const library = this.library;
+    const change = computeRulesetChange(state, library, mode);
+    const moves = secondClasses(state).flatMap((second) => {
+      const found = change.repaired.find((item) => item.previousElementId === second.wrapper.registered);
+      return found === undefined ? [] : [{ ...second, to: found.newElementId! }];
+    });
+    this.orPutBack(id, () => {
+      const settle = this.moveClasses(id, moves, mode);
+      const { state: moved, document: current } = this.require(id);
+      this.applyRulesetPlan(id, moved, current, planRulesetModeEdits(moved, current, library, mode), mode);
+      for (const { choice, elementId } of settle()) {
+        const previous = library.byId.get(choice.registered)?.identity;
+        const next = elementId === null ? undefined : library.byId.get(elementId)?.identity;
+        const item = {
+          ruleName: choice.name,
+          ruleType: choice.type,
+          previousElementId: choice.registered,
+          previousElementName: previous?.name ?? choice.registered,
+          previousSource: previous?.source ?? "",
+          newElementId: next?.id ?? null,
+          newElementName: next?.name ?? null,
+          newSource: next?.source ?? null,
+        };
+        if (next !== undefined) change.repaired.push(item);
+        else {
+          change.removed.push(item);
+          change.unresolved.push(item);
+        }
+      }
+      // The records name the classes of the other rules.
+      const { state: switched, document: written } = this.require(id);
+      this.store.set({ ...switched, levelRegistrations: reconstructLevelRegistrations(switched, written, library) });
+    });
+    return change;
+  }
+
+  /** Runs an operation of several steps, putting the character back as it was when one of them fails. */
+  private orPutBack<T>(id: string, run: () => T): T {
+    const { state, document } = this.require(id);
+    try {
+      return run();
+    } catch (cause) {
+      this.store.set(state);
+      this.documents.set(id, document);
+      throw cause;
+    }
+  }
+
+  /**
+   * Turns second classes into others: hands their levels over at once, and
+   * gives back the step that fills them with what the new classes give at each
+   * level and makes the choices in them again. That step returns the choices
+   * that changed (`elementId`) or found no place (null).
+   */
+  private moveClasses(
+    id: string,
+    moves: readonly (SecondClass & { to: string })[],
+    mode: string,
+  ): () => Array<{ choice: WrapperSnapshot; elementId: string | null }> {
+    const library = this.library!;
+    const choices = wrapperSnapshots(this.getCharacter(id)).filter(
+      ({ registered, path }) => registered !== "" && path.length > 2 && moves.some((move) => move.path.every((step, depth) => path[depth] === step)),
+    );
+    for (const move of moves) {
+      const { state, document } = this.require(id);
+      this.applyPlan(id, state, document, planMoveClassEdits(state, document, move, move.to));
+    }
+    return () => {
+      if (moves.length === 0) return [];
+      for (const level of this.getCharacter(id).levelHistory) {
+        if (!level.isMulticlass || !moves.some((move) => move.to === level.classId)) continue;
+        const { state, document } = this.require(id);
+        this.applyPlan(id, state, document, planClassLevelEdits(state, document, library, level));
+      }
+      const filled = this.require(id);
+      this.applyWithMagicReconcile(id, filled.state, filled.document, []);
+      const outcome = new Map(choices.map((choice) => {
+        const element = library.byId.get(choice.registered);
+        const other = element === undefined || mode === "all" || [mode, "shared"].includes(rulesetOf(library, choice.registered))
+          ? choice.registered
+          : rulesetAlternative(library, element.identity.type, element.identity.name, mode as "2014" | "2024")?.identity.id ?? null;
+        return [choice, other] as const;
+      }));
+      const wanted = new Map(choices.flatMap((choice) => {
+        const other = outcome.get(choice);
+        return other ? [[{ ...choice, registered: other }, choice] as const] : [];
+      }));
+      const missed = carrySelections([...wanted.keys()], library, () => this.getCharacter(id), (rule, element) => {
+        this.setSelection(id, rule, element);
+      });
+      for (const choice of missed) outcome.set(wanted.get(choice)!, null);
+      return [...outcome].flatMap(([choice, elementId]) => (elementId === choice.registered ? [] : [{ choice, elementId }]));
+    };
+  }
+
+  /** Gives back the second classes that a rules switch in an earlier version emptied. */
+  private fillStrandedClasses(id: string): void {
+    const state = this.getCharacter(id);
+    const moves = secondClasses(state).flatMap((second) => {
+      const to = strandedClass(state, this.library!, second);
+      return to === undefined ? [] : [{ ...second, to }];
+    });
+    if (moves.length === 0) return;
+    try {
+      this.orPutBack(id, () => this.moveClasses(id, moves, state.rulesetMode)());
+    } catch {
+      // The class cannot be built from the content there is; the import itself stands.
+    }
   }
 
   private applyRulesetPlan(
@@ -1139,14 +1253,13 @@ export class CharacterService {
     document: Dnd5eDocument,
     edits: RawEdit[],
     mode: string,
-    change?: RulesetChangeResult,
   ): RulesetChangeResult {
     const updated = parseDnd5e(applyRawEdits(document.raw, edits));
     const next = this.remap(updated, state, id);
     next.rulesetMode = mode;
     this.store.set(next);
     this.documents.set(id, updated);
-    return change ?? { mode, repaired: [], removed: [], unresolved: [] };
+    return { mode, repaired: [], removed: [], unresolved: [] };
   }
 
   deleteCharacter(id: string): void {
@@ -1376,6 +1489,21 @@ export class CharacterService {
     // primitives a fresh pick uses so both attributes update atomically.
     if (rule.type === "Multiclass" && rule.hasSelection) {
       return this.changeMulticlassSelection(id, state, document, rule, selectionId);
+    }
+    // The class these levels name is not in the library, so the choice stands
+    // empty: the levels go to the one picked now.
+    const empty = rule.type === "Multiclass" && secondClasses(state).find(({ path }) => path.join(".") === rule.path.join("."));
+    if (empty) {
+      if (!selectionOptions(state, this.library, rule).some((option) => option.id === selectionId)) {
+        throw engineError("invalid-argument", `element '${selectionId}' is not eligible for rule 'Multiclass'`);
+      }
+      return this.orPutBack(id, () => {
+        this.moveClasses(id, [{ ...empty, to: selectionId }], state.rulesetMode)();
+        const { state: next, document: written } = this.require(id);
+        const known = { ...next, levelRegistrations: reconstructLevelRegistrations(next, written, this.library!) };
+        this.store.set(known);
+        return known;
+      });
     }
     // Adjacent same-name wrappers form one numbered selection group.
     const targetRule = selectionRuleForSlot(state, ruleIdentifier, number, this.library);
@@ -1642,7 +1770,7 @@ export class CharacterService {
    * is half-way up the ladder.
    */
   levelUpTo(id: string, opts: { level: number }): CharacterState {
-    const { state, document } = this.require(id);
+    const { state } = this.require(id);
     if (this.library === undefined) {
       throw engineError("invalid-argument", "character service requires a content library for leveling");
     }
@@ -1659,9 +1787,7 @@ export class CharacterService {
     if (!buildProgression(state, this.library).hasMainClass) {
       throw engineError("conflict", "choose a class before levelling up to a target level");
     }
-    const documentRaw = document.raw;
-    const levelRegistrations = [...(state.levelRegistrations ?? [])];
-    try {
+    return this.orPutBack(id, () => {
       for (let remaining = target - state.level; remaining > 0; remaining -= 1) {
         const before = this.require(id).state.level;
         this.levelUpMode(id, { mode: "main" });
@@ -1669,15 +1795,8 @@ export class CharacterService {
           throw engineError("conflict", `levelling up stalled at level ${before}`);
         }
       }
-    } catch (cause) {
-      const restored = parseDnd5e(documentRaw);
-      const rolled = this.remap(restored, state, id);
-      rolled.levelRegistrations = levelRegistrations;
-      this.store.set(rolled);
-      this.documents.set(id, restored);
-      throw cause;
-    }
-    return this.require(id).state;
+      return this.require(id).state;
+    });
   }
 
   /** Removes the last level (convenience form of delevel). */
@@ -1722,7 +1841,8 @@ export class CharacterService {
     const choices = wrapperSnapshots(state);
     const rolls = state.hitPointRolls;
     const experience = state.experience;
-    try {
+    // A half-unwound character must never be stored.
+    return this.orPutBack(id, () => {
       while (this.require(id).state.level >= target.totalLevel) this.popLastLevel(id);
       for (const level of laterLevels) this.replayLevel(id, level);
       const unrestored = restoreSelections(
@@ -1742,16 +1862,7 @@ export class CharacterService {
       next.delevelSnapshot = snapshot;
       this.store.set(next);
       return this.delevelResult(next, target, repickRules(next, unrestored));
-    } catch (cause) {
-      // A half-unwound character must never be stored, so the pre-operation
-      // document goes back exactly as it was before the failure is reported.
-      const restored = parseDnd5e(snapshot.documentRaw);
-      const rolled = this.remap(restored, state, id);
-      rolled.levelRegistrations = snapshot.levelRegistrations;
-      this.store.set(rolled);
-      this.documents.set(id, restored);
-      throw cause;
-    }
+    });
   }
 
   /** Takes back the newest level, dropping its registration record with it. */

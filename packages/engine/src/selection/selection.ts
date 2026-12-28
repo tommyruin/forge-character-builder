@@ -819,7 +819,7 @@ export function casterClassLevel(state: CharacterState, library: ElementLibrary,
     if (owns === undefined) {
       const direct = library.byId.get(entry.classId);
       const element = direct?.identity.type === "Multiclass" || direct === undefined
-        ? classForMulticlassVariant(library, entry.classId)
+        ? classElementForMulticlass(library, entry.classId)
         : direct;
       owns = element !== undefined && classOwnsCaster(element, owners);
       ownsCaster.set(entry.classId, owns);
@@ -901,7 +901,7 @@ function classOwnsCaster(element: ParsedElement, owners: CasterOwners): boolean 
 }
 
 /** The class element declaring the multiclass variant id (leveling.ts has the same lookup; importing it would cycle). */
-function classForMulticlassVariant(library: ElementLibrary, multiclassId: string): ParsedElement | undefined {
+export function classElementForMulticlass(library: ElementLibrary, multiclassId: string): ParsedElement | undefined {
   for (const element of library.byType.get("Class") ?? []) {
     if (element.multiclass?.id === multiclassId) return element;
   }
@@ -1654,7 +1654,7 @@ export function toStateNodes(nodes: TreeNode[]): RegisteredElement[] {
   );
 }
 
-function elementAtPath(nodes: RegisteredElement[], path: number[]): RegisteredElement | null {
+export function elementAtPath(nodes: RegisteredElement[], path: number[]): RegisteredElement | null {
   let current = nodes;
   let node: RegisteredElement | undefined;
   for (const index of path) {
@@ -1665,7 +1665,7 @@ function elementAtPath(nodes: RegisteredElement[], path: number[]): RegisteredEl
   return node ?? null;
 }
 
-function cloneTree(nodes: RegisteredElement[]): RegisteredElement[] {
+export function cloneTree(nodes: RegisteredElement[]): RegisteredElement[] {
   return nodes.map((node) => ({ ...node, children: cloneTree(node.children) }));
 }
 
@@ -1886,10 +1886,10 @@ export function linePrefix(raw: string, node: Dnd5eNode): string {
 
 export function attrValueRange(raw: string, node: Dnd5eNode, name: string): { start: number; end: number } | null {
   const tag = raw.slice(node.start, node.openEnd);
-  const marker = `${name}="`;
-  const index = tag.indexOf(marker);
+  // With the space before it: a level's `multiclass` ends in `class`.
+  const index = tag.search(new RegExp(`\\s${name}="`, "u"));
   if (index < 0) return null;
-  const start = node.start + index + marker.length;
+  const start = node.start + index + name.length + 3;
   const quote = raw.indexOf('"', start);
   if (quote < 0) return null;
   return { start, end: quote };

@@ -168,6 +168,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A multiclass character keeps every class when it switches between the 2014
+  and 2024 rules: each one moves with its levels, hit points, features and the
+  choices the other rules also have. A class the other rules do not have stays
+  as it is, and the list of changes says so.
+- A multiclass character that lost a class to an earlier rules switch gets it
+  back on opening, or is told which class the library does not have.
+- Taking a level back works right after a rules switch.
 - A saved character gains what its features, subclass and feats have come to
   grant when it is opened, such as proficiency with weapons added since. The
   file changes only once the character does.

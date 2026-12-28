@@ -18,15 +18,18 @@ import {
   createRegistrationContext,
   escapeXml,
   levelAt,
+  linePrefix,
   nodeByPath,
   registerElement,
   renderNodes,
   renderWrapperOpen,
   selectionOptions,
+  subtreeIds,
   type RawEdit,
   type SelectionRule,
 } from "../selection/selection.js";
 import { classLevelLookup, computeStatistics, validTreeIds } from "../statistics/calculator.js";
+import { planSumAppendEdits, planSumReplaceEdits, secondClasses, sumWithout } from "../progression/leveling.js";
 import { engineError } from "../errors.js";
 
 // ---------------------------------------------------------------------------
@@ -102,7 +105,7 @@ export function hasOwnControlRegistration(state: CharacterState, library: Elemen
 }
 
 /** Every element id a registered subtree carries, the node's own id first. */
-function registeredSubtreeIds(node: RegisteredElement): string[] {
+function registeredSubsubtreeIds(node: RegisteredElement): string[] {
   const ids: string[] = [];
   const walk = (current: RegisteredElement): void => {
     if (current.id !== "") ids.push(current.id);
@@ -127,7 +130,7 @@ function itemGrantSources(state: CharacterState, library: ElementLibrary): Map<s
     const record = state.items.find((item) => (item.adorners[0] ?? item.itemId) === node.id);
     if (record === undefined) continue;
     const name = elementById(library, node.id)?.identity.name ?? record.name;
-    for (const id of registeredSubtreeIds(node)) {
+    for (const id of registeredSubsubtreeIds(node)) {
       const names = sources.get(id) ?? [];
       if (!names.includes(name)) names.push(name);
       sources.set(id, names);
@@ -482,7 +485,7 @@ export function getRulesetMode(state: CharacterState, library: ElementLibrary): 
 }
 
 /** The same-name+type element from the counterpart ruleset's sources. */
-function rulesetAlternative(
+export function rulesetAlternative(
   library: ElementLibrary,
   type: string,
   name: string,
@@ -503,7 +506,12 @@ export interface RulesetChangeResult {
   unresolved: RulesetChangeItemDto[];
 }
 
-/** The repair/remove plan for switching `mode` (pure; document edits elsewhere). */
+/** The repair/remove plan for switching `mode` (pure; document edits elsewhere).
+ *
+ * A second class is listed without its choices, which the service makes again
+ * in the class it moves to. One the other rules do not have is kept: it is
+ * unresolved, but not removed.
+ */
 export function computeRulesetChange(
   state: CharacterState,
   library: ElementLibrary,
@@ -524,7 +532,10 @@ export function computeRulesetChange(
             previousElementName: previous.identity.name,
             previousSource: previous.identity.source,
           };
-          const alternative = rulesetAlternative(library, node.type, previous.identity.name, mode);
+          const second = node.type === "Multiclass";
+          const alternative = second && isClassTwice(state, library, previous)
+            ? undefined
+            : rulesetAlternative(library, node.type, previous.identity.name, mode);
           if (alternative) {
             repaired.push({
               ...base,
@@ -534,30 +545,23 @@ export function computeRulesetChange(
             });
           } else {
             const item: RulesetChangeItemDto = { ...base, newElementId: null, newElementName: null, newSource: null };
-            removed.push(item);
+            if (!second) removed.push(item);
             unresolved.push(item);
           }
         }
       }
-      walk(node.children);
+      if (node.type !== "Multiclass") walk(node.children);
     }
   };
   walk(state.elements);
   return { mode, repaired, removed, unresolved };
 }
 
-/** Element ids of a wrapper subtree in the state tree (for sum replacement). */
-function stateSubtreeIds(nodes: RegisteredElement[]): Set<string> {
-  const ids = new Set<string>();
-  const walk = (list: RegisteredElement[]): void => {
-    for (const node of list) {
-      if (node.id) ids.add(node.id);
-      if ((node.registered ?? "") !== "") ids.add(node.registered!);
-      walk(node.children);
-    }
-  };
-  walk(nodes);
-  return ids;
+/** Whether the character has levels in both versions of a class, which cannot become one. */
+function isClassTwice(state: CharacterState, library: ElementLibrary, { identity }: ParsedElement): boolean {
+  return state.levelHistory.some(
+    ({ classId }) => classId !== identity.id && library.byId.get(classId)?.identity.name === identity.name,
+  );
 }
 
 function wrapperAtPath(state: CharacterState, path: number[]): RegisteredElement | null {
@@ -652,12 +656,15 @@ export function planRulesetModeEdits(
       (other) => other.path.length < path.length && other.path.every((step, i) => path[i] === step),
     );
 
+  // A second class that stays keeps what it gives, though the first gave it too.
+  const held = subtreeIds(secondClasses(state).map((second) => second.wrapper));
+
   for (const { item, node: wrapper, path } of matches) {
     if (isNestedInMatch(path)) continue;
     const docWrapper = nodeByPath(document, path);
     if (!docWrapper) continue;
-    const pad = indentOf(raw, docWrapper);
-    const oldIds = stateSubtreeIds([wrapper]);
+    const pad = linePrefix(raw, docWrapper);
+    const oldIds = subtreeIds([wrapper]);
 
     if (item.newElementId !== null) {
       const alternative = library.byId.get(item.newElementId)!;
@@ -679,7 +686,7 @@ export function planRulesetModeEdits(
       });
       const positions = nextSum.map((entry, i) => (oldIds.has(entry.id) ? i : -1)).filter((i) => i >= 0);
       const first = positions[0] ?? -1;
-      nextSum = nextSum.filter((entry) => !oldIds.has(entry.id));
+      nextSum = sumWithout(nextSum, oldIds, held);
       if (first >= 0) {
         const newEntries = [...ctx.ids].map((id) => ({ type: resolveElementType(library, id), id }));
         nextSum.splice(first, 0, ...newEntries);
@@ -694,7 +701,7 @@ export function planRulesetModeEdits(
         registered: "",
       });
       edits.push({ start: docWrapper.start, end: docWrapper.end, replacement: `${open} />` });
-      nextSum = nextSum.filter((entry) => !oldIds.has(entry.id));
+      nextSum = sumWithout(nextSum, oldIds, held);
     }
   }
 
@@ -879,7 +886,8 @@ export function buildLoadIssues(state: CharacterState, library: ElementLibrary):
   const wrapperWalk = (nodes: RegisteredElement[], path: number[], parentValid: boolean): void => {
     nodes.forEach((node, index) => {
       const here = [...path, index];
-      const registered = node.registered ?? "";
+      // A second class whose wrapper is empty is named by its levels.
+      const registered = node.registered || (node.type === "Multiclass" ? state.elements[here[0]!]!.classId ?? "" : "");
       let nodeValid: boolean;
       if (node.requiredLevel !== undefined) {
         if (node.isList === true) {
@@ -979,46 +987,12 @@ function registeredSumIds(state: CharacterState): string[] {
 // Shared document helpers
 // ---------------------------------------------------------------------------
 
-function indentOf(raw: string, node: Dnd5eNode): string {
-  let lineStart = node.start;
-  while (lineStart > 0 && (raw[lineStart - 1] === "\t" || raw[lineStart - 1] === " ")) lineStart--;
-  return raw.slice(lineStart, node.start);
-}
-
 function removeNodeEdit(raw: string, node: Dnd5eNode): RawEdit {
   let start = node.start;
   while (start > 0 && (raw[start - 1] === "\t" || raw[start - 1] === " ")) start--;
   if (start > 0 && raw[start - 1] === "\n") start -= 1;
   if (start > 0 && raw[start - 1] === "\r") start -= 1;
   return { start, end: node.end, replacement: "" };
-}
-
-function planSumAppendEdits(document: Dnd5eDocument, entries: Array<{ type: string; id: string }>): RawEdit[] {
-  const edits: RawEdit[] = [];
-  const sumView = document.root.build.sum;
-  if (!sumView) return edits;
-  const sumNode = sumView.node;
-  const all = [...sumView.elements().map((e) => ({ type: e.type ?? "", id: e.id ?? "" })), ...entries];
-  const inner = `\r\n${all
-    .map((entry) => `\t\t\t<element type="${escapeXml(entry.type)}" id="${escapeXml(entry.id)}" />`)
-    .join("\r\n")}\r\n\t\t`;
-  edits.push({ start: sumNode.openEnd, end: sumNode.closeStart ?? sumNode.openEnd, replacement: inner });
-  const count = attrValueRange(document.raw, sumNode, "element-count");
-  if (count) edits.push({ start: count.start, end: count.end, replacement: String(all.length) });
-  return edits;
-}
-
-function planSumReplaceEdits(document: Dnd5eDocument, remaining: Array<{ type: string; id: string }>): RawEdit[] {
-  const sumView = document.root.build.sum;
-  if (!sumView) return [];
-  const sumNode = sumView.node;
-  const inner = `\r\n${remaining
-    .map((entry) => `\t\t\t<element type="${escapeXml(entry.type)}" id="${escapeXml(entry.id)}" />`)
-    .join("\r\n")}\r\n\t\t`;
-  const edits: RawEdit[] = [{ start: sumNode.openEnd, end: sumNode.closeStart ?? sumNode.openEnd, replacement: inner }];
-  const count = attrValueRange(document.raw, sumNode, "element-count");
-  if (count) edits.push({ start: count.start, end: count.end, replacement: String(remaining.length) });
-  return edits;
 }
 
 function planElementsCountEdits(document: Dnd5eDocument, state: CharacterState, itemDelta: number): RawEdit[] {

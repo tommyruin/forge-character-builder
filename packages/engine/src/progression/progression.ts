@@ -6,8 +6,8 @@
 import type { ElementLibrary } from "../content/library.js";
 import type { CharacterState, LevelHistoryEntry } from "../character/state.js";
 import { evaluateRequirements } from "../selection/expr.js";
-import { createRegistrationContext } from "../selection/selection.js";
-import { classElementForMulticlass, extractHitDie, mainClassIdOf, MAX_LEVEL, OPTION_AVERAGE_HP, OPTION_MULTICLASSING } from "./leveling.js";
+import { classElementForMulticlass, createRegistrationContext } from "../selection/selection.js";
+import { extractHitDie, mainClassIdOf, MAX_LEVEL, OPTION_AVERAGE_HP, OPTION_MULTICLASSING } from "./leveling.js";
 
 export interface ProgressionClass {
   classId: string;

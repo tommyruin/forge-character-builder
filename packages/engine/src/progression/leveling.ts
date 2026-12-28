@@ -29,15 +29,19 @@ import { child, childElements, getAttr, parseDnd5e, type Dnd5eDocument, type Dnd
 import { mapToState } from "../character/mapping.js";
 import type { ElementLibrary } from "../content/library.js";
 import type { GrantRule, ParsedElement, SelectRule } from "../content/parser.js";
-import type { CharacterState, DelevelSnapshot, LevelRegistrationRecord, RegisteredElement } from "../character/state.js";
+import type { CharacterState, DelevelSnapshot, LevelHistoryEntry, LevelRegistrationRecord, RegisteredElement } from "../character/state.js";
 import { engineError } from "../errors.js";
 import { evaluateRequirements } from "../selection/expr.js";
 import {
   applyRawEdits,
   attrValueRange,
+  classElementForMulticlass,
+  cloneTree,
   createRegistrationContext,
+  elementAtPath,
   filledWrapperCount,
   grantEligible,
+  linePrefix,
   nodeByPath,
   orderSumEntries,
   reconcilePendingGrants,
@@ -49,6 +53,7 @@ import {
   selectRuleFor,
   selectionRuleChecksum,
   spellSlotCeilingFor,
+  subtreeIds,
   effectiveSpellSupports,
   toStateNodes,
   type RawEdit,
@@ -530,43 +535,27 @@ function isReconciledChild(node: RegisteredElement, keys: Set<string>): boolean 
 
 /**
  * Where a level's nodes sit among `actual`, in ascending order, or null when
- * one of them is gone. `direction` says which end the level's content is
- * anchored to: everything a level appends goes to the end of its class
- * container ("last"), except a multiclass start, which opens its own container
- * ("first"). Only reconciled children may stand between them and that end —
+ * one of them is gone. Everything a level appends goes to the end of its class
+ * container. Only reconciled children may stand between them and that end —
  * anything else there means the record no longer describes this tree, and
  * removing by position would take unrelated content with it.
  */
 function locateAppliedNodes(
   actual: RegisteredElement[],
   expected: TreeNode[],
-  direction: "first" | "last",
   reconciled: Set<string>,
-  bound = direction === "last" ? actual.length : 0,
+  bound = actual.length,
 ): number[] | null {
   const indices: number[] = [];
-  if (direction === "last") {
-    let cursor = bound - 1;
-    for (let index = expected.length - 1; index >= 0; index--) {
-      while (cursor >= 0 && !isAppliedNode(expected[index]!, actual[cursor]!)) {
-        if (!isReconciledChild(actual[cursor]!, reconciled)) return null;
-        cursor--;
-      }
-      if (cursor < 0) return null;
-      indices.unshift(cursor);
+  let cursor = bound - 1;
+  for (let index = expected.length - 1; index >= 0; index--) {
+    while (cursor >= 0 && !isAppliedNode(expected[index]!, actual[cursor]!)) {
+      if (!isReconciledChild(actual[cursor]!, reconciled)) return null;
       cursor--;
     }
-    return indices;
-  }
-  let cursor = bound;
-  for (const node of expected) {
-    while (cursor < actual.length && !isAppliedNode(node, actual[cursor]!)) {
-      if (!isReconciledChild(actual[cursor]!, reconciled)) return null;
-      cursor++;
-    }
-    if (cursor >= actual.length) return null;
-    indices.push(cursor);
-    cursor++;
+    if (cursor < 0) return null;
+    indices.unshift(cursor);
+    cursor--;
   }
   return indices;
 }
@@ -630,7 +619,7 @@ function resolveNestedParent(
   if (expected.length === 0) return { path: nested.parentPath, indices: [] };
   const locate = (parent: RegisteredElement): number[] | null =>
     locateNested(parent.children, expected, nested.insertIndex);
-  const recorded = pathToNode(state.elements, nested.parentPath);
+  const recorded = elementAtPath(state.elements, nested.parentPath);
   const atRecorded = recorded === null ? null : locate(recorded);
   if (atRecorded !== null) return { path: nested.parentPath, indices: atRecorded };
   let found: { path: number[]; indices: number[] } | null = null;
@@ -757,20 +746,22 @@ export function reconstructLevelRegistrations(
     const cursor = cursors.get(key) ?? container.children.length;
     const reconciled = reconciledChildKeys(library, entry.classId);
     if (entry.isMulticlass && entry.isClassStart) {
-      if (locateAppliedNodes(container.children, application.nodes, "first", reconciled) === null) {
+      // Taking a class start back removes its whole container, so what it gave
+      // only has to be there: a grant that waited for another stands after it.
+      if (!application.nodes.every((node) => container.children.some((child) => isAppliedNode(node, child)))) {
         return reconstructedSuffix(index);
       }
       cursors.set(key, 0);
       continue;
     }
-    const located = locateAppliedNodes(container.children, application.nodes, "last", reconciled, cursor);
+    const located = locateAppliedNodes(container.children, application.nodes, reconciled, cursor);
     if (located === null) return reconstructedSuffix(index);
     cursors.set(key, located[0] ?? cursor);
     const containerPath = containerPathOf(state, entry.classId, entry.isMulticlass)!;
     const added = located.map((child) => [...containerPath, child].join("."));
     for (const { parentPath, insertIndex, nodes } of nested) {
       const pathOf = (child: number): string => [...parentPath, child].join(".");
-      const siblings = pathToNode(state.elements, parentPath)?.children ?? [];
+      const siblings = elementAtPath(state.elements, parentPath)?.children ?? [];
       const children = locateNested(siblings, nodes, insertIndex, (child) => !later.has(pathOf(child)));
       if (children === null) return reconstructedSuffix(index);
       added.push(...children.map(pathOf));
@@ -790,23 +781,9 @@ export function mainClassIdOf(state: CharacterState): string | null {
   return null;
 }
 
-/** The class element for a multiclass variant id (ID_*_MULTICLASS_X). */
-export function classElementForMulticlass(library: ElementLibrary, multiclassId: string): ParsedElement | undefined {
-  for (const element of library.byType.get("Class") ?? []) {
-    if (element.multiclass?.id === multiclassId) return element;
-  }
-  return undefined;
-}
-
 /** The class element for a main class id or a multiclass variant id. */
 function classElementFor(library: ElementLibrary, classId: string): ParsedElement | undefined {
   return library.byId.get(classId) ?? classElementForMulticlass(library, classId);
-}
-
-function linePrefix(raw: string, node: Dnd5eNode): string {
-  let lineStart = node.start;
-  while (lineStart > 0 && (raw[lineStart - 1] === "\t" || raw[lineStart - 1] === " ")) lineStart--;
-  return raw.slice(lineStart, node.start);
 }
 
 /** Removes a contiguous node range including its preceding line break. */
@@ -852,7 +829,7 @@ function subtreeSumIds(node: Dnd5eNode): Set<string> {
   return ids;
 }
 
-function planSumAppendEdits(document: Dnd5eDocument, entries: Array<{ type: string; id: string }>): RawEdit[] {
+export function planSumAppendEdits(document: Dnd5eDocument, entries: Array<{ type: string; id: string }>): RawEdit[] {
   const edits: RawEdit[] = [];
   const sumView = document.root.build.sum;
   if (!sumView) return edits;
@@ -958,7 +935,31 @@ function appendLevelEdits(
     ? `${levelPad}<element type="Level" name="${nextLevel}" id="ID_LEVEL_${nextLevel}" multiclass="true" class="${escapeXml(classId)}" />`
     : `${levelPad}<element type="Level" name="${nextLevel}" id="ID_LEVEL_${nextLevel}" />`;
   edits.push({ start: lastLevel.end, end: lastLevel.end, replacement: `\r\n${levelText}` });
+  edits.push(...classContentEdits(document, state, library, application, classId, multiclass, levelEntry));
+  edits.push(
+    ...planElementsCountEdits(
+      document,
+      state.levelCount + 1,
+      state.levelCount + 1 + filledWrapperCount(state.elements) + state.options.size,
+    ),
+  );
+  edits.push(...planDisplayLevelEdit(document, nextLevel));
+  edits.push(...planExperienceEdit(document, xpForLevel(nextLevel)));
+  return edits;
+}
 
+/** Puts what a class level gives into the class's container, and into <sum> with the level's own entry. */
+function classContentEdits(
+  document: Dnd5eDocument,
+  state: CharacterState,
+  library: ElementLibrary,
+  application: LevelApplication,
+  classId: string,
+  multiclass: boolean,
+  levelEntry?: { type: string; id: string },
+): RawEdit[] {
+  const raw = document.raw;
+  const edits: RawEdit[] = [];
   const container = multiclass ? multiclassContainerNode(document, classId) : mainClassWrapperNode(document);
   if (!container || container.closeStart === null) {
     throw engineError("not-found", `class wrapper for '${classId}' not found`);
@@ -980,7 +981,7 @@ function appendLevelEdits(
       [
         {
           anchor: { mode: "after-last-outside-classes" },
-          entries: [levelEntry],
+          entries: levelEntry === undefined ? [] : [levelEntry],
         },
         {
           anchor: { mode: "container-end", containerPath },
@@ -997,15 +998,6 @@ function appendLevelEdits(
     const count = attrValueRange(raw, sumNode, "element-count");
     if (count) edits.push({ start: count.start, end: count.end, replacement: String(entries.length) });
   }
-  edits.push(
-    ...planElementsCountEdits(
-      document,
-      state.levelCount + 1,
-      state.levelCount + 1 + filledWrapperCount(state.elements) + state.options.size,
-    ),
-  );
-  edits.push(...planDisplayLevelEdit(document, nextLevel));
-  edits.push(...planExperienceEdit(document, xpForLevel(nextLevel)));
   return edits;
 }
 
@@ -1185,6 +1177,109 @@ export function planLevelUpMulticlassEdits(
         : { nestedAddedNodes: rebaseNestedPaths(state, application.nestedAddedNodes) }),
     },
   };
+}
+
+/** The <sum> entries left when a subtree goes; what another part of the tree also gives keeps one. */
+export function sumWithout<T extends { id: string }>(entries: readonly T[], gone: ReadonlySet<string>, held: ReadonlySet<string>): T[] {
+  const kept = new Set<string>();
+  return entries.filter(({ id }) => !gone.has(id) || (held.has(id) && !kept.has(id) && kept.add(id) !== undefined));
+}
+
+/** One of a character's classes after the first, by the wrapper that holds it. */
+export interface SecondClass {
+  path: number[];
+  wrapper: RegisteredElement;
+  /** The class its levels name. */
+  classId: string;
+}
+
+export function secondClasses(state: CharacterState): SecondClass[] {
+  return state.elements.flatMap((level, index) =>
+    level.children.flatMap((wrapper, child) =>
+      wrapper.type === "Multiclass" && level.classId !== undefined
+        ? [{ path: [index, child], wrapper, classId: level.classId }]
+        : [],
+    ),
+  );
+}
+
+/**
+ * The class a second class has to be built again as, when a rules switch in an
+ * earlier version emptied it: nothing stands in the wrapper but what the
+ * multiclass block gives, though its levels name another class or have earned
+ * more. Undefined for one that still has its features, whatever its levels
+ * name, and when the class is not in the library.
+ */
+export function strandedClass(state: CharacterState, library: ElementLibrary, second: SecondClass): string | undefined {
+  const { classId, wrapper } = second;
+  const to = wrapper.registered || classId;
+  const element = classElementForMulticlass(library, to);
+  if (element === undefined) return undefined;
+  const reached = state.levelHistory.filter((entry) => entry.classId === classId).length;
+  const ofBlock = (node: RegisteredElement): boolean =>
+    element.multiclass!.rules.some((rule) =>
+      rule.kind === "grant" ? rule.id === node.id : rule.kind === "select" && node.id === "" && (rule.name ?? rule.type) === node.name,
+    );
+  const owed = element.rules.some(
+    (rule) => rule.kind === "grant" && !rule.requirements && (rule.level ?? 1) <= reached && resolveGrant(rule, library) !== undefined,
+  );
+  const apart = to !== classId || wrapper.registered === "";
+  return (apart || owed) && wrapper.children.every(ofBlock) ? to : undefined;
+}
+
+/**
+ * Hands the levels of a second class to `to` and empties its wrapper, ready for
+ * `planClassLevelEdits`. The levels keep their order and their rolled hit points.
+ */
+export function planMoveClassEdits(state: CharacterState, document: Dnd5eDocument, second: SecondClass, to: string): RawEdit[] {
+  const edits: RawEdit[] = [];
+  for (const level of levelWrappers(document)) {
+    const range = getAttr(level, "class") === second.classId ? attrValueRange(document.raw, level, "class") : null;
+    if (range) edits.push({ ...range, replacement: escapeXml(to) });
+  }
+  const { wrapper, path } = second;
+  const node = nodeByPath(document, path)!;
+  const open = renderWrapperOpen({
+    type: wrapper.type,
+    name: wrapper.name,
+    requiredLevel: wrapper.requiredLevel ?? 1,
+    checksum: wrapper.checksum ?? "",
+    registered: to,
+  });
+  edits.push({ start: node.start, end: node.end, replacement: `${open}></element>` });
+
+  const others = state.elements.map((level, index) =>
+    index === path[0] ? { ...level, children: level.children.filter((_, child) => child !== path[1]) } : level,
+  );
+  const kept = sumWithout(state.sum.elements, subtreeIds([wrapper]), subtreeIds(others));
+  kept.push({ type: "Multiclass", id: to });
+  edits.push(...planSumReplaceEdits(document, kept));
+  return edits;
+}
+
+/** What a level of a second class gives, for a level that stands without it. */
+export function planClassLevelEdits(
+  state: CharacterState,
+  document: Dnd5eDocument,
+  library: ElementLibrary,
+  { classId, classLevel, totalLevel }: LevelHistoryEntry,
+): RawEdit[] {
+  const application = withNestedLevelRules(
+    state,
+    library,
+    applyClassLevel(state, library, classElementForMulticlass(library, classId)!, classLevel, { multiclass: true }),
+    classId,
+    true,
+    classLevel,
+    totalLevel,
+    "level-up",
+  );
+  // The character's own level is not new: only what hangs under the class is.
+  const container = containerPathOf(state, classId, true)!;
+  const nestedAddedNodes = application.nestedAddedNodes?.filter(({ parentPath }) =>
+    container.every((step, depth) => parentPath[depth] === step),
+  );
+  return classContentEdits(document, state, library, { ...application, nestedAddedNodes }, classId, true);
 }
 
 /**
@@ -1575,7 +1670,7 @@ function selectionRuleForPath(state: CharacterState, path: number[]): SelectionR
     identifier = randomUuid();
     ids.set(key, identifier);
   }
-  const node = pathToNode(state.elements, path);
+  const node = elementAtPath(state.elements, path);
   return {
     identifier,
     type: node?.type ?? "",
@@ -1585,17 +1680,6 @@ function selectionRuleForPath(state: CharacterState, path: number[]): SelectionR
     selectedElementIds: node?.registered ? [node.registered] : [],
     path,
   };
-}
-
-function pathToNode(nodes: RegisteredElement[], path: number[]): RegisteredElement | null {
-  let current = nodes;
-  let node: RegisteredElement | undefined;
-  for (const index of path) {
-    node = current[index];
-    if (!node) return null;
-    current = node.children;
-  }
-  return node ?? null;
 }
 
 export interface DelevelPlan {
@@ -1673,7 +1757,6 @@ export function planDelevelEdits(
         : locateAppliedNodes(
             stateContainer.children,
             expectedNodes,
-            "last",
             reconciledChildKeys(library, record.classId),
           );
     if (located === null || located.some((index) => index >= children.length)) {
@@ -1782,7 +1865,7 @@ export function planDelevelEdits(
     .map(({ path }) => selectionRuleForPath(state, path));
   for (const { node, path } of invalidated) {
     if (node.registered) removedSumIds.add(node.registered);
-    for (const id of treeIds(node.children)) removedSumIds.add(id);
+    for (const id of subtreeIds(node.children)) removedSumIds.add(id);
     if (goesAwayWithLevel(path)) continue;
     const docNode = nodeByPath(document, path);
     if (!docNode) continue;
@@ -1823,13 +1906,13 @@ export function planDelevelEdits(
 
   const simulated = cloneTree(state.elements);
   for (const group of reconcile) {
-    const parent = pathToNode(simulated, group.parentPath);
+    const parent = elementAtPath(simulated, group.parentPath);
     if (parent) parent.children.push(...toStateNodes(group.nodes));
   }
   // Before either branch: dropping the Level wrapper renumbers the top-level
   // nodes that follow it, which is where these parents live.
   for (const nested of nestedRemovals) {
-    const parent = pathToNode(simulated, nested.path);
+    const parent = elementAtPath(simulated, nested.path);
     if (parent) removeIndices(parent.children, nested.indices);
   }
   if ((record.isMulticlass && record.isClassStart) || current.isPending) {
@@ -1840,7 +1923,7 @@ export function planDelevelEdits(
     if (container) removeIndices(container, containerRemovals);
   }
   for (const { path } of invalidated) {
-    const node = pathToNode(simulated, path);
+    const node = elementAtPath(simulated, path);
     if (node) {
       node.registered = "";
       node.children = [];
@@ -1884,7 +1967,7 @@ export function planUndoDelevelEdits(state: CharacterState, document: Dnd5eDocum
     const walk = (nodes: RegisteredElement[]): void => {
       for (const node of nodes) {
         if (node.type === "Option") {
-          for (const id of subtreeIdsOf(node)) optionIds.add(id);
+          for (const id of subtreeIds([node])) optionIds.add(id);
         }
         walk(node.children);
       }
@@ -1900,17 +1983,6 @@ export function planUndoDelevelEdits(state: CharacterState, document: Dnd5eDocum
   return [{ start: 0, end: document.raw.length, replacement: text }];
 }
 
-function subtreeIdsOf(node: RegisteredElement): Set<string> {
-  const ids = new Set<string>();
-  const walk = (n: RegisteredElement): void => {
-    if (n.id) ids.add(n.id);
-    if (n.registered && n.registered !== "") ids.add(n.registered);
-    for (const child of n.children) walk(child);
-  };
-  walk(node);
-  return ids;
-}
-
 /** Current <experience> value of the document, or null when absent. */
 function mapToExperience(document: Dnd5eDocument): number | null {
   const input = document.root.build.input;
@@ -1919,19 +1991,6 @@ function mapToExperience(document: Dnd5eDocument): number | null {
   const raw = document.raw.slice(node.openEnd, node.closeStart ?? node.openEnd);
   const value = Number.parseInt(raw, 10);
   return Number.isNaN(value) ? null : value;
-}
-
-function treeIds(nodes: RegisteredElement[]): Set<string> {
-  const ids = new Set<string>();
-  const walk = (list: RegisteredElement[]): void => {
-    for (const node of list) {
-      if (node.id) ids.add(node.id);
-      if (node.registered && node.registered !== "") ids.add(node.registered);
-      walk(node.children);
-    }
-  };
-  walk(nodes);
-  return ids;
 }
 
 interface PathNode {
@@ -1946,10 +2005,6 @@ function pathsOf(nodes: RegisteredElement[], path: number[] = [], out: PathNode[
     pathsOf(node.children, here, out);
   });
   return out;
-}
-
-function cloneTree(nodes: RegisteredElement[]): RegisteredElement[] {
-  return nodes.map((node) => ({ ...node, children: cloneTree(node.children) }));
 }
 
 /** State-level container (class wrapper / Multiclass wrapper) holding level nodes. */

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   RuleList,
+  RulesetChangeSummary,
   RulesetSelector,
 } from "../tabs/manage/OptionalRulesPanel.jsx";
 
@@ -42,6 +43,24 @@ describe("shared optional rules hub", () => {
       /\['character', 'Character'\],\s*\['optional-rules', 'Optional rules'\]/,
     );
     expect(manage).toContain("<OptionalRulesPanel");
+  });
+
+  it("tells a second class that was kept from a choice to make again", () => {
+    const item = (ruleType, name) => ({
+      ruleName: ruleType, ruleType, previousElementId: `ID_TEST_${name}`, previousElementName: name, newElementName: null,
+    });
+    const kept = item("Multiclass", "Tinker");
+    const lost = item("Archetype", "Lantern Guard");
+    const summary = (result) => renderToStaticMarkup(createElement(RulesetChangeSummary, { result: { repaired: [], ...result } }));
+
+    const both = summary({ removed: [lost], unresolved: [kept, lost] });
+    expect(both).toMatch(/Kept without a match in these rules<\/h4><ul[^>]*><li>Multiclass: Tinker<\/li><\/ul>/);
+    expect(both).toMatch(/Needs a new choice<\/h4><ul[^>]*><li>Archetype: Lantern Guard<\/li><\/ul>/);
+    expect(both).toContain("Content changes");
+
+    const only = summary({ removed: [], unresolved: [kept] });
+    expect(only).not.toContain("Needs a new choice");
+    expect(only).not.toContain("Content changes");
   });
 
   it("offers a per-character all, 2014, or 2024 rules version", () => {

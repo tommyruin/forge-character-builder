@@ -148,11 +148,18 @@ export function RulesetSelector({
   );
 }
 
-function RulesetChangeSummary({ result }) {
+const changeKey = (item) => `${item.ruleType}:${item.ruleName}:${item.previousElementId}`;
+
+export function RulesetChangeSummary({ result }) {
   if (!result) return null;
+  // A second class with no match is reported, but nothing of it is removed.
+  const removed = new Set(result.removed?.map(changeKey));
+  const kept = result.unresolved?.filter((item) => !removed.has(changeKey(item)));
+  const open = result.unresolved?.filter((item) => removed.has(changeKey(item)));
   const rows = [
     ["Repaired automatically", result.repaired],
-    ["Needs a new choice", result.unresolved],
+    ["Kept without a match in these rules", kept],
+    ["Needs a new choice", open],
   ].filter(([, items]) => items?.length);
   if (!rows.length) {
     return (
@@ -177,7 +184,7 @@ function RulesetChangeSummary({ result }) {
           </ul>
         </div>
       ))}
-      {result.unresolved?.length > 0 && (
+      {open?.length > 0 && (
         <p className="text-xs">
           Unresolved choices were also added to Content changes so they can be
           reviewed later.
@@ -268,7 +275,8 @@ export default function OptionalRulesPanel() {
     const confirmed = window.confirm(
       `Switch this character to ${rulesLabel(mode)}? ` +
         "Exact 2014/2024 equivalents will be repaired automatically. " +
-        "Choices without one exact match will be removed and listed for review." +
+        "Choices without one exact match will be removed and listed for review. " +
+        "A second class without a match is kept as it is." +
         preview,
     );
     if (!confirmed) return;
