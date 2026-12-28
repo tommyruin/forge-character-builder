@@ -131,7 +131,6 @@
 	<element name="Immunity (Charmed in your aura)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_CHARMED_AURA" />
 	<element name="Immunity (Frightened in your aura)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_FRIGHTENED_AURA" />
 
-	<!-- Lasting defences that species traits and class features give in their text alone. -->
 	<append id="ID_RACIAL_TRAIT_FEY_ANCESTRY">
 		<rules>
 			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_SLEEP" />
