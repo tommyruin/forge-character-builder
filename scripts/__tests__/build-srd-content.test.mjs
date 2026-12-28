@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { applyEdits, missingWording, withDescription, withSettings, withoutComments, withoutSettings } from "../build-srd-content.mjs";
-import { publishable } from "../lib/srd-text.mjs";
+import { publishable, samplePoisons } from "../lib/srd-text.mjs";
+
+it("reads priced poison headings only when followed by a delivery type", () => {
+  expect(samplePoisons("Blue Wax (7 GP)\nOil\nGreen Mist (1,234 GP)\nInhaled Poison\nA thin fog.")).toEqual([
+    { name: "Green Mist", cost: "1,234 GP", subtitle: "Inhaled Poison" },
+  ]);
+});
 
 const FILE = "gear.xml";
 const LANTERN = `<element name="Lantern" type="Item" id="ID_TEST_LANTERN">

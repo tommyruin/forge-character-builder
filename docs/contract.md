@@ -351,7 +351,8 @@ settingsApplied}`; `charactersAdded` includes renamed ones.
   (the content-manager view). Each spell scroll belongs to its spell's book
   and ruleset. Its rules, save DC, attack bonus, rarity and price come from
   the scroll for that edition and spell level. A single spell entry tagged
-  `shared` uses the 2014 scroll.
+  `shared` uses the 2014 scroll. Each sample poison includes its edition's
+  delivery rule.
 
 ## DTOs
 

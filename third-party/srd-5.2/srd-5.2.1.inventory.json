@@ -1554,6 +1554,78 @@
         "cost": "10 GP"
       }
     ],
+    "poisons": [
+      {
+        "name": "Assassin’s Blood",
+        "cost": "150 GP",
+        "subtitle": "Ingested Poison"
+      },
+      {
+        "name": "Burnt Othur Fumes",
+        "cost": "500 GP",
+        "subtitle": "Inhaled Poison"
+      },
+      {
+        "name": "Crawler Mucus",
+        "cost": "200 GP",
+        "subtitle": "Contact Poison"
+      },
+      {
+        "name": "Essence of Ether",
+        "cost": "300 GP",
+        "subtitle": "Inhaled Poison"
+      },
+      {
+        "name": "Malice",
+        "cost": "250 GP",
+        "subtitle": "Inhaled Poison"
+      },
+      {
+        "name": "Midnight Tears",
+        "cost": "1,500 GP",
+        "subtitle": "Ingested Poison"
+      },
+      {
+        "name": "Oil of Taggit",
+        "cost": "400 GP",
+        "subtitle": "Contact Poison"
+      },
+      {
+        "name": "Pale Tincture",
+        "cost": "250 GP",
+        "subtitle": "Ingested Poison"
+      },
+      {
+        "name": "Purple Worm Poison",
+        "cost": "2,000 GP",
+        "subtitle": "Injury Poison"
+      },
+      {
+        "name": "Serpent Venom",
+        "cost": "200 GP",
+        "subtitle": "Injury Poison"
+      },
+      {
+        "name": "Spider’s Sting",
+        "cost": "200 GP",
+        "subtitle": "Injury Poison"
+      },
+      {
+        "name": "Torpor",
+        "cost": "600 GP",
+        "subtitle": "Ingested Poison"
+      },
+      {
+        "name": "Truth Serum",
+        "cost": "150 GP",
+        "subtitle": "Ingested Poison"
+      },
+      {
+        "name": "Wyvern Poison",
+        "cost": "1,200 GP",
+        "subtitle": "Injury Poison"
+      }
+    ],
     "languages": {
       "page": 20,
       "names": [

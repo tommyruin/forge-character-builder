@@ -21,8 +21,9 @@ XML grammar.
 - **Licence**: content licensing is recorded upstream per source element; see
   `testdata.provenance.json` and the upstream repo.
 - **Redistributed subsets**: the System Reference Document 5.2.1 subset of
-  `core/players-handbook-2024/`, `core/monster-manual-2025/` and
-  `core/dungeon-masters-guide-2024/items/` ships in the browser baseline as
+  `core/players-handbook-2024/`, `core/monster-manual-2025/`,
+  `core/dungeon-masters-guide-2024/items/` and the poison delivery rules from
+  `core/dungeon-masters-guide-2024/rules.xml` ships in the browser baseline as
   `apps/client/public/content/srd-5.2.1/`, and the System Reference Document 5.1
   subset of `core/players-handbook/` and `core/dungeon-masters-guide/items/` as
   `apps/client/public/content/srd-5.1/` (each plus the Internal elements it

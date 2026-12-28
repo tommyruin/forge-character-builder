@@ -24,6 +24,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPdfHelpers, openPinnedPdf } from "./lib/srd-pdf.mjs";
+import { samplePoisons, srdTexts } from "./lib/srd-text.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROVENANCE_PATH = join(ROOT, "third-party", "srd-5.2", "srd-5.2.1.provenance.json");
@@ -215,6 +216,7 @@ const inventory = {
     weaponProperties: sortByName(weaponProperties),
     masteryProperties: sortByName(masteryProperties),
     equipment: sortByName(equipment),
+    poisons: samplePoisons(srdTexts()[1]),
     languages: languageTable,
     spells: sortByName(spells),
     magicItems: sortByName(magicItems),

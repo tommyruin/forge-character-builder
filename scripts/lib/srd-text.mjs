@@ -220,6 +220,13 @@ export function passages(xml) {
 
 /** The text of each document. */
 export const srdTexts = () => SRD_TEXTS.map(({ path }) => gunzipSync(readFileSync(path)).toString("utf8"));
+
+/** The sample poisons have a price in the heading and a delivery type on the next line. */
+export function samplePoisons(text) {
+  return [...text.matchAll(/^(.+) \(([\d,]+ GP)\)\n((?:Contact|Ingested|Inhaled|Injury) Poison)$/gm)]
+    .map(([, name, cost, subtitle]) => ({ name, cost, subtitle }));
+}
+
 /** The reviewed wording, group by group: why it may be published, and what it says. */
 export const reviewedWording = () => JSON.parse(readFileSync(WORDING_PATH, "utf8")).reviewed;
 

@@ -2,10 +2,10 @@
 
 Everything under `third-party/srd-5.2/` is the derivation record for the 2024
 rules content the browser ships. The content itself is sliced from the vendored
-AuroraLegacy/elements corpus (`players-handbook-2024/`, `monster-manual-2025/`
-and `dungeon-masters-guide-2024/items/` under `../elements/testdata/core/`), not
-from this document; this directory decides which of those elements the System
-Reference Document covers.
+AuroraLegacy/elements corpus (`players-handbook-2024/`, `monster-manual-2025/`,
+`dungeon-masters-guide-2024/items/` and `dungeon-masters-guide-2024/rules.xml`
+under `../elements/testdata/core/`). This directory records which of those
+elements the System Reference Document covers.
 
 ## Source
 
@@ -22,7 +22,9 @@ Reference Document covers.
   species, feat, metamagic option, eldritch invocation, weapon and mastery
   property, equipment item, language, spell, magic item and animal the document
   names, with the page it appears on, read from the PDF's outline and page
-  layout. Monsters are not inventoried; they are not character-builder content.
+  layout. The `poisons` chapter comes from the pinned plain text. It records
+  the name, price per dose and delivery type of each sample, without page
+  numbers. Monsters are not inventoried.
   Regenerate with `node scripts/extract-srd-inventory.mjs --report`.
 - `srd-5.2.1.txt.gz` — GENERATED. The document's rules as plain text (page 5 on),
   under the document's licence. The content checks compare wording with it; the
@@ -57,11 +59,13 @@ Reference Document covers.
    reviewed list, `../srd-wording.json`. `check` (run by `npm run verify`)
    rebuilds in memory and fails on any drift from the committed files.
 
+The 14 sample poisons are equipment. Each carries the community id and the
+document's name, including Crawler Mucus and Spider’s Sting. Their descriptions
+pull in the four delivery rules from `dungeon-masters-guide-2024/rules.xml`.
+The map supplies the document's wording for a partial dose.
+
 ## What is not included
 
-- Poisons: the corpus defines them in `dungeon-masters-guide-2024/items/`, but
-  they have not been matched to the document yet. Every magic item there is
-  either mapped to the document or listed under `excluded` with its reason.
 - Most monsters. `../elements/testdata/core/monster-manual-2025/creatures.xml`
   gives the familiars and companions (mapped by the Animals appendix) and the
   stat blocks that mounts and spells show; `curated` names each creature that

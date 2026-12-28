@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "inventoryDigest": "f1f6ab7647d16a2779d99af2f1239451ff2333dfbc7fe2db89cdfa9dad5c3883",
+  "inventoryDigest": "468117036b20823e998e6dbced6f9cf7cedb0a8889591162026ddd5c568b488f",
   "corpusCommit": "09f9d735cdb3c944bbe45f836b9e47d39c556b0e",
   "excludedFiles": {
     "source.xml": "the corpus Source element carries the publisher's product description, which is not SRD text; an authored Source element ships instead",
@@ -10,7 +10,6 @@
     "monsters/source.xml": "the publisher's product description, which is not SRD text; an authored Source element ships instead",
     "items/magic/items-firearms-and-explosives.xml": "firearms and explosives of a later age are not SRD 5.2.1 content",
     "items/magic/items-gifts.xml": "supernatural gifts are not SRD 5.2.1 content",
-    "items/magic/items-poison.xml": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
     "items/magic/items-trade-goods.xml": "trade goods are not SRD 5.2.1 content",
     "items/magic/items-treasure.xml": "gemstones and art objects are not SRD 5.2.1 content"
   },
@@ -40,7 +39,9 @@
     "Nolzur’s Marvelous Pigments": "Marvelous Pigments",
     "Orb of Dragonkind": "Dragon Orb",
     "Quaal’s Feather Token": "Feather Token",
-    "Quiver of Ehlonna": "Efficient Quiver"
+    "Quiver of Ehlonna": "Efficient Quiver",
+    "Carrion Crawler Mucus": "Crawler Mucus",
+    "Lolth’s Sting": "Spider’s Sting"
   },
   "edits": {
     "fiend-patron-introduction": {
@@ -659,6 +660,15 @@
         "<p>The Standard Languages table lists languages that are widespread in the setting.</p>"
       ],
       "why": "the document's words on its standard languages; the corpus prints the handbook's note on this one"
+    },
+    "ingested-poison": {
+      "ids": [
+        "ID_WOTC_DMG24_RULE_POISON_INGESTED"
+      ],
+      "text": [
+        "<p>A creature must swallow an entire dose of ingested poison to suffer its effects. The dose can be delivered in food or a liquid. You may decide that a partial dose has a reduced effect, such as allowing Advantage on the saving throw or dealing only half as much damage on a failed save.</p>"
+      ],
+      "why": "the document's wording for a partial dose"
     }
   },
   "settings": {
@@ -1879,6 +1889,48 @@
     ],
     "equipment/yew wand": [
       "ID_WOTC_PHB24_ITEM_DRUIDIC_FOCUS_YEW_WAND"
+    ],
+    "poisons/assassin's blood": [
+      "ID_WOTC_DMG24_ITEM_POISON_ASSASSINS_BLOOD"
+    ],
+    "poisons/burnt othur fumes": [
+      "ID_WOTC_DMG24_ITEM_POISON_BURNT_OTHUR_FUMES"
+    ],
+    "poisons/crawler mucus": [
+      "ID_WOTC_DMG24_ITEM_POISON_CARRION_CRAWLER_MUCUS"
+    ],
+    "poisons/essence of ether": [
+      "ID_WOTC_DMG24_ITEM_POISON_ESSENCE_OF_ETHER"
+    ],
+    "poisons/malice": [
+      "ID_WOTC_DMG24_ITEM_POISON_MALICE"
+    ],
+    "poisons/midnight tears": [
+      "ID_WOTC_DMG24_ITEM_POISON_MIDNIGHT_TEARS"
+    ],
+    "poisons/oil of taggit": [
+      "ID_WOTC_DMG24_ITEM_POISON_OIL_OF_TAGGIT"
+    ],
+    "poisons/pale tincture": [
+      "ID_WOTC_DMG24_ITEM_POISON_PALE_TINCTURE"
+    ],
+    "poisons/purple worm poison": [
+      "ID_WOTC_DMG24_ITEM_POISON_PURPLE_WORM_POISON"
+    ],
+    "poisons/serpent venom": [
+      "ID_WOTC_DMG24_ITEM_POISON_SERPENT_VENOM"
+    ],
+    "poisons/spider's sting": [
+      "ID_WOTC_DMG24_ITEM_POISON_LOLTHS_STING"
+    ],
+    "poisons/torpor": [
+      "ID_WOTC_DMG24_ITEM_POISON_TORPOR"
+    ],
+    "poisons/truth serum": [
+      "ID_WOTC_DMG24_ITEM_POISON_TRUTH_SERUM"
+    ],
+    "poisons/wyvern poison": [
+      "ID_WOTC_DMG24_ITEM_POISON_WYVERN_POISON"
     ],
     "languages/common sign language": [
       "ID_WOTC_PHB24_LANGUAGE_COMMON_SIGN"
@@ -4335,20 +4387,6 @@
     "ID_WOTC_DMG24_MAGIC_ITEM_RELIQUARY_CHARM": "supernatural gifts are not SRD 5.2.1 content",
     "ID_WOTC_DMG24_MAGIC_ITEM_SANCTUARY_CHARM": "supernatural gifts are not SRD 5.2.1 content",
     "ID_WOTC_DMG24_MAGIC_ITEM_SANCTUM_CHARM": "supernatural gifts are not SRD 5.2.1 content",
-    "ID_WOTC_DMG24_ITEM_POISON_ASSASSINS_BLOOD": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_BURNT_OTHUR_FUMES": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_CARRION_CRAWLER_MUCUS": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_ESSENCE_OF_ETHER": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_LOLTHS_STING": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_MALICE": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_MIDNIGHT_TEARS": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_OIL_OF_TAGGIT": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_PALE_TINCTURE": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_PURPLE_WORM_POISON": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_SERPENT_VENOM": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_TORPOR": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_TRUTH_SERUM": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
-    "ID_WOTC_DMG24_ITEM_POISON_WYVERN_POISON": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
     "ID_WOTC_DMG24_ITEM_TRADE_GOOD_SILVER_BAR_2LB": "trade goods are not SRD 5.2.1 content",
     "ID_WOTC_DMG24_ITEM_TRADE_GOOD_SILVER_BAR_5LB": "trade goods are not SRD 5.2.1 content",
     "ID_WOTC_DMG24_ITEM_TRADE_GOOD_GOLD_BAR_5LB": "trade goods are not SRD 5.2.1 content",

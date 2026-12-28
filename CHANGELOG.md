@@ -11,6 +11,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - Choose Letter or A4 paper for character sheets.
 - Keep a sheet's fields editable, to type in the PDF and tick its boxes during
   play.
+- The Equipment tab offers all 14 sample poisons from the 2024 free rules,
+  with the price and delivery type of each.
 - Review a character, its copy name and bundled files before importing it. Confirm homebrew pack replacements explicitly.
 - Inspect the file list and counts by rule type before installing or replacing a source.
 - See which file supplies each conflicting rule, how many copies match and how many library entries an import replaces.

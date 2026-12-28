@@ -10,6 +10,9 @@ import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { EDITIONS, NAMED_TYPES, scanFile, type ScannedNode } from "../../../../scripts/build-srd-content.mjs";
+import { CharacterService } from "../character/service.js";
+import { shippedLibrary } from "../testing/player-library.js";
+import { createEngineMethodHandlers } from "../worker-handlers.js";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const SRD_DIR = join(ROOT, "third-party", "srd-5.2");
@@ -66,6 +69,7 @@ describe("SRD 5.2.1 allowlist", () => {
     expect(Object.keys(map.entries).filter((key) => key.startsWith("species/"))).toHaveLength(9);
     expect(Object.keys(map.entries).filter((key) => key.startsWith("feats/"))).toHaveLength(17);
     expect(Object.keys(map.entries).filter((key) => key.startsWith("spells/"))).toHaveLength(339);
+    expect(Object.keys(map.entries).filter((key) => key.startsWith("poisons/"))).toHaveLength(14);
     // The inventory's 258 lines are 257 items: one heading wraps onto a second line.
     expect(Object.keys(map.entries).filter((key) => key.startsWith("magicItems/"))).toHaveLength(257);
     expect(Object.keys(map.unmatchedInventory).filter((key) => key.startsWith("magicItems/"))).toEqual(["magicItems/and location"]);
@@ -89,10 +93,36 @@ describe("SRD 5.2.1 allowlist", () => {
     expect(unaccounted).toEqual([]);
   });
 
+  it("offers every sample poison with its price and delivery rule only to the 2024 shopper", async () => {
+    const library = await shippedLibrary();
+    const service = new CharacterService(undefined, library);
+    const handlers = createEngineMethodHandlers(service, library);
+    const inventory = JSON.parse(await readFile(join(SRD_DIR, "srd-5.2.1.inventory.json"), "utf8"));
+    const map = JSON.parse(await readFile(join(SRD_DIR, "srd-5.2.1.map.json"), "utf8"));
+    const characterId = service.createCharacter("Shopper").id;
+    const shop = () => (handlers.contentElements!({ characterId, itemCategory: "Poison" }) as {
+      items: Array<{ id: string; name: string; priceGp: number; description: string }>;
+    }).items;
+    service.setRulesetMode(characterId, "2014");
+    const old = new Set(shop().map(({ id }) => id));
+    service.setRulesetMode(characterId, "2024");
+    const items = shop();
+    for (const { name, cost, subtitle } of inventory.chapters.poisons) {
+      const [id] = map.entries[`poisons/${norm(name)}`];
+      expect(old.has(id)).toBe(false);
+      const item = items.find((row) => row.id === id);
+      expect(item).toMatchObject({ name, priceGp: parseInt(cost.replaceAll(",", ""), 10) });
+      const delivery = subtitle.split(" ")[0].toUpperCase();
+      const rule = library.byId.get(`ID_WOTC_DMG24_RULE_POISON_${delivery}`)!;
+      expect(item!.description).toContain(rule.descriptionXml);
+      expect(service.addItem(characterId, { itemId: id }).items.at(-1)?.name).toBe(name);
+    }
+  });
+
   it("renames every spell and item the document lists without its original proper noun", async () => {
     const map = JSON.parse(await readFile(join(SRD_DIR, "srd-5.2.1.map.json"), "utf8"));
     const denylist = JSON.parse(await readFile(join(SRD_DIR, "ip-denylist.json"), "utf8")).patterns.map((pattern: string) => new RegExp(pattern, "i"));
-    expect(Object.keys(map.renames)).toHaveLength(26);
+    expect(Object.keys(map.renames)).toHaveLength(28);
     for (const [from, to] of Object.entries<string>(map.renames)) {
       expect(denylist.some((pattern: RegExp) => pattern.test(from)), `${from} should be denylisted`).toBe(true);
       expect(denylist.some((pattern: RegExp) => pattern.test(to)), `${to} must not be denylisted`).toBe(false);

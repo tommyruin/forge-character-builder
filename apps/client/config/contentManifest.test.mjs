@@ -336,6 +336,7 @@ describe("browser corpus manifest", () => {
       "srd-5.2.1/items/items-tools.xml",
       "srd-5.2.1/items/items-weapons.xml",
       "srd-5.2.1/items/magic/items-armor.xml",
+      "srd-5.2.1/items/magic/items-poison.xml",
       "srd-5.2.1/items/magic/items-potions.xml",
       "srd-5.2.1/items/magic/items-rings.xml",
       "srd-5.2.1/items/magic/items-rods.xml",
@@ -344,6 +345,7 @@ describe("browser corpus manifest", () => {
       "srd-5.2.1/items/magic/items-wands.xml",
       "srd-5.2.1/items/magic/items-weapons.xml",
       "srd-5.2.1/items/magic/items-wondrous.xml",
+      "srd-5.2.1/items/magic/rules.xml",
       "srd-5.2.1/misc/languages.xml",
       "srd-5.2.1/misc/proficiencies.xml",
       "srd-5.2.1/misc/weapon-mastery-properties.xml",
@@ -366,8 +368,8 @@ describe("browser corpus manifest", () => {
       "system/system-proxies.xml",
       "system/system-unarmed-riders.xml",
     ]);
-    expect(files).toHaveLength(158);
-    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(4231061);
+    expect(files).toHaveLength(160);
+    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(4246256);
     const manifest = createContentManifest(files);
     expect(manifest.source).toBe("apps/client/public/content");
     expect(manifest.sourceCategories).toEqual([
@@ -377,9 +379,9 @@ describe("browser corpus manifest", () => {
       "Player’s Handbook (2024)",
       "System Reference Document",
     ]);
-    expect(manifest.digest).toBe("a52352456ea25d028d92a63258956fbcd0471dd3a6d9c732a392e6310de10148");
+    expect(manifest.digest).toBe("720936c2e808e83a3d266b99c5fd1a00a7de2758c04fb641ff19965051f24570");
     expect(createHash("sha256").update(paths.join("\n")).digest("hex"))
-      .toBe("3003e39903c19e34d9162b7c4b0c74632e1d0c67e7333f92ac3f75f080d67b13");
+      .toBe("cb692b159a7e5f14c8e95c605cf32e975bb7cfebfba6803bcaaaa12c14f8e04c");
     // The raw corpus tree is never bundled.
     expect(paths.some((path) => /(^|\/)(one-grung|xanathars|dungeon-masters-guide|monster-manual|players-handbook-2024|supplements|ua|unearthed-arcana)(\/|\.|$)/i.test(path))).toBe(false);
   });

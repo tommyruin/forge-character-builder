@@ -53,7 +53,10 @@ export const EDITIONS = {
      * baseline does not. They are kept only when a retained element reaches
      * them, never as roots, and never when the baseline already defines the id.
      */
-    dependencyFiles: { "internal.xml": join(CORPUS_ROOT, "internal.xml") },
+    dependencyFiles: {
+      "internal.xml": join(CORPUS_ROOT, "internal.xml"),
+      "items/magic/rules.xml": join(CORPUS_ROOT, "dungeon-masters-guide-2024", "rules.xml"),
+    },
     skipShippedIds: false,
     /**
      * Inventory chapters that name creature stat blocks. An Information element
@@ -74,7 +77,6 @@ export const EDITIONS = {
       "monsters/source.xml": "the publisher's product description, which is not SRD text; an authored Source element ships instead",
       "items/magic/items-firearms-and-explosives.xml": "firearms and explosives of a later age are not SRD 5.2.1 content",
       "items/magic/items-gifts.xml": "supernatural gifts are not SRD 5.2.1 content",
-      "items/magic/items-poison.xml": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
       "items/magic/items-trade-goods.xml": "trade goods are not SRD 5.2.1 content",
       "items/magic/items-treasure.xml": "gemstones and art objects are not SRD 5.2.1 content",
     },
@@ -89,7 +91,7 @@ export const EDITIONS = {
     chapterTypes: {
       classes: ["Class"], subclasses: ["Archetype"], backgrounds: ["Background"], species: ["Race"], feats: ["Feat"],
       metamagicOptions: ["Class Feature"], eldritchInvocations: ["Class Feature"], masteryProperties: ["Weapon Property"],
-      equipment: ["Item", "Weapon", "Armor"], languages: ["Language"], spells: ["Spell"], animals: ["Companion"],
+      equipment: ["Item", "Weapon", "Armor"], poisons: ["Item"], languages: ["Language"], spells: ["Spell"], animals: ["Companion"],
       magicItems: ["Magic Item"],
     },
     chapterFiles: {
@@ -954,13 +956,13 @@ async function buildOutputs(corpus, map) {
       const target = byId.get(namedId);
       if (target && !NAMED_TYPES.has(target.type) && !retained.has(target.id) && !map.excluded[target.id]) queue.push(target);
     }
-    // A description that embeds an Information element (a mount's stat block)
-    // needs it to render. It ships only when the SRD lists that creature or the
-    // map keeps it, so stat blocks for non-SRD creatures stay dropped.
+    // Poison descriptions embed their delivery rule. An embedded stat block
+    // ships only when the SRD lists that creature or the map keeps it.
     for (const referencedId of referencesOf(element)) {
       const target = byId.get(referencedId);
-      if (target?.type !== "Information" || retained.has(target.id) || map.excluded[target.id]) continue;
-      if (statBlockNames.has(norm(target.name)) || keepIds.has(target.id)) queue.push(target);
+      if (!target || retained.has(target.id) || map.excluded[target.id]) continue;
+      if (target.type === "Rule" && DEPENDENCY_FILES[target.path]) queue.push(target);
+      if (target.type === "Information" && (statBlockNames.has(norm(target.name)) || keepIds.has(target.id))) queue.push(target);
     }
     for (const select of element.selects) {
       if (!select.supports || select.supports.includes("$(")) continue;
@@ -978,7 +980,7 @@ async function buildOutputs(corpus, map) {
   const corpusCommit = map.corpusCommit;
   for (const [path, file] of corpus) {
     if (EXCLUDED_FILES[path]) continue;
-    const dependencyOf = file.dependency ? `core/internal.xml (engine-level Internal elements the ${edition.key === "5.1" ? 2014 : 2024} content grants)` : null;
+    const dependencyOf = file.dependency && path === "internal.xml" ? `core/internal.xml (engine-level Internal elements the ${edition.key === "5.1" ? 2014 : 2024} content grants)` : null;
     const kept = [];
     let dropped = 0;
     for (const node of file.nodes) {
