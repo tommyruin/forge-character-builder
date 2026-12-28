@@ -17,6 +17,7 @@ import {
 } from "../selection/selection.js";
 import { computeStatistics } from "../statistics/calculator.js";
 import { freshService } from "./character-factory.js";
+import { turn } from "./turn.js";
 
 /** The id every character built here is kept under. */
 export const BUILD_ID = "sweep";
@@ -241,7 +242,7 @@ export function sweepBuild(library: ElementLibrary, start: SweepStart, filled?: 
  * that finds something the character is built again in full, since a choice may
  * have lacked a pick that was passed over.
  */
-export function sweepClass(library: ElementLibrary, classId: string): Map<string, string[]> {
+export async function sweepClass(library: ElementLibrary, classId: string): Promise<Map<string, string[]>> {
   const wrong = new Map<string, string[]>();
   const add = (subject: string, found: string[]): void => {
     if (found.length > 0) wrong.set(subject, found);
@@ -249,6 +250,7 @@ export function sweepClass(library: ElementLibrary, classId: string): Map<string
   const filled = new Set<string>();
   add(classId, sweepBuild(library, { classId, level: 20 }, filled));
   for (const { id: archetypeId } of archetypesOf(library, classId)) {
+    await turn();
     const start = { classId, archetypeId, level: 20 };
     if (sweepBuild(library, start, new Set(filled)).length > 0) add(archetypeId, sweepBuild(library, start));
   }

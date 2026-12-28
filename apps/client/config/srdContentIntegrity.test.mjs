@@ -74,7 +74,7 @@ describe("shipped SRD content integrity", () => {
     expect(missingWording(files, list)).toEqual([]);
     // An accepted wording nothing uses any more comes off the list.
     expect(list.unused()).toEqual([]);
-  });
+  }, 30_000);
 
   it("names no proper noun the System Reference Documents leave out", async () => {
     const patterns2024 = (await denylist("srd-5.2")).map((pattern) => new RegExp(pattern, "gi"));

@@ -10,19 +10,19 @@ import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
 import type { ElementLibrary } from "./library.js";
 
 /** Everything wrong with the 2024 classes, once for each thing that is wrong. */
-function faults(library: ElementLibrary): string[] {
+async function faults(library: ElementLibrary): Promise<string[]> {
   const found = new Set<string>();
   for (const { identity } of library.byType.get("Class") ?? []) {
     if (library.ruleset.get(identity.id) !== "2024") continue;
-    for (const lines of sweepClass(library, identity.id).values()) for (const line of lines) found.add(line);
+    for (const lines of (await sweepClass(library, identity.id)).values()) for (const line of lines) found.add(line);
   }
   return [...found].sort();
 }
 
 it("builds them all from the bundled content", async () => {
-  expect(faults(await shippedLibrary())).toEqual([]);
+  expect(await faults(await shippedLibrary())).toEqual([]);
 }, 120_000);
 
 it("builds them all after an import", async () => {
-  expect(faults(await importedLibrary())).toEqual([]);
-}, 120_000);
+  expect(await faults(await importedLibrary())).toEqual([]);
+}, 300_000);

@@ -62,6 +62,7 @@ export default defineConfig({
     fileParallelism: inCi,
     ...(inCi || withCoverage ? { testTimeout: 30_000, hookTimeout: 60_000 } : {}),
     globalSetup: ["packages/engine/src/testing/corpus-preflight.ts"],
+    setupFiles: ["packages/engine/src/testing/setup.ts"],
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.ts"],

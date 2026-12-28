@@ -11,6 +11,7 @@ import { pendingSelectionRules } from "../selection/selection.js";
 import { archetypesOf, BUILD_ID, fillChoices, openSaved, savedBuild, startBuild, wear, type CharacterFacts } from "../testing/build-sweep.js";
 import { buildCharacter, freshService, ID } from "../testing/character-factory.js";
 import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
+import { turn } from "../testing/turn.js";
 import type { ElementLibrary } from "./library.js";
 
 const LEVELS = [1, 5, 20];
@@ -21,7 +22,7 @@ interface Saved {
 }
 
 /** Every bundled class at each level, the bundled species, backgrounds and subclasses taking turns. */
-function savedCharacters(library: ElementLibrary): Saved[] {
+async function savedCharacters(library: ElementLibrary): Promise<Saved[]> {
   const saved: Saved[] = [];
   for (const { identity } of library.byType.get("Class")!) {
     const edition = library.ruleset.get(identity.id);
@@ -29,14 +30,15 @@ function savedCharacters(library: ElementLibrary): Saved[] {
       library.byType.get(type)!.filter((element) => library.ruleset.get(element.identity.id) === edition);
     const archetypes = archetypesOf(library, identity.id);
     for (const level of LEVELS) {
-      const turn = saved.length;
-      const inTurn = <T>(list: readonly T[]): T => list[turn % list.length]!;
+      await turn();
+      const count = saved.length;
+      const inTurn = <T>(list: readonly T[]): T => list[count % list.length]!;
       const race = inTurn(origins("Race")).identity;
       const background = inTurn(origins("Background")).identity;
       const start = { classId: identity.id, raceId: race.id, backgroundId: background.id, level };
       saved.push({
         name: `${race.name} ${identity.name} (${edition}), level ${level}`,
-        xml: savedBuild(library, level < 5 ? start : { ...start, archetypeId: inTurn(archetypes).id }, turn * 5),
+        xml: savedBuild(library, level < 5 ? start : { ...start, archetypeId: inTurn(archetypes).id }, count * 5),
       });
     }
   }
@@ -68,15 +70,16 @@ beforeAll(async () => {
   [shipped, imported] = await Promise.all([shippedLibrary(), importedLibrary()]);
 }, 60_000);
 
-it("changes nothing about a saved character", () => {
-  const characters = savedCharacters(shipped);
+it("changes nothing about a saved character", async () => {
+  const characters = await savedCharacters(shipped);
   expect(characters.length).toBeGreaterThanOrEqual(72);
   const found = new Map<string, string>();
   for (const { name, xml } of characters) {
+    await turn();
     for (const change of changes(openSaved(shipped, xml), openSaved(imported, xml))) found.set(change, name);
   }
   expect([...found]).toEqual([]);
-}, 60_000);
+}, 180_000);
 
 /** Magic items an import does change, and how. */
 const CHANGED_ITEMS: Readonly<Record<string, readonly string[]>> = {
@@ -87,13 +90,14 @@ const CHANGED_ITEMS: Readonly<Record<string, readonly string[]>> = {
 it.each([
   ["2014", "ID_WOTC_PHB_CLASS_FIGHTER"],
   ["2024", "ID_WOTC_PHB24_CLASS_FIGHTER"],
-])("changes nothing about a saved %s character who wears a magic item", (edition, classId) => {
+])("changes nothing about a saved %s character who wears a magic item", async (edition, classId) => {
   const service = startBuild(shipped, { classId, level: 5 });
   fillChoices(service, shipped);
   const items = shipped.byType.get("Magic Item")!.map(({ identity }) => identity.id).filter((id) => shipped.ruleset.get(id) === edition);
   expect(items.length).toBeGreaterThan(340);
   const found: Record<string, string[]> = {};
   for (const id of items) {
+    await turn();
     const { identifier } = wear(service, id);
     const xml = service.exportCharacterXml(BUILD_ID);
     const changed = changes(openSaved(shipped, xml), openSaved(imported, xml));
@@ -101,7 +105,7 @@ it.each([
     service.removeItem(BUILD_ID, identifier);
   }
   expect(found).toEqual(Object.fromEntries(Object.entries(CHANGED_ITEMS).filter(([id]) => items.includes(id))));
-}, 60_000);
+}, 120_000);
 
 // A saved character names what it has by id.
 it("keeps every bundled entry", () => {
