@@ -28,6 +28,8 @@
  * spurious +2 on their fist.
  */
 
+import { DAMAGE_TYPES } from "@forge-cb/api";
+
 /** Content keys that replace the unarmed damage die, with their display label. */
 const DIE_KEYS: ReadonlyArray<readonly [string, string]> = [
   ["martial arts:dice", "Martial Arts"],
@@ -159,7 +161,7 @@ export function resolveUnarmedProfile(
   return {
     dice: die === null ? "1" : `1d${die.size}`,
     dieSource: die?.source ?? null,
-    damageType: "bludgeoning",
+    damageType: DAMAGE_TYPES.find((type) => statistics[`unarmed strike:type:${type}`]) ?? "bludgeoning",
     defaultAbility: allowsDexterity && dexterity > strength ? "Dexterity" : "Strength",
     attackRiders: sumOf(statistics, ATTACK_RIDER_KEYS),
     damageRiders: sumOf(statistics, DAMAGE_RIDER_KEYS),

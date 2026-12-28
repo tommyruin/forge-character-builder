@@ -1187,7 +1187,10 @@ export function computeStatistics(
       const ownMax = Math.min(max, max - winningExtra + increase.extra);
       score = Math.max(score, Math.min(score + increase.bonus, ownMax));
     }
-    score = Math.max(score, scoreSet);
+    // Several items can qualify for different increases at once. Cap the
+    // bonus on top of a set score, without lowering a base set by content.
+    const setLimit = Math.max(30, baseValue.get(`${ability}:score:set`) ?? scoreSet);
+    score = Math.max(score, Math.min(setLimit, scoreSet));
     finalScores[ability] = score;
     values[`${ability}:score`] = score;
     const mod = abilityModifier(score);

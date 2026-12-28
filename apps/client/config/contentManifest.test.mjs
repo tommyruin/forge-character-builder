@@ -367,7 +367,7 @@ describe("browser corpus manifest", () => {
       "system/system-unarmed-riders.xml",
     ]);
     expect(files).toHaveLength(158);
-    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(4223428);
+    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(4231061);
     const manifest = createContentManifest(files);
     expect(manifest.source).toBe("apps/client/public/content");
     expect(manifest.sourceCategories).toEqual([
@@ -377,7 +377,7 @@ describe("browser corpus manifest", () => {
       "Player’s Handbook (2024)",
       "System Reference Document",
     ]);
-    expect(manifest.digest).toBe("c47d18ad4ab226527cab19d3c23883d28cfb4d9c59cf42622bd871880e7702d2");
+    expect(manifest.digest).toBe("a52352456ea25d028d92a63258956fbcd0471dd3a6d9c732a392e6310de10148");
     expect(createHash("sha256").update(paths.join("\n")).digest("hex"))
       .toBe("3003e39903c19e34d9162b7c4b0c74632e1d0c67e7333f92ac3f75f080d67b13");
     // The raw corpus tree is never bundled.

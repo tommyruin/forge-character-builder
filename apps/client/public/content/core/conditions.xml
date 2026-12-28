@@ -117,4 +117,89 @@
 	<element name="Vulnerability (Thunder)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_DAMAGE_VULNERABILITY_THUNDER">
 		<supports>Vulnerability</supports>
 	</element>
+	<element name="Immunity (Poisoned)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+	<element name="Immunity (Disease)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_DISEASE" />
+	<element name="Immunity (Magical sleep)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_SLEEP" />
+	<element name="Immunity (Magic Missile damage)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_MISSILE" />
+	<element name="Immunity (Falling damage)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_FALLING" />
+	<element name="Immunity (Paralysis and restraint from magic)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_FREE_ACTION" />
+	<element name="Resistance (Ranged weapon attacks)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_RESISTANCE_RANGED_ATTACKS" />
+	<element name="Resistance (Attacks with ranged weapons)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_RESISTANCE_RANGED_WEAPONS" />
+	<element name="Immunity (Charmed or frightened by elementals or fey)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_NATURES_WARD" />
+	<element name="Immunity (Charmed while conscious)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_CHARMED_CONSCIOUS" />
+	<element name="Immunity (Frightened while conscious)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_FRIGHTENED_CONSCIOUS" />
+	<element name="Immunity (Charmed in your aura)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_CHARMED_AURA" />
+	<element name="Immunity (Frightened in your aura)" type="Condition" source="Internal" id="ID_INTERNAL_CONDITION_IMMUNITY_FRIGHTENED_AURA" />
+
+	<!-- Lasting defences that species traits and class features give in their text alone. -->
+	<append id="ID_RACIAL_TRAIT_FEY_ANCESTRY">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_SLEEP" />
+		</rules>
+	</append>
+	<append id="ID_RACIAL_TRAIT_HALFELF_FEY_ANCESTRY">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_SLEEP" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB24_RACIAL_TRAIT_ELF_TRANCE">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_SLEEP" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_CLASS_FEATURE_MONK_PURITY_OF_BODY">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_IMMUNITY_POISON" />
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_DISEASE" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_CLASS_FEATURE_PALADIN_DIVINE_HEALTH">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_DISEASE" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_ARCHETYPE_FEATURE_CIRCLE_LAND_NATURES_WARD">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_IMMUNITY_POISON" />
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_DISEASE" />
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_NATURES_WARD" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB24_ARCHETYPE_FEATURE_DRUID_LAND_NATURES_WARD">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_CLASS_FEATURE_PALADIN_AURA_OF_COURAGE">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FRIGHTENED_CONSCIOUS" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_ARCHETYPE_FEATURE_PALADIN_AURA_OF_DEVOTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_CHARMED_CONSCIOUS" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB24_CLASS_FEATURE_PALADIN_AURA_OF_COURAGE">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FRIGHTENED_AURA" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB24_ARCHETYPE_FEATURE_PALADIN_OATH_OF_DEVOTION_AURA_OF_DEVOTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_CHARMED_AURA" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB_ARCHETYPE_FEATURE_FIEND_FIENDISH_RESILIENCE">
+		<rules>
+			<select type="Condition" name="Fiendish Resilience" supports="Resistance" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_PHB24_ARCHETYPE_FEATURE_WARLOCK_FIEND_PATRON_FIENDISH_RESILIENCE">
+		<rules>
+			<select type="Condition" name="Fiendish Resilience" supports="Resistance,!ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FORCE" />
+		</rules>
+	</append>
 </elements>

@@ -15,6 +15,8 @@ import { CharacterService } from "../character/service.js";
 import { buildCharacterSheetModel } from "./model.js";
 import { buildCorpusLibrary } from "../testing/corpus.js";
 import { seededRng } from "../testing/character-factory.js";
+import { BUILD_ID, startBuild } from "../testing/build-sweep.js";
+import { pendingSelectionRules, selectionOptions } from "../selection/selection.js";
 
 const SCALE_MAIL = "ID_WOTC_ARMOR_MEDIUM_SCALE_MAIL";
 const DRAGON_SCALE_MAIL_BLACK = "ID_WOTC_DMG_MAGIC_ITEM_DRAGON_SCALE_MAIL_BLACK";
@@ -80,6 +82,36 @@ function defences(service: CharacterService, id: string, library: ElementLibrary
   const model = buildCharacterSheetModel(service.getCharacter(id), library, { mode: "full" });
   return model.formValues?.["details_resistances"] ?? "";
 }
+
+describe("lasting defences from species and classes", () => {
+  it.each([
+    ["ID_RACE_ELF", "ID_WOTC_PHB_CLASS_MONK", undefined, ["Magical sleep", "Disease", "Poison, Poisoned"]],
+    ["ID_RACE_HALFELF", "ID_WOTC_PHB_CLASS_DRUID", "ID_WOTC_PHB_ARCHETYPE_CIRCLEOFTHELAND", ["Magical sleep", "elementals or fey", "Poison, Poisoned"]],
+    ["ID_WOTC_PHB24_RACE_ELF", "ID_WOTC_PHB24_CLASS_DRUID", "ID_WOTC_PHB24_ARCHETYPE_DRUID_CIRCLE_OF_THE_LAND", ["Magical sleep", "Poisoned"]],
+    [undefined, "ID_WOTC_PHB_CLASS_PALADIN", "ID_WOTC_PHB_ARCHETYPE_PALADIN_OATH_OF_DEVOTION", ["Disease", "Frightened while conscious", "Charmed while conscious"]],
+    [undefined, "ID_WOTC_PHB24_CLASS_PALADIN", "ID_WOTC_PHB24_ARCHETYPE_PALADIN_OATH_OF_DEVOTION", ["Frightened in your aura", "Charmed in your aura"]],
+  ] as const)("prints the defences of %s and %s with their limits", async (raceId, classId, archetypeId, expected) => {
+    const library = await corpusLibrary();
+    const service = startBuild(library, { raceId, classId, archetypeId, level: 10 });
+    const text = defences(service, BUILD_ID, library);
+    for (const benefit of expected) expect(text).toContain(benefit);
+  });
+
+  it.each([
+    ["ID_WOTC_PHB_CLASS_WARLOCK", "ID_WOTC_PHB_ARCHETYPE_OTHERWORLDLY_PATRON_FIEND", true],
+    ["ID_WOTC_PHB24_CLASS_WARLOCK", "ID_WOTC_PHB24_ARCHETYPE_WARLOCK_FIEND_PATRON", false],
+  ] as const)("offers the resistances available to %s", async (classId, archetypeId, force) => {
+    const library = await corpusLibrary();
+    const service = startBuild(library, { classId, archetypeId, level: 10 });
+    const state = service.getCharacter(BUILD_ID);
+    const rule = pendingSelectionRules(state).find((choice) => choice.name === "Fiendish Resilience")!;
+    const options = selectionOptions(state, library, rule);
+    expect(options).toHaveLength(force ? 13 : 12);
+    expect(options.some((option) => option.name === "Resistance (Force)")).toBe(force);
+    service.setSelection(BUILD_ID, rule.identifier, "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_ACID");
+    expect(defences(service, BUILD_ID, library)).toContain("Resistances: Acid");
+  });
+});
 
 /** The canonical "conditions" section's tokens, in order. */
 function conditionTokens(service: CharacterService, id: string, library: ElementLibrary): string[] {
@@ -153,8 +185,8 @@ describe.each(["2014", "2024"])("sheet damage defences (%s rules)", (mode) => {
     });
     // The periapt needs no attunement: wearing it is what conveys the immunity.
     service.equipItem(id, dto.items.at(-1)!.identifier, "worn");
-    expect(defences(service, id, library)).toBe("Resistances: Acid, Fire\nImmunities: Poison");
-    expect(conditionTokens(service, id, library).join(" ")).toContain("Poison");
+    expect(defences(service, id, library)).toBe("Resistances: Acid, Fire\nImmunities: Poison, Poisoned");
+    expect(conditionTokens(service, id, library).join(" ")).toContain("Poison, Poisoned");
   });
 
   it("drops a type as soon as its source stops conveying it", () => {

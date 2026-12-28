@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { CharacterService } from "../character/service.js";
 import type { ElementLibrary } from "../content/library.js";
 import { parseAppendsFile, type Rule } from "../content/parser.js";
+import { pendingSelectionRules, selectionOptions } from "../selection/selection.js";
 import { buildCharacterSheetModel } from "../sheet/model.js";
 import { computeStatistics, initiativeAdvantageSources } from "../statistics/calculator.js";
 import { BUILD_ID, fillChoices, startBuild, wear } from "../testing/build-sweep.js";
@@ -89,6 +90,10 @@ describe.each(LIBRARIES)("on %s", (_, load) => {
     ["a belt that sets a score", "2024", [["BELT_OF_HILL_GIANT_STRENGTH"]], { "strength:score": 21 }],
     ["a hammer alone", "2024", [["HAMMER_OF_THUNDERBOLTS"]], { "strength:score": 18 }],
     ["a hammer that asks for another item", "2024", [["GAUNTLETS_OF_OGRE_POWER"], ["HAMMER_OF_THUNDERBOLTS"]], { "strength:score": 23 }],
+    ["a hammer over gauntlets", "2014", [["GAUNTLETS_OF_OGRE_POWER"], ["HAMMER_OF_THUNDERBOLTS"]], { "strength:score": 23 }],
+    ["a hammer over a belt", "2014", [["HAMMER_OF_THUNDERBOLTS"], ["BELT_OF_FIRE_GIANT_STRENGTH"]], { "strength:score": 29 }],
+    ["a hammer over both items", "2014", [["GAUNTLETS_OF_OGRE_POWER"], ["BELT_OF_STORM_GIANT_STRENGTH"], ["HAMMER_OF_THUNDERBOLTS"]], { "strength:score": 30 }],
+    ["a hammer over both items in 2024", "2024", [["GAUNTLETS_OF_OGRE_POWER"], ["BELT_OF_CLOUD_GIANT_STRENGTH"], ["HAMMER_OF_THUNDERBOLTS"]], { "strength:score": 30 }],
     ["gloves with two speeds", "2024", [["GLOVES_OF_SWIMMING_AND_CLIMBING"]], { "speed:climb": 30, "speed:swim": 30 }],
     ["a robe with two senses", "2024", [["ROBE_OF_EYES"]], { "darkvision:range": 120, "truesight:range": 120 }],
     ["armour that arms the hands", "2024", [["DEMON_ARMOR"]], { ac: 17, "unarmed strike:dice": 8, "unarmed strike:attack": 1, "unarmed strike:damage": 1 }],
@@ -100,6 +105,32 @@ describe.each(LIBRARIES)("on %s", (_, load) => {
     const service = fighter(library, edition);
     for (const [item, base] of worn) wear(service, `${PREFIX[edition]}${item}`, base);
     expect(numbersOf(service, library)).toMatchObject(expected);
+  });
+
+  it.each(EDITIONS)("changes unarmed damage only while the %s armour is active", (edition) => {
+    const service = fighter(load(), edition);
+    const { identifier } = wear(service, `${PREFIX[edition]}DEMON_ARMOR`);
+    service.createAttack(BUILD_ID, { mode: "unarmed" });
+    const damage = () => service.getAttacks(BUILD_ID).find((row) => row.kind === "unarmed")!.damage;
+    expect(damage()).toMatch(/^1d8.* slashing$/);
+    service.attuneItem(BUILD_ID, identifier, false);
+    expect(damage()).toMatch(/ bludgeoning$/);
+  });
+
+  it("offers the three armour resistances and prints only the active choice", () => {
+    const library = load();
+    const service = fighter(library, "2014");
+    const { identifier } = wear(service, `${PREFIX["2014"]}ARMOR_OF_VULNERABILITY`);
+    const state = service.getCharacter(BUILD_ID);
+    const rule = pendingSelectionRules(state).find((choice) => choice.name === "Damage resistance")!;
+    const options = selectionOptions(state, library, rule);
+    expect(options.map((option) => option.name).sort()).toEqual(["Resistance (Bludgeoning)", "Resistance (Piercing)", "Resistance (Slashing)"]);
+    const defences = () => buildCharacterSheetModel(service.getCharacter(BUILD_ID), library, { mode: "full" }).formValues?.details_resistances;
+    expect(defences()).not.toContain("Resistances:");
+    service.setSelection(BUILD_ID, rule.identifier, "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_PIERCING");
+    expect(defences()).toContain("Resistances: Piercing");
+    service.attuneItem(BUILD_ID, identifier, false);
+    expect(defences()).not.toContain("Piercing");
   });
 
   it.each<[Edition, string, string, string]>([
@@ -123,6 +154,18 @@ describe.each(LIBRARIES)("on %s", (_, load) => {
   });
 
   it.each<[Edition, string, string]>([
+    ["2024", "PERIAPT_OF_PROOF_AGAINST_POISON", "ID_INTERNAL_CONDITION_IMMUNITY_POISONED"],
+    ["2014", "PERIAPT_OF_PROOF_AGAINST_POISON", "ID_INTERNAL_CONDITION_IMMUNITY_POISONED"],
+    ["2024", "BROOCH_OF_SHIELDING", "ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_MISSILE"],
+    ["2014", "BROOCH_OF_SHIELDING", "ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_MISSILE"],
+    ["2024", "RING_OF_FREE_ACTION", "ID_INTERNAL_CONDITION_IMMUNITY_FREE_ACTION"],
+    ["2014", "RING_OF_FREE_ACTION", "ID_INTERNAL_CONDITION_IMMUNITY_FREE_ACTION"],
+    ["2024", "RING_OF_FEATHER_FALLING", "ID_INTERNAL_CONDITION_IMMUNITY_FALLING"],
+    ["2014", "RING_OF_FEATHER_FALLING", "ID_INTERNAL_CONDITION_IMMUNITY_FALLING"],
+    ["2024", "SHIELD_OF_MISSILE_ATTRACTION", "ID_INTERNAL_CONDITION_RESISTANCE_RANGED_WEAPONS"],
+    ["2014", "SHIELD_OF_MISSILE_ATTRACTION", "ID_INTERNAL_CONDITION_RESISTANCE_RANGED_ATTACKS"],
+    ["2014", "PERIAPT_OF_HEALTH", "ID_INTERNAL_CONDITION_IMMUNITY_DISEASE"],
+    ["2014", "RING_OF_AIR_ELEMENTAL_COMMAND", "ID_INTERNAL_CONDITION_IMMUNITY_FALLING"],
     ["2024", "FROST_BRAND", "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE"],
     ["2024", "DEMON_ARMOR", "ID_LANGUAGE_ABYSSAL"],
     ["2014", "FROST_BRAND", "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE"],

@@ -17,6 +17,33 @@
 
 	<!-- 2024 rules -->
 
+	<!-- Items that keep something from harming the wearer. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_BROOCH_OF_SHIELDING">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_MISSILE" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_PERIAPT_OF_PROOF_AGAINST_POISON">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_RING_OF_FEATHER_FALLING">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FALLING" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_RING_OF_FREE_ACTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FREE_ACTION" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_SHIELD_OF_MISSILE_ATTRACTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_RESISTANCE_RANGED_WEAPONS" />
+		</rules>
+	</append>
+
 	<!-- Cloak of Invisibility: 3 charges. -->
 	<append id="ID_WOTC_DMG24_MAGIC_ITEM_CLOAK_OF_INVISIBILITY">
 		<setters>
@@ -28,6 +55,7 @@
 	<append id="ID_WOTC_DMG24_MAGIC_ITEM_DEMON_ARMOR">
 		<rules>
 			<grant type="Language" id="ID_LANGUAGE_ABYSSAL" />
+			<stat name="unarmed strike:type:slashing" value="1" />
 			<stat name="unarmed strike:dice" value="8" bonus="unarmed strike" />
 			<stat name="unarmed strike:attack" value="1" />
 			<stat name="unarmed strike:damage" value="1" />
@@ -127,10 +155,55 @@
 
 	<!-- 2014 rules -->
 
+	<!-- Items that keep something from harming the wearer. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_BROOCH_OF_SHIELDING">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_MAGIC_MISSILE" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_PERIAPT_OF_PROOF_AGAINST_POISON">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_POISONED" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_RING_OF_FEATHER_FALLING">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FALLING" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_RING_OF_FREE_ACTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FREE_ACTION" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_PERIAPT_OF_HEALTH">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_DISEASE" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_RING_OF_AIR_ELEMENTAL_COMMAND">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_IMMUNITY_FALLING" />
+		</rules>
+	</append>
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_SHIELD_OF_MISSILE_ATTRACTION">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_RESISTANCE_RANGED_ATTACKS" />
+		</rules>
+	</append>
+
+	<!-- Armor of Vulnerability: resistance to one of three damage types. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_ARMOR_OF_VULNERABILITY">
+		<rules>
+			<select type="Condition" name="Damage resistance" supports="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_BLUDGEONING||ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_PIERCING||ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_SLASHING" />
+		</rules>
+	</append>
+
 	<!-- Demon Armor: as above. -->
 	<append id="ID_WOTC_DMG_MAGIC_ITEM_DEMON_ARMOR">
 		<rules>
 			<grant type="Language" id="ID_LANGUAGE_ABYSSAL" />
+			<stat name="unarmed strike:type:slashing" value="1" />
 			<stat name="unarmed strike:dice" value="8" bonus="unarmed strike" />
 			<stat name="unarmed strike:attack" value="1" />
 			<stat name="unarmed strike:damage" value="1" />
@@ -152,6 +225,14 @@
 		</setters>
 		<rules>
 			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE" />
+		</rules>
+	</append>
+
+	<!-- The original raises the natural score. A belt or gauntlets set a
+	     separate score, and the higher of the two applies. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_HAMMER_OF_THUNDERBOLTS">
+		<rules>
+			<stat name="strength:score:set" value="4" bonus="might of giants" />
 		</rules>
 	</append>
 

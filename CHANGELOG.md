@@ -163,6 +163,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The 2014 Hammer of Thunderbolts adds 4 to Strength set by a belt or
+  gauntlets, and the hammer of either edition stops at 30.
+- The 2014 Armor of Vulnerability asks which damage type it resists, and
+  unarmed strikes in Demon Armor deal slashing damage.
+- The sheet's resistances and immunities include the lasting ones that species
+  traits, class features and items give in their text alone, such as Fey
+  Ancestry, Purity of Body and the Ring of Free Action.
+- Fiendish Resilience asks which damage type you resist.
 - A 2014 ranger who favors humanoids chooses two kinds at levels 1, 6 and 14. A
   saved character gets the choices when it is next opened.
 - An item keeps its attunement, and its attunement slot, when it is taken off or

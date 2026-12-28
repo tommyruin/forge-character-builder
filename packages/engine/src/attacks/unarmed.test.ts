@@ -26,6 +26,11 @@ describe("unarmed strike profile", () => {
     expect(profile.damageRiders).toBe(0);
   });
 
+  it("reads the damage type independently of the winning die", () => {
+    const profile = resolveUnarmedProfile({ "martial arts:dice": 10, "unarmed strike:type:force": 1 }, abilities(16, 14));
+    expect(profile).toMatchObject({ dice: "1d10", damageType: "force" });
+  });
+
   it("follows the 2014 monk martial arts die progression", () => {
     for (const [dice, expected] of [[4, "1d4"], [6, "1d6"], [8, "1d8"], [10, "1d10"]] as const) {
       const profile = resolveUnarmedProfile({ "martial arts:dice": dice }, abilities(16, 14));

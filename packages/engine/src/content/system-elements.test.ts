@@ -39,7 +39,7 @@ const PINNED_TYPE_COUNTS: Record<string, number> = {
   Level: 20,
   "Damage Type": 14,
   "Weapon Property": 44,
-  Condition: 39,
+  Condition: 52,
   "Weapon Group": 11,
   Option: 10,
   Size: 7,
