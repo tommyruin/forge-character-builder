@@ -196,10 +196,10 @@
 					<element type="Background Feature" name="Tool Proficiency (Pit Fighter)" requiredLevel="1" checksum="f6fed45b" registered="ID_DMSG_IBG_BACKGROUND_PROFICIENCY_PIT_FIGHTER_GAMING_SET">
 						<element type="Proficiency" name="Gaming Set 2 (Pit Fighter)" requiredLevel="1" checksum="57308f94" registered="ID_PROFICIENCY_GAMING_SET_PROFICIENCY_DICE_SET" />
 					</element>
-					<element type="List" name="Personality Trait" requiredLevel="1" number="1" checksum="6a85182f" isList="true" registered="4">I am brash and outspoken.</element>
-					<element type="List" name="Personality Trait" requiredLevel="1" number="2" checksum="f38c4995" isList="true" registered="6">I am unshakable and never back down.</element>
-					<element type="List" name="Ideal" requiredLevel="1" checksum="87910212" isList="true" registered="5">Respect. I respect the strong and the skilled; I don't care what they stand for (Neutral)</element>
-					<element type="List" name="Bond" requiredLevel="1" checksum="5a445921" isList="true" registered="2">I need glory and respect.</element>
+					<element type="List" name="Personality Trait" requiredLevel="1" number="1" checksum="6a85182f" isList="true" registered="4">Test personality trait.</element>
+					<element type="List" name="Personality Trait" requiredLevel="1" number="2" checksum="f38c4995" isList="true" registered="6">Second test personality trait.</element>
+					<element type="List" name="Ideal" requiredLevel="1" checksum="87910212" isList="true" registered="5">Test ideal.</element>
+					<element type="List" name="Bond" requiredLevel="1" checksum="5a445921" isList="true" registered="2">Test bond.</element>
 					<element type="List" name="Flaw" requiredLevel="1" checksum="e5345161" isList="true" registered="" />
 					<element type="Proficiency" name="Athletics" id="ID_PROFICIENCY_SKILL_ATHLETICS" />
 					<element type="Background Feature" name="Feature: Blood Brothers" id="ID_DMSG_IBG_BACKGROUND_FEATURE_PIT_FIGHTER_BLOOD_BROTHERS" />

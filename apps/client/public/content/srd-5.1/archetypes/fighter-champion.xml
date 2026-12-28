@@ -7,11 +7,6 @@
 	Retained 11 of 11 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="fighter-champion.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/fighter-champion.xml" />
-		</update>
-	</info>
 	<element name="Champion" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_CHAMPION">
 		<supports>Martial Archetype</supports>
 		<description>

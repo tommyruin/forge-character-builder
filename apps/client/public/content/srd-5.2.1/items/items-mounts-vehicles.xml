@@ -7,16 +7,9 @@
 	Retained 25 of 25 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Mounts and Vehicles</name>
-		<description>Mounts and Vehicles from Player's Handbook 2024</description>
-		<update version="0.0.3">
-			<file name="items-mounts-vehicles.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/items/items-mounts-vehicles.xml" />
-		</update>
-	</info>
 	<element name="Barding" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_BARDING">
 		<description>
-			<p>Barding is armor designed for a mount. Any type of armor on the Armor table in this chapter can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.</p>
+			<p>Barding is armor designed for a mount. Any type of armor on the Armor table in “Equipment” can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.</p>
 		</description>
 		<setters>
 			<set name="category">Mounts &amp; Vehicles</set>
@@ -223,7 +216,7 @@
 
 	<element name="Saddle, Exotic" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_SADDLE_EXOTIC">
 		<description>
-			<p>A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. An Exotic Saddle allows riding an aquatic or a flying mount.</p>
+			<p>A saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. An Exotic Saddle is required for riding an aquatic or a flying mount.</p>
 		</description>
 		<setters>
 			<set name="category">Mounts &amp; Vehicles</set>

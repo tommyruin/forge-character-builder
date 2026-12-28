@@ -13,10 +13,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { ElementLibrary } from "../content/library.js";
 import { isPhysicalEquipment } from "../content/equipment/categories.js";
+import { plainDescriptionText } from "../content/equipment/significance.js";
 import { CharacterService } from "../character/service.js";
 import { buildFighter3, seededRng, sharedLibrary } from "../testing/character-factory.js";
 import { localTemplateBundle } from "../testing/sheet-bundle.js";
 import { sheetCanonical } from "./canonical.js";
+import { NOTE_BUDGET } from "./item-summary.js";
 import { buildCharacterSheetModel, inventoryColumnEntries, type CharacterSheetModel } from "./model.js";
 import { writeCharacterSheetPdfWithTemplateBundle } from "./pdf.js";
 
@@ -30,12 +32,6 @@ const CLOAK = "ID_WOTC_DMG_MAGIC_ITEM_CLOAK_OF_PROTECTION";
 const POTION = "ID_WOTC_DMG_MAGIC_ITEM_POTION_OF_HEALING";
 
 const ROPE_SENTENCE = "Rope, whether made of hemp or silk, has 2 hit points and can be burst with a DC 17 Strength check.";
-const TOOLS_NOTE = [
-  "Perhaps the most common tools used by adventurers, thieves’ tools are designed for picking locks and foiling traps.",
-  "Set a Trap.",
-  "The total of your check becomes the DC for someone else’s attempt to discover or disable the trap.",
-  "The trap deals damage appropriate to the materials used in crafting it (such as poison or a weapon) or damage equal to half the total of your check, whichever the DM deems appropriate.",
-].join(" ");
 const RING_LATER_TEXT = "The spell cast from the ring is no longer stored in it, freeing up space.";
 
 let library: ElementLibrary;
@@ -87,8 +83,14 @@ describe("inventoryColumnEntries", () => {
     ]);
     expect(entries[1]!.text).toContain(RING_LATER_TEXT);
     expect(entries[3]!.text).toBe(ROPE_SENTENCE);
-    expect(entries[4]!.text).toBe(TOOLS_NOTE);
-    expect(entries[4]!.html).toContain("<p><strong><em>Set a Trap.</em></strong> The total of your check");
+    // The tools' own words, cut to the parts that say how they work.
+    const tools = entries[4]!;
+    expect(tools.text.length).toBeGreaterThan(200);
+    expect(tools.text.length).toBeLessThanOrEqual(NOTE_BUDGET);
+    const whole = plainDescriptionText(library.byId.get(TOOLS)!.descriptionXml);
+    for (const sentence of tools.text.split(/(?<=[.!?]) /)) expect(whole).toContain(sentence);
+    expect(tools.html).toContain("<p><strong><em>Set a Trap.</em></strong> ");
+    expect(tools.text).not.toContain("Components.");
   });
 
   it("keeps a sheet-notes item where it always printed, in full", () => {

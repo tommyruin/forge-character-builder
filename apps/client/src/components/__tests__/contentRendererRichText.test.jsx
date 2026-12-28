@@ -26,7 +26,7 @@ describe('ContentRenderer corpus class semantics', () => {
   });
 
   it('keeps p.flavor mapped to the flavor class', () => {
-    const markup = renderRich('<p class="flavor">Bold and hardy, dwarves are known as skilled warriors.</p>');
+    const markup = renderRich('<p class="flavor">They like long winters and longer songs.</p>');
     expect(markup).toContain('<p class="fcb-hb-flavor">');
   });
 

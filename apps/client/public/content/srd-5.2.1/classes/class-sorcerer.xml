@@ -7,14 +7,6 @@
 	Retained 31 of 31 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Sorcerer</name>
-		<description>The Sorcerer class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="class-sorcerer.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-sorcerer.xml" />
-		</update>
-	</info>
 
 	<element name="Sorcerer" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_SORCERER">
 		<description>
@@ -88,7 +80,6 @@
 		</description>
 		<sheet display="false" />
 		<setters>
-			<set name="short">A Dazzling Mage Filled with Innate Magic</set>
 			<set name="hd">d6</set>
 		</setters>
 		<rules>
@@ -219,7 +210,7 @@
 			<p class="indent"><strong><em>Converting Spell Slots to Sorcery Points.</em></strong> You can expend a spell slot to gain a number of Sorcery Points equal to the slot’s level (no action required).</p>
 			<p class="indent"><strong><em>Creating Spell Slots.</em></strong> As a Bonus Action, you can transform unexpended Sorcery Points into one spell slot. The Creating Spell Slots table shows the cost of creating a spell slot of a given level, and it lists the minimum Sorcerer level you must be to create a slot. You can create a spell slot no higher than level 5.</p>
 			<p class="indent">Any spell slot you create with this feature vanishes when you finish a Long Rest.</p>
-			<h5>CREATING SPELLSLOTS</h5>
+			<h5>CREATING SPELL SLOTS</h5>
 			<table class="class-features">
 				<thead>
 					<tr><td>Spell Slot Level</td><td>Sorcery Point Cost</td><td>Min. Sorcerer Level</td></tr>

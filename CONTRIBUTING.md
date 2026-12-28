@@ -35,7 +35,13 @@ npm run test:coverage     # vitest with coverage thresholds (CI-enforced)
 npm run coverage:gate     # corpus coverage gate (--init to re-baseline)
 npm run lint
 npm run audit:public      # the publication audit CI runs on every push
+npm run audit:books       # fail when a tracked file quotes a book beyond the System Reference Documents
 ```
+
+Only text of the System Reference Documents and this project's own words belong
+in the repository, in comments, tests and sample characters as much as in the
+content. Invent the wording a test needs. `docs/content.md` tells what to do when
+a check names a sentence.
 
 ## Test characters
 

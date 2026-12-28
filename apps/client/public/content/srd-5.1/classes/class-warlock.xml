@@ -7,14 +7,6 @@
 	Retained 18 of 18 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Warlock</name>
-		<description>The Warlock class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.4.0">
-			<file name="class-warlock.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-warlock.xml" />
-		</update>
-	</info>
 
 	<element name="Warlock" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_WARLOCK">
 		<description>
@@ -78,11 +70,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_WARLOCK_MYSTIC_ARCANUM" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_WARLOCK_ELDRITCH_MASTER" />
 		</description>
-		<sheet display="false">
-			<description>A wielder of magic that is derived from a bargain with an extraplanar entity.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A wielder of magic that is derived from a bargain with an extraplanar entity.</set>
 			<set name="hd">d8</set>
 		</setters>
 		<rules>
@@ -130,7 +119,7 @@
 			<p>You know two cantrips of your choice from the warlock spell list. You learn additional warlock cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Warlock table.</p>
 			<h5>SPELL SLOTS</h5>
 			<p>The Warlock table shows how many spell slots you have to cast your warlock spells of 1st through 5th level. The table also shows what the level of those slots is; all of your spell slots are the same level. To cast one of your warlock spells of 1st level or higher, you must expend a spell slot. You regain all expended spell slots when you finish a short or long rest.</p>
-			<p class="indent">For example, when you are 5th level, you have two 3rd-level spell slots. To cast the 1st-level spell witch bolt, you must spend one of those slots, and you cast it as a 3rd-level spell.</p>
+			<p class="indent">For example, when you are 5th level, you have two 3rd-level spell slots. To cast the 1st-level spell thunderwave, you must spend one of those slots, and you cast it as a 3rd-level spell.</p>
 			<h5>SPELLS KNOWN OF 1ST LEVEL AND HIGHER</h5>
 			<p>At 1st level, you know two 1st-level spells of your choice from the warlock spell list.</p>
 			<p class="indent">The Spells Known column of the Warlock table shows when you learn more warlock spells of your choice of 1st level and higher. A spell you choose must be of a level no higher than what’s shown in the table's Slot Level column for your level. When you reach 6th level, for example, you learn a new warlock spell, which can be 1st, 2nd, or 3rd level.</p>
@@ -165,7 +154,6 @@
 			<stat name="warlock:spellcasting:slot" value="1" level="7" />
 			<stat name="warlock:spellcasting:slot" value="1" level="9" />
 
-			<!-- negative count to remove slots -->
 			<stat name="warlock:spellcasting:slots:1" value="warlock:spellcasting:slots:count" level="1" />
 			<stat name="warlock:spellcasting:slots:1" value="-warlock:spellcasting:slots:count" level="3" />
 			<stat name="warlock:spellcasting:slots:2" value="warlock:spellcasting:slots:count" level="3" />

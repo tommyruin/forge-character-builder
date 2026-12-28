@@ -23,10 +23,10 @@ const PINNED_TYPE_COUNTS: Record<string, number> = {
   "Magic Item": 2920,
   Spell: 1079,
   Grants: 1131,
-  "Class Feature": 1269,
+  "Class Feature": 1163,
   "Racial Trait": 998,
   Item: 14720,
-  "Feat Feature": 381,
+  "Feat Feature": 379,
   Feat: 320,
   Deity: 296,
   Archetype: 272,
@@ -59,7 +59,7 @@ describe("content gate — library type counts", () => {
     expect(lib.elementCount).toBe(CORPUS_COUNTS.elements);
   });
 
-  it("resolves the authored system elements", async () => {
+  it("resolves the elements the app supplies itself", async () => {
     for (const id of [
       "ID_LEVEL_9",
       "ID_LEVEL_20",
@@ -85,9 +85,9 @@ describe("content gate — library type counts", () => {
   });
 
   it("includes the generated ASI class features", async () => {
-    const asi = lib.byId.get("ID_INTERNAL_CLASS_FEATURE_ASI_10_ARTIFICER");
+    const asi = lib.byId.get("ID_INTERNAL_CLASS_FEATURE_ASI_12_ARTIFICER");
     expect(asi).toBeDefined();
-    expect(asi!.identity.name).toBe("Ability Score Improvement (10)");
+    expect(asi!.identity.name).toBe("Ability Score Improvement (12)");
     expect(asi!.identity.type).toBe("Class Feature");
   });
 });

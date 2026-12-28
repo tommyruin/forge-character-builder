@@ -550,7 +550,7 @@ export type SpeedMode = (typeof SPEED_MODES)[number];
 
 /** A feature authored inside another element, granted at a level (B11). */
 export interface ProgressionFeature {
-  /** The level it is granted at: a class level inside a class or subclass, the character level inside a species. */
+  /** The level it is granted at: the character's inside a species, the class's inside a class or subclass. */
   level: number;
   /** The feature itself, edited with the same form as any custom feature. Its id is its element id. */
   draft: CustomDraft;

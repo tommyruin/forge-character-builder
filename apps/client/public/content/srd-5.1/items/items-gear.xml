@@ -7,18 +7,10 @@
 	Retained 99 of 100 blocks; dropped 1.
 -->
 <elements>
-	<info>
-		<name>Adventuring Gear</name>
-		<description></description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.1.0">
-			<file name="items-gear.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/items/items-gear.xml" />
-		</update>
-	</info>
 
 	<element name="Abacus" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_ABACUS">
 		<description>
-			<p>A standard tool used to make calculations.</p>
+			<p></p>
 		</description>
 		<setters>
 			<set name="category">Adventuring Gear</set>
@@ -51,7 +43,7 @@
 	</element>
 	<element name="Arrow" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_ARROW">
 		<description>
-			<p>Arrows are used with a bow to make a ranged attack.</p>
+			<p>You can use a weapon that has the ammunition property to make a ranged attack only if you have ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition.</p>
 		</description>
 		<setters>
 			<set name="category">Ammunition</set>
@@ -63,7 +55,7 @@
 	</element>
 	<element name="Blowgun Needle" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_BLOWGUNNEEDLE">
 		<description>
-			<p>Blowgun needles are used with a blowgun to make a ranged attack.</p>
+			<p>You can use a weapon that has the ammunition property to make a ranged attack only if you have ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition.</p>
 		</description>
 		<setters>
 			<set name="category">Ammunition</set>
@@ -75,7 +67,7 @@
 	</element>
 	<element name="Crossbow Bolt" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_CROSSBOWBOLT">
 		<description>
-			<p>Crossbow bolts are used with a crossbow to make a ranged attack.</p>
+			<p>You can use a weapon that has the ammunition property to make a ranged attack only if you have ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition.</p>
 		</description>
 		<setters>
 			<set name="category">Ammunition</set>
@@ -87,7 +79,7 @@
 	</element>
 	<element name="Sling Bullet" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_SLINGBULLET">
 		<description>
-			<p>Sling bullets are used with a sling to make a ranged attack.</p>
+			<p>You can use a weapon that has the ammunition property to make a ranged attack only if you have ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition.</p>
 		</description>
 		<setters>
 			<set name="category">Ammunition</set>
@@ -170,7 +162,7 @@
 	</element>
 	<element name="Backpack" type="Item" source="Player’s Handbook" id="ID_WOTC_PHB_ITEM_BACKPACK">
 		<description>
-			<p>A backpack is a leather pack carried on the back, typically with straps to secure it. A backpack can hold 1 cubic foot/ 30 pounds of gear.</p>
+			<p>Container Capacity: 1 cubic foot/30 pounds of gear.</p>
 			<p class="indent">You can also strap items, such as a bedroll or a coil of rope, to the outside of a backpack.</p>
 		</description>
 		<setters>

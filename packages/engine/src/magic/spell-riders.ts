@@ -230,7 +230,7 @@ const SPELL_RIDERS: readonly SpellRider[] = [
     ids: ALCHEMICAL_SAVANT,
     label: "Alchemical Savant",
     applies: (spell) => ofClass(spell, "artificer") && damageType(spell, "acid", "fire", "necrotic", "poison"),
-    note: "Alchemical Savant adds your Intelligence modifier (minimum +1) to one acid, fire, necrotic, or poison damage roll when cast with alchemist's supplies.",
+    note: "Alchemical Savant adds your Intelligence modifier (minimum +1) to one damage roll (acid, fire, necrotic or poison) if you cast with alchemist's supplies.",
   },
   {
     ids: HEXBLADES_CURSE,

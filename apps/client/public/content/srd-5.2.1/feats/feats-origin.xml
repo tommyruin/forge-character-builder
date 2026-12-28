@@ -7,12 +7,6 @@
 	Retained 26 of 32 blocks; dropped 6.
 -->
 <elements>
-	<info>
-		<name>Origin Feats</name>
-		<update version="0.0.1">
-			<file name="feats-origin.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/feats/feats-origin.xml" />
-		</update>
-	</info>
 
 	<element name="Alert" type="Feat" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_FEAT_ALERT">
 		<supports>Origin</supports>

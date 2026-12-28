@@ -654,7 +654,7 @@ export default function ManageTab({ draftState }) {
                   randomize.scope !== 'alignment' &&
                   (randomize.suggestion.nameFromRace
                     ? `Names are drawn from the ${randomize.suggestion.raceName ?? 'species'} name lists.`
-                    : 'This species has no name lists, so a placeholder name is offered.')}
+                    : 'This species has no name list, so the name comes from a general one.')}
               </p>
             )}
             <div className="mt-4 flex justify-end gap-2">

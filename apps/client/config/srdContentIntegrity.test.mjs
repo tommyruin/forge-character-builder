@@ -1,13 +1,16 @@
 /**
  * The shipped content carries nothing the System Reference Documents do not:
  * the generated files are exactly the profile's lists, none of them holds an
- * element the review excluded, and no shipped file names a proper noun the
- * documents leave out.
+ * element the review excluded, no shipped file names a proper noun the
+ * documents leave out, and none says a thing in words that are neither the
+ * documents' nor on the reviewed list.
  */
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { missingWording } from "../../../scripts/build-srd-content.mjs";
+import { publishable } from "../../../scripts/lib/srd-text.mjs";
 import { PUBLIC_BASE_PATHS, SRD_2014_PATHS, SRD_2024_PATHS } from "./contentProfile.mjs";
 
 const PUBLIC_ROOT = fileURLToPath(new URL("../public/content/", import.meta.url));
@@ -59,6 +62,18 @@ describe("shipped SRD content integrity", () => {
         expect(leaked, `${name} ships excluded elements`).toEqual([]);
       }
     }
+  });
+
+  it("says only what the documents or the reviewed list say, in every file the site serves", async () => {
+    const names = await shippedFiles("");
+    expect(names).toEqual(expect.arrayContaining(["core/alignments.xml", "srd-5.1/spells.xml", "srd-5.2.1/spells.xml", "system/system-proxies.xml"]));
+    const files = await Promise.all(names.map(async (name) => [name, await readFile(join(PUBLIC_ROOT, name), "utf8")]));
+    const list = publishable();
+    // A line here: use the document's words, or, when they are this project's
+    // own, add them to third-party/srd-wording.json with a reason.
+    expect(missingWording(files, list)).toEqual([]);
+    // An accepted wording nothing uses any more comes off the list.
+    expect(list.unused()).toEqual([]);
   });
 
   it("names no proper noun the System Reference Documents leave out", async () => {

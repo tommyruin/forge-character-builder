@@ -12,7 +12,6 @@ import { collectBundledFiles, collectCorpusXml, corpusContentManifestPlugin, cre
 const CORPUS_ROOT = fileURLToPath(new URL("../../../third-party/elements/", import.meta.url));
 const corpusPresent = existsSync(join(CORPUS_ROOT, "testdata"));
 const PUBLIC_ROOT = fileURLToPath(new URL("../public/content/", import.meta.url));
-const SYSTEM_ROOT = join(PUBLIC_ROOT, "system");
 
 function registerDevMiddleware(options) {
   let middleware;
@@ -156,23 +155,25 @@ describe("browser corpus manifest", () => {
     }
   });
 
-  it("adds the system elements to a corpus-style root, filtered by the profile", async () => {
+  it("adds the files kept by hand to a corpus-style root, filtered by the profile", async () => {
     const root = await mkdtemp(join(tmpdir(), "fcb-content-corpus-"));
-    const systemRoot = await mkdtemp(join(tmpdir(), "fcb-content-system-"));
+    const ownRoot = await mkdtemp(join(tmpdir(), "fcb-content-own-"));
     try {
       await mkdir(join(root, "testdata", "core"), { recursive: true });
       await writeFile(join(root, "testdata", "core", "internal.xml"), "<elements />");
       const systemXml = "<elements><element name=\"system\" /></elements>";
-      for (const name of ["system-elements.xml", "system-elements-extended.xml", "system-proxies.xml"]) {
-        await writeFile(join(systemRoot, name), systemXml);
+      for (const folder of ["core", "srd-5.1", "system"]) await mkdir(join(ownRoot, folder));
+      for (const name of ["core/levels.xml", "srd-5.1/spells.xml", "system/system-elements.xml", "system/system-proxies.xml"]) {
+        await writeFile(join(ownRoot, name), systemXml);
       }
-      await writeFile(join(systemRoot, "notes.txt"), "not content");
+      await writeFile(join(ownRoot, "system", "notes.txt"), "not content");
 
-      const middleware = registerDevMiddleware({ corpusRoot: root, systemRoot, basePath: "/", profile: "full" });
+      // The generated sets are left out: the corpus holds the same elements.
+      const middleware = registerDevMiddleware({ corpusRoot: root, ownRoot, basePath: "/", profile: "full" });
       const manifest = JSON.parse((await request(middleware, "/content/manifest.json")).body.toString());
       expect(manifest.files.map(({ path }) => path)).toEqual([
         "testdata/core/internal.xml",
-        "system/system-elements-extended.xml",
+        "core/levels.xml",
         "system/system-elements.xml",
         "system/system-proxies.xml",
       ]);
@@ -180,8 +181,8 @@ describe("browser corpus manifest", () => {
       expect(served.statusCode).toBe(200);
       expect(served.body.toString()).toBe(systemXml);
 
-      // reviewed-test names its system files; the extended identities are not among them.
-      const reviewed = await collectBundledFiles(root, "reviewed-test", systemRoot);
+      // reviewed-test names its files, and none of those under core is among them.
+      const reviewed = await collectBundledFiles(root, "reviewed-test", ownRoot);
       expect(reviewed.map(({ path }) => path)).toEqual([
         "testdata/core/internal.xml",
         "system/system-elements.xml",
@@ -189,14 +190,14 @@ describe("browser corpus manifest", () => {
       ]);
     } finally {
       await rm(root, { force: true, recursive: true });
-      await rm(systemRoot, { force: true, recursive: true });
+      await rm(ownRoot, { force: true, recursive: true });
     }
   });
 
-  it("keeps the public-base set unchanged when the system root is the shipped one", async () => {
+  it("keeps the public-base set unchanged when the shipped files are its own root too", async () => {
     const plain = await collectBundledFiles(PUBLIC_ROOT);
-    const withSystem = await collectBundledFiles(PUBLIC_ROOT, "public-base", SYSTEM_ROOT);
-    expect(withSystem.map(({ path, sha256 }) => `${path}:${sha256}`)).toEqual(
+    const withOwn = await collectBundledFiles(PUBLIC_ROOT, "public-base", PUBLIC_ROOT);
+    expect(withOwn.map(({ path, sha256 }) => `${path}:${sha256}`)).toEqual(
       plain.map(({ path, sha256 }) => `${path}:${sha256}`),
     );
   });
@@ -356,7 +357,7 @@ describe("browser corpus manifest", () => {
       "system/system-unarmed-riders.xml",
     ]);
     expect(files).toHaveLength(148);
-    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(3785022);
+    expect(files.reduce((total, file) => total + file.bytes.byteLength, 0)).toBe(3680863);
     const manifest = createContentManifest(files);
     expect(manifest.source).toBe("apps/client/public/content");
     expect(manifest.sourceCategories).toEqual([
@@ -366,7 +367,7 @@ describe("browser corpus manifest", () => {
       "Player’s Handbook (2024)",
       "System Reference Document",
     ]);
-    expect(manifest.digest).toBe("d8e93d6cf0b600d52fa38f218af1ff56f6b3fa0732cdaeff88eb0734a09a3431");
+    expect(manifest.digest).toBe("6c0f92ba23ee2a327bc31c54fb8cc13edcfeb7e9522c4b8b7f8aa1a03e31b94a");
     expect(createHash("sha256").update(paths.join("\n")).digest("hex"))
       .toBe("88959acd5a798c7c1b6bebc0173051e47706e3b88228b743ce1a9304ca56f706");
     // The raw corpus tree is never bundled.
@@ -375,11 +376,11 @@ describe("browser corpus manifest", () => {
 
   it.skipIf(!corpusPresent)("keeps the broad fixture compatibility set under the explicit reviewed-test profile", async () => {
     // The corpus root holds testdata only; the system elements ship under
-    // apps/client/public/content/system and are collected from there.
+    // apps/client/public/content and are collected from there.
     const corpus = await collectCorpusXml(CORPUS_ROOT, "reviewed-test");
     expect(corpus).toHaveLength(52);
     expect(corpus.some(({ path }) => path.startsWith("system/"))).toBe(false);
-    const files = await collectBundledFiles(CORPUS_ROOT, "reviewed-test", SYSTEM_ROOT);
+    const files = await collectBundledFiles(CORPUS_ROOT, "reviewed-test", PUBLIC_ROOT);
     const paths = files.map(({ path }) => path);
     expect(paths).toHaveLength(55);
     expect(paths.slice(52)).toEqual([

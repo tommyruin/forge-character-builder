@@ -21,15 +21,16 @@ const OIL_2024 = `
   <p class="indent"><b><i>Dousing a Space.</i></b> You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot square area within 5 feet of yourself. If lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or ends its turn there. A creature can take this damage only once per turn.</p>
   <p class="indent"><b><i>Fuel.</i></b> Oil serves as fuel for Lamps and Lanterns. Once lit, a flask of Oil burns for 6 hours in a Lamp or Lantern.</p>`;
 
-const NAVIGATORS_2014 = `
-  <p>Proficiency with navigator's tools helps you determine a true course based on observing the stars.</p>
-  <p class="indent"><strong><em>Components.</em></strong> Navigator’s tools include a sextant, a compass, calipers, a ruler, parchment, ink, and a quill.</p>
-  <p class="indent"><strong><em>Survival.</em></strong> Knowledge of navigator’s tools helps you avoid becoming lost.</p>
-  <h5>NAVIGATOR’S TOOLS</h5>
+/** An invented tool, laid out the way the 2014 tools are. */
+const BELLFOUNDERS_2014 = `
+  <p>With a bellfounder's kit you can tell a sound bell from a cracked one by its ring.</p>
+  <p class="indent"><strong><em>Components.</em></strong> The kit holds a tuning hammer, a lump of wax, two files and a hand anvil.</p>
+  <p class="indent"><strong><em>Survival.</em></strong> You can follow a ringing bell home through fog.</p>
+  <h5>BELLFOUNDER’S KIT</h5>
   <table>
     <thead><tr><td>Activity</td><td class="col-10">DC</td></tr></thead>
-    <tr><td>Plot a course</td><td>10</td></tr>
-    <tr><td>Discover your position on a nautical chart</td><td>15</td></tr>
+    <tr><td>Retune a small bell</td><td>10</td></tr>
+    <tr><td>Find a hidden crack</td><td>15</td></tr>
   </table>`;
 
 describe("itemNote", () => {
@@ -72,15 +73,15 @@ describe("itemNote", () => {
   });
 
   it("reduces a 2014 tool to what it is for and its DC table, without the components and skill insight", () => {
-    const note = itemNote(NAVIGATORS_2014)!;
+    const note = itemNote(BELLFOUNDERS_2014)!;
     expect(note.text).toBe(
-      "Proficiency with navigator's tools helps you determine a true course based on observing the stars. " +
-        "Plot a course DC 10; Discover your position on a nautical chart DC 15.",
+      "With a bellfounder's kit you can tell a sound bell from a cracked one by its ring. " +
+        "Retune a small bell DC 10; Find a hidden crack DC 15.",
     );
   });
 
   it("prints a table whose only answer is 'Varies' as nothing", () => {
-    const xml = `${NAVIGATORS_2014.replace(/<tr><td>Plot[\s\S]*<\/table>/, "<tr><td>Pick a lock</td><td>Varies</td></tr></table>")}`;
+    const xml = `${BELLFOUNDERS_2014.replace(/<tr><td>Retune[\s\S]*<\/table>/, "<tr><td>Pick a lock</td><td>Varies</td></tr></table>")}`;
     expect(itemNote(xml)!.text).not.toContain("Varies");
   });
 

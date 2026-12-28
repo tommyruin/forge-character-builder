@@ -7,14 +7,6 @@
 	Retained 34 of 39 blocks; dropped 5.
 -->
 <elements>
-	<info>
-		<name>Potions</name>
-		<description></description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.0.3">
-			<file name="items-potions.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/dungeon-masters-guide/items/items-potions.xml" />
-		</update>
-	</info>
 	
 	<element name="Potion of Climbing" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_POTION_OF_CLIMBING">		
 		<description>
@@ -330,7 +322,7 @@
 	</element>
 	<element name="Potion of Gaseous Form" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_POTION_OF_GASEOUS_FORM">		
 		<description>
-			<p>When you drink this potion, you gain the effect of the<em>gaseous form</em> spell for 1 hour (no concentration required) or until you end the effect as a bonus action. This potion’s container seems to hold fog that moves and pours like water.</p>
+			<p>When you drink this potion, you gain the effect of the <em>gaseous form</em> spell for 1 hour (no concentration required) or until you end the effect as a bonus action. This potion’s container seems to hold fog that moves and pours like water.</p>
 		</description>
 		<setters>
 			<set name="category">Potions</set>
@@ -354,7 +346,7 @@
 	</element>
 	<element name="Potion of Mind Reading" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_POTION_OF_MIND_READING">		
 		<description>
-			<p>When you drink this potion, you gain the effect of the<em>detect thoughts</em> spell (save DC 13). The potion’s dense, purple liquid has an ovoid cloud of pink floating in it.</p>
+			<p>When you drink this potion, you gain the effect of the <em>detect thoughts</em> spell (save DC 13). The potion’s dense, purple liquid has an ovoid cloud of pink floating in it.</p>
 		</description>
 		<setters>
 			<set name="category">Potions</set>

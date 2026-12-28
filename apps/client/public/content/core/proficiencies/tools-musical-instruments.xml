@@ -2,7 +2,7 @@
 <elements>
 	<element name="Tool Proficiency (Musical instrument)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_TOOL_PROFICIENCY_MUSICAL_INSTRUMENT">
 		<description>
-			<p>Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus, as described in chapter 10. Each type of musical instrument requires a separate proficiency.</p>
+			<p>Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency.</p>
 		</description>
 	</element>
 	<element name="Tool Proficiency (Bagpipes)" type="Proficiency" source="Player’s Handbook" id="ID_PROFICIENCY_TOOL_PROFICIENCY_BAGPIPES">

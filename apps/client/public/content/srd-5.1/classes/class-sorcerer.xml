@@ -7,14 +7,6 @@
 	Retained 21 of 21 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Sorcerer</name>
-		<description>The Sorcerer class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.3.0">
-			<file name="class-sorcerer.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-sorcerer.xml" />
-		</update>
-	</info>
 
 	<element name="Sorcerer" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_SORCERER">
 		<description>
@@ -77,11 +69,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_SORCERER_ABILITY_SCORE_IMPROVEMENT_SORCERER" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_SORCERER_SORCEROUS_RESTORATION" />
 		</description>
-		<sheet display="false">
-			<description>A spellcaster who draws on inherent magic from a gift or bloodline.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A spellcaster who draws on inherent magic from a gift or bloodline.</set>
 			<set name="hd">d6</set>
 		</setters>
 		<rules>
@@ -186,7 +175,7 @@
 	<element name="Sorcerous Origin" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_SORCERER_SORCEROUS_ORIGIN">
 		<requirements>!ID_INTERNAL_FEATURE_REPLACEMENT_SORCERER_SORCEROUS_ORIGIN</requirements>
 		<description>
-			<p>Choose a sorcerous origin, which describes the source of your innate magical power: Draconic Bloodline or Wild Magic, both detailed at the end of the class description.</p>
+			<p>Choose a sorcerous origin, which describes the source of your innate magical power, such as Draconic Bloodline.</p>
 			<p class="indent">Your choice grants you features when you choose it at 1st level and again at 6th, 14th, and 18th level.</p>
 		</description>
 		<sheet display="false" />
@@ -204,7 +193,7 @@
 			<p>You can use your sorcery points to gain additional spell slots, or sacrifice spell slots to gain additional sorcery points. You learn other ways to use your sorcery points as you reach higher levels.</p>
 			<p class="indent"><strong><em>Creating Spell Slots.</em></strong> You can transform unexpended sorcery points into one spell slot as a bonus action on your turn. The Creating Spell Slots table shows the cost of creating a spell slot of a given level. You can create spell slots no higher in level than 5th.</p>
 			<p class="indent">Any spell slot you create with this feature vanishes when you finish a long rest.</p>
-			<h5 class="caption">CREATING SPELLSLOTS</h5>
+			<h5 class="caption">CREATING SPELL SLOTS</h5>
 			<table>
 				<thead>
 					<tr><td class="col-20">Spell Slot Level</td><td>Sorcery Point Cost</td></tr>
@@ -346,7 +335,7 @@
 		<supports>Metamagic</supports>
 		<requirements>!ID_WOTC_PHB24_CLASS_FEATURE_SORCERER_METAMAGIC_TWINNED_SPELL</requirements>
 		<description>
-			<p>When you cast a spell that targets only one creature and doesn’t have a range of self, you can spend a number of sorcery points equal to the spell’s level to target a second creature in range with the same spell (1 sorcery point if the spell is a cantrip). To be eligible, a spell must be incapable of targeting more than one creature at the spell’s current level. For example, magic missile and scorching ray aren’t eligible, but ray of frost and chromatic orb are.</p>
+			<p>When you cast a spell that targets only one creature and doesn’t have a range of self, you can spend a number of sorcery points equal to the spell’s level to target a second creature in range with the same spell (1 sorcery point if the spell is a cantrip). To be eligible, a spell must be incapable of targeting more than one creature at the spell’s current level. For example, magic missile and scorching ray aren’t eligible, but ray of frost is.</p>
 		</description>
 		<sheet>
 			<description>When you cast a spell that targets only one creature and doesn’t have a range of self, you can spend a number of sorcery points equal to the spell’s level to target a second creature in range with the same spell (1 sorcery point if the spell is a cantrip).</description>

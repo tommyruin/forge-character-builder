@@ -7,11 +7,6 @@
 	Retained 11 of 11 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="wizard-evocation.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/wizard-evocation.xml" />
-		</update>
-	</info>
 
 	<element name="School of Evocation" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_WIZARD_SCHOOL_OF_EVOCATION">
 		<supports>Arcane Tradition</supports>

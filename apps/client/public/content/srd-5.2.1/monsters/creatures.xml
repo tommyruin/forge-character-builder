@@ -7,13 +7,6 @@
 	Retained 114 of 146 blocks; dropped 32.
 -->
 <elements>
-	<info>
-		<name>Creatures</name>
-		<description>Creature statblocks from the Monster Manual (2025).</description>
-		<update version="0.0.3">
-			<file name="creatures.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/monster-manual-2025/creatures.xml" />
-		</update>
-	</info>
 
 	<element name="Awakened Shrub" type="Information" source="Monster Manual (2025)" id="ID_WOTC_MM25_INFORMATION_AWAKENED_SHRUB_STATBLOCK">
 		<description>
@@ -670,10 +663,10 @@
 	<element name="Ram" type="Companion Action" source="Monster Manual (2025)" id="ID_WOTC_MM25_COMPANION_ACTION_GOAT_RAM">
 		<compendium display="false" />
 		<description>
-			<p><i>Melee Attack Roll:</i> +2, reach 5 ft. <i>Hit:</i> 1 Bludgeoning damage, or the goat deals 2 (1d4) Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately before the hit.</p>
+			<p><i>Melee Attack Roll:</i> +2, reach 5 ft. <i>Hit:</i> 1 Bludgeoning damage, or 2 (1d4) Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately before the hit.</p>
 		</description>
 		<sheet>
-			<description>Melee Attack Roll: +2, reach 5 ft. Hit: 1 Bludgeoning damage, or the goat deals 2 (1d4) Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately before the hit.</description>
+			<description>Melee Attack Roll: +2, reach 5 ft. Hit: 1 Bludgeoning damage, or 2 (1d4) Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately before the hit.</description>
 		</sheet>
 	</element>
 
@@ -1353,7 +1346,7 @@
 			<p>The quasit shape-shifts to resemble a bat (Speed 10 ft., Fly 40 ft.), a centipede (40 ft., Climb 40 ft.), or a toad (40 ft., Swim 40 ft.), or it returns to its true form. Its statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn’t transformed.</p>
 		</description>
 		<sheet>
-			<description>The quasit changes into a form that resembles a bat (Speed 10 ft., Fly 40 ft.), a centipede (40 ft., Climb 40 ft.), or a toad (40 ft., Swim 40 ft.), or it returns to its true form. Its statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn’t transformed.</description>
+			<description>The quasit shape-shifts to resemble a bat (Speed 10 ft., Fly 40 ft.), a centipede (40 ft., Climb 40 ft.), or a toad (40 ft., Swim 40 ft.), or it returns to its true form. Its statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn’t transformed.</description>
 		</sheet>
 	</element>
 

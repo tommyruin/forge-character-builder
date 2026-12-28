@@ -7,14 +7,6 @@
 	Retained 13 of 13 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Armor</name>
-		<description></description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.1.1">
-			<file name="items-armor.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/items/items-armor.xml" />
-		</update>
-	</info>
 	<element name="Padded" type="Armor" source="Player’s Handbook" id="ID_WOTC_ARMOR_LIGHT_PADDED">
 		<supports>ID_INTERNAL_ARMOR_GROUP_LIGHT</supports>
 		<description>

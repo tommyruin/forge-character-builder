@@ -7,14 +7,6 @@
 	Retained 15 of 15 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Circle of the Land</name>
-		<description>The Circle of the Land subclass from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="druid-land.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/archetypes/druid-land.xml" />
-		</update>
-	</info>
 
 	<element name="Circle of the Land" type="Archetype" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ARCHETYPE_DRUID_CIRCLE_OF_THE_LAND">
 		<supports>Druid Subclass</supports>

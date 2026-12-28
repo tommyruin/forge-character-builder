@@ -72,7 +72,7 @@ const SKILL_HEADING =
 const WHOLE_PARAGRAPH = 260;
 /** "The DM can allow ...": table advice, not something the sheet can act on. */
 const DM_ASIDE = /^The DM\b/;
-/** Shorter than this, an opening sentence is a remark ("Adventuring is a hard life."), not a description. */
+/** Shorter than this, an opening sentence is a remark ("Every camp needs one."), not a description. */
 const MIN_PURPOSE = 40;
 
 function proseBlock(markup: string, first: boolean, compact: boolean): Block | null {

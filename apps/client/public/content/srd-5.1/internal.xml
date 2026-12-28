@@ -7,17 +7,10 @@
 	Retained 4 of 286 blocks; dropped 282.
 -->
 <elements>
-	<info>
-		<name>Internal</name>
-		<description>Elements that should've been part of the app itself</description>
-		<update version="0.1.8">
-			<file name="internal.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/internal.xml" />
-		</update>
-	</info>
 	<element name="Darkvision" type="Vision" source="Internal" id="ID_VISION_LESSER_DARKVISION">
 		<requirements>!(ID_VISION_SUPERIORDARKVISION || ID_VISION_DARKVISION)</requirements>
 		<description>
-			<p>Many creatures in the worlds of D&amp;D, especially those that dwell underground, have darkvision. Within a specified range, a creature with darkvision can see in darkness as if the darkness were dim light, so areas of darkness are only lightly obscured as far as that creature is concerned. However, the creature can’t discern color in darkness, only shades of gray.</p>
+			<p>Many creatures in fantasy gaming worlds, especially those that dwell underground, have darkvision. Within a specified range, a creature with darkvision can see in darkness as if the darkness were dim light, so areas of darkness are only lightly obscured as far as that creature is concerned. However, the creature can’t discern color in darkness, only shades of gray.</p>
 		</description>
 		<sheet>
 			<description>You can see in dim light within {{darkvision:range}} feet of you as if it were bright light, and in darkness as if it were dim light.</description>

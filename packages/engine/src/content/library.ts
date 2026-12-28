@@ -416,10 +416,7 @@ function normalizeImprovementOptions(
   }
 }
 
-function normalizeAdjustmentProxyMetadata(byId: Map<string, ParsedElement>, fileOrder: readonly string[]): void {
-  // The full corpus includes the adjustment baseline; the reviewed
-  // browser profile relies on the authored proxy metadata instead.
-  if (fileOrder.includes("system/system-elements-extended.xml")) return;
+function normalizeAdjustmentProxyMetadata(byId: Map<string, ParsedElement>): void {
   const familiar = byId.get("ID_INTERNAL_ITEM_PROXY_FAMILIAR_SELECTION");
   if (familiar === undefined || familiar.identity.type !== "Item") return;
   if (!familiar.setters.some((setter) => setter.name === "category")) {
@@ -663,7 +660,7 @@ export function replaceLibraryFiles(
     multiclassOption.rules.push({ kind: "grant", type: "Grants", id: GRANT_MULTICLASS_SPELLCASTING, requirements: GRANT_MULTICLASSING_PREREQUISITE });
   }
   normalizeImprovementOptions(byId, byType);
-  normalizeAdjustmentProxyMetadata(byId, fileOrder);
+  normalizeAdjustmentProxyMetadata(byId);
   const corpusIds = new Set(byId.keys());
   for (const proxy of generateItemProxies({ byType, sources })) {
     if (corpusIds.has(proxy.identity.id)) {

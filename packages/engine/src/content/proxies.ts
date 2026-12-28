@@ -98,12 +98,11 @@ const SCROLL_LEVELS: readonly { rarity: string; cost: string; dc: number; attack
   { rarity: "Legendary", cost: "250000", dc: 19, attack: 11 },
 ];
 
-/** The generated spell-scroll description body, with the level's DC/attack/rarity spliced in. */
+/** The System Reference Document's text of a spell scroll, with the level's DC, attack bonus and rarity put in. */
 function scrollDescription(level: { rarity: string; dc: number; attack: number }): string {
   return (
-    "<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class\u2019s spell list, you can use an action to read the scroll and cast its spell without having to provide any of the spell\u2019s components. Otherwise, the scroll is unintelligible.</p>" +
+    "<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class\u2019s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell\u2019s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>" +
     '<p class="indent">If the spell is on your class\u2019s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell\u2019s level. On a failed check, the spell disappears from the scroll with no other effect.</p>' +
-    '<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>' +
     `<p class="indent">The level of the spell on the scroll determines the spell\u2019s saving throw DC (${level.dc}) and attack bonus (+${level.attack}), as well as the scroll\u2019s rarity (${level.rarity}).</p>` +
     '<div class="reference"><div element="'
   );

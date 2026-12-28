@@ -7,14 +7,6 @@
 	Retained 1 of 1 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Soldier</name>
-		<description>Soldier background from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="background-soldier.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/backgrounds/background-soldier.xml" />
-		</update>
-	</info>
 
 	<element name="Soldier" type="Background" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_BACKGROUND_SOLDIER">
 		<description>
@@ -30,7 +22,6 @@
 			</div>
 		</description>
 		<setters>
-			<set name="short">Strength, Dexterity, Constitution, Savage Attacker Feat, Athletics and Intimidation Skills, a Gaming Set</set>
 		</setters>
 		<rules>
 			<grant type="Ability Score Improvement" id="ID_INTERNAL_ABILITY_SCORE_IMPROVEMENT_COMBINATION_STR_DEX_CON" />

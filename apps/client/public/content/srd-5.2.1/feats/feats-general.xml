@@ -7,14 +7,6 @@
 	Retained 10 of 95 blocks; dropped 85.
 -->
 <elements>
-	<info>
-		<name>General Category Feats</name>
-		<description>The General Category Feats from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="feats-general.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/feats/feats-general.xml" />
-		</update>
-	</info>
 
 	<element name="Ability Score Improvement" type="Feat" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_FEAT_ABILITY_SCORE_IMPROVEMENT">
 		<requirements>[character:4]||ID_WOTC_PHB24_GRANTS_FEAT_UNLOCKER</requirements>

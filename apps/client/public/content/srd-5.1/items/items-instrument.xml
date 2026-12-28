@@ -7,14 +7,6 @@
 	Retained 10 of 10 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Instruments</name>
-		<description></description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="items-instrument.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/items/items-instrument.xml" />
-		</update>
-	</info>
 
   <element name="Bagpipes" type="Item" source="Player’s Handbook" id="ID_WOTC_SRD_INSTRUMENT_BAGPIPES">
     <supports>ID_INTERNAL_TOOL_MUSICAL_INSTRUMENT</supports>

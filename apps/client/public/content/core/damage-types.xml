@@ -67,7 +67,7 @@
 	</element>
 	<element name="Silver" type="Damage Type" source="Internal" id="ID_INTERNAL_DAMAGE_TYPE_SILVER">
 		<description>
-			<p>Some monsters that Immunity (have) or resistance to nonmagical weapons are susceptible to silver weapons.</p>
+			<p>Some monsters that have immunity or resistance to nonmagical weapons are susceptible to silver weapons.</p>
 		</description>
 	</element>
 </elements>

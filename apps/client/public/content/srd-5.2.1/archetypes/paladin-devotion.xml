@@ -7,14 +7,6 @@
 	Retained 11 of 11 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Oath of Devotion</name>
-		<description>The Oath of Devotion subclass from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="paladin-devotion.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/archetypes/paladin-devotion.xml" />
-		</update>
-	</info>
 
 	<element name="Oath of Devotion" type="Archetype" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ARCHETYPE_PALADIN_OATH_OF_DEVOTION">
 		<supports>Paladin Subclass</supports>

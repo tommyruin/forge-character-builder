@@ -7,14 +7,6 @@
 	Retained 4 of 10 blocks; dropped 6.
 -->
 <elements>
-	<info>
-		<name>Fighting Style Category Feats</name>
-		<description>The Fighting Style Category Feats from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="feats-fighting-styles.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/feats/feats-fighting-styles.xml" />
-		</update>
-	</info>
 
 	<element name="Archery" type="Feat" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_FEAT_ARCHERY">
 		<supports>Fighting Style</supports>

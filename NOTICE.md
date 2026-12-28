@@ -19,6 +19,9 @@ material is included under its own terms, which travel with it.
   https://github.com/AuroraLegacy/elements (pinned commit and sha256 manifest
   under `third-party/elements`), which is fetched at build time and is not
   redistributed by this repository beyond the SRD subsets above.
+- `third-party/srd-5.1/srd-5.1.txt.gz` and `third-party/srd-5.2/srd-5.2.1.txt.gz`
+  hold the plain text of the two documents, each under its licence above. The
+  content checks compare wording with them; the client does not ship them.
 
 ## Character file format
 

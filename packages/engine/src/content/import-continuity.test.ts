@@ -6,7 +6,10 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { buildLoadIssues } from "../character/options.js";
+import { pendingSelectionRules } from "../selection/selection.js";
 import { archetypesOf, openSaved, savedBuild, type CharacterFacts } from "../testing/build-sweep.js";
+import { buildCharacter, freshService, ID } from "../testing/character-factory.js";
 import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
 import type { ElementLibrary } from "./library.js";
 
@@ -91,6 +94,61 @@ describe("an Additional Proficiency", () => {
       const xml = savedBuild(savedWith, { ...FIGHTER, itemId }, 0);
       expect(arcana(savedWith, without) ?? 0).toBe(0);
       expect([arcana(shipped, xml), arcana(imported, xml)]).toEqual([2, 2]);
+    }
+  });
+});
+
+// The bundled content holds what the System Reference Documents hold. A pick
+// from outside them stays in the saved file, whoever opens it.
+describe("a pick that only the repository has", () => {
+  const UNDERDARK = "ID_WOTC_CLASSFEATURE_RANGER_NATURAL_EXPLORER_FT_UNDERDARK";
+
+  const ranger = (): { id: string; xml: string } => {
+    const { service, id } = buildCharacter(imported, { id: "Terrain", classId: ID.CLASS_RANGER });
+    const terrain = pendingSelectionRules(service.getCharacter(id)).find((rule) => rule.name === "Favored Terrain")!;
+    service.setSelection(id, terrain.identifier, UNDERDARK);
+    return { id, xml: service.exportCharacterXml(id) };
+  };
+  const open = (library: ElementLibrary, { id, xml }: { id: string; xml: string }) => {
+    const service = freshService(library);
+    service.importCharacterXml(id, xml);
+    const missing = (): (string | null)[] => buildLoadIssues(service.getCharacter(id), library)
+      .filter((issue) => issue.kind === "selectionInvalidated")
+      .map((issue) => issue.previousElementId);
+    const terrain = () => service.getCharacterDetail(id).selectionRules.find((rule) => rule.name === "Favored Terrain")!;
+    return { service, missing, terrain };
+  };
+
+  it("is asked for again without the import and is back with it, the file unchanged", () => {
+    const saved = ranger();
+    for (const [library, lost] of [[shipped, [UNDERDARK]], [imported, []]] as const) {
+      const opened = open(library, saved);
+      expect(opened.missing()).toEqual(lost);
+      expect(opened.service.exportCharacterXml(saved.id)).toBe(saved.xml);
+    }
+  });
+
+  // The page tells a missing pick from a made one by its id without a name.
+  it("outlasts edits made without the import, and is named only with it", () => {
+    const saved = ranger();
+    const { service, missing, terrain } = open(shipped, saved);
+    service.levelUp(saved.id);
+    service.addItem(saved.id, { itemId: "ID_WOTC_PHB_ITEM_BACKPACK", amount: 1, baseElementId: null });
+    expect(missing()).toEqual([UNDERDARK]);
+    expect(terrain()).toMatchObject({ selectedElementIds: [UNDERDARK], selectedElementNames: [null], wasInvalidated: true });
+    const back = open(imported, { id: saved.id, xml: service.exportCharacterXml(saved.id) });
+    expect(back.missing()).toEqual([]);
+    expect(back.terrain()).toMatchObject({ selectedElementNames: ["Underdark"], wasInvalidated: false });
+  });
+
+  it("leaves the file when the player picks another or clears it", () => {
+    for (const settle of ["pick", "clear"] as const) {
+      const saved = ranger();
+      const { service, missing, terrain } = open(shipped, saved);
+      if (settle === "pick") service.setSelection(saved.id, terrain().identifier, "ID_WOTC_CLASSFEATURE_RANGER_NATURAL_EXPLORER_FT_ARCTIC");
+      else service.clearSelection(saved.id, terrain().identifier, 1);
+      expect(missing()).toEqual([]);
+      expect(service.exportCharacterXml(saved.id)).not.toContain(UNDERDARK);
     }
   });
 });

@@ -1,8 +1,10 @@
 # Bundled content
 
 Everything the client ships under `apps/client/public/content` is either
-generated from a recorded source or authored in this repository. The content
-profile in `apps/client/config/contentProfile.mjs` lists every file, and
+generated from a recorded source or authored in this repository. Its rules text
+is that of the System Reference Documents; what other books say arrives only
+when a player imports it. The content profile in
+`apps/client/config/contentProfile.mjs` lists every file, and
 `apps/client/config/contentManifest.test.mjs` pins the set and its digest.
 
 | Directory | What it is | How it is produced |
@@ -16,6 +18,33 @@ profile in `apps/client/config/contentProfile.mjs` lists every file, and
 any drift from the committed files, so the committed output is always the
 generator's.
 
+## Only the documents' text
+
+The public elements corpus words many entries as a book does, also where a System
+Reference Document has the same entry in other words, and a name does not tell
+which it is. So the checks compare wording, letter by letter, with the text of
+both documents (`third-party/srd-5.1/srd-5.1.txt.gz` and
+`third-party/srd-5.2/srd-5.2.1.txt.gz`):
+
+- **The generator** (`content:build-srd`, `content:check-srd`) stops at a
+  sentence that neither document has.
+- **`srdContentIntegrity.test.mjs`** holds every file under
+  `apps/client/public/content` to the same rule, the ones kept by hand included,
+  whether or not the client loads them.
+- **`npm run audit:books`** reads every tracked file, comments, tests, maps and
+  sample characters too, and names each line that has six words or more in a row
+  of a book in the corpus that neither document has. `--root <folder>` reads
+  another repository. It needs the fetched corpus.
+
+When one of them names a sentence, put the document's wording in its place: under
+`edits` or `descriptions` in the reviewed map for a generated file, in the file
+itself otherwise. When the document has no such entry, leave the entry out
+(`excluded`, with the reason). `third-party/srd-wording.json` lists what may ship
+although neither document has it, each group with its reason: this project's own
+sentences, and the short forms of the documents' rules that the corpus
+contributors wrote for the sheet. Read an entry before adding it; a line there
+that nothing uses fails the test.
+
 ## The core baseline
 
 The core files encode the rules scaffolding the engine walks: which level
@@ -26,7 +55,8 @@ to, so they never change; `core-required-ids.json` is the list.
 
 Rules text in these files is drawn from the System Reference Documents (used
 under their licences, see `NOTICE.md`); the remaining wording is this
-project's own. The files carry no comments or empty blocks, and the
+project's own, listed in `third-party/srd-wording.json`. The files carry no
+comments or empty blocks, and the
 publication audit (`npm run audit:public`) checks them along with the rest of
 the tree.
 
@@ -46,8 +76,9 @@ fall far behind. Before a release:
 2. `npm run corpus:changes -- --pin <commit>` moves the pin. It fetches only the
    files that differ and checks each against the hash its commit records.
 3. `npm run content:build-srd`, then read the diff of
-   `apps/client/public/content`. It fails when a kept entry grants, names or
-   shows something that does not ship: add the missing entry to the reviewed
+   `apps/client/public/content`. It fails when a kept entry says what neither
+   document says (see "Only the documents' text" above), or when it grants, names
+   or shows something that does not ship: add the missing entry to the reviewed
    map with its reason, or correct a slip of the corpus under `edits`. A spell
    whose save and damage cannot be read from its text has them stated under
    `spellRolls`; every number there must be in the text, or the build fails. A

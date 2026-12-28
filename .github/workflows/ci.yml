@@ -63,3 +63,4 @@ jobs:
       - run: npm run test:coverage
       - run: npm run coverage:gate
       - run: npm run content:check-srd
+      - run: npm run audit:books

@@ -407,7 +407,7 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - `getCharacterControls` → `[{key, elementId, name, type, enabled}]`; `setCharacterControl({key, enabled})` accepts `option:`/`item:` prefixes
 - `getRulesetMode` → `{mode, availableModes, rules2014Count, rules2024Count, sharedCount, incompatibleWith2014, incompatibleWith2024}`
 - `setRulesetMode(mode)` → `{mode, repaired, removed, unresolved}` with `RulesetChangeItemDto {ruleName, ruleType, previousElementId, previousElementName, previousSource, newElementId, newElementName, newSource}`
-- `LoadIssueDto` (in `getCharacter` detail): `{kind, ruleType, ruleName, requiredLevel, previousElementId, previousElementName, message}` (kinds: `elementMissing`, `equipmentMissing`, `selectionInvalidated`)
+- `LoadIssueDto` (in `getCharacter` detail): `{kind, ruleType, ruleName, requiredLevel, previousElementId, previousElementName, message}` (kinds: `elementMissing`, `equipmentMissing`, `selectionInvalidated`). A missing pick, item or feature stays in the character's file and is reported on every load until its content is back or it is replaced. `previousElementName` is null when the library does not have the element, and for an item or a `List` pick; a name means the element is there but no longer allowed
 - `getInventory` → `InventoryDto {items: InventoryItemDto[], coins: Coinage, equipmentWeight: number, attunedItemCount: number, maxAttunedItemCount: number}`
 - `InventoryItemDto`: `{identifier, itemId, name, type, amount, isEquippable, isEquipped, equippedLocation, isAttunable, isAttuned, displayPrice, source, equipLocations, weight, category, isPhysicalEquipment, description, rarity, attunement: {required, addition}, isExtractable, extractableContents: {itemId, name, amount}[], hasAttackRow: boolean, card: boolean, sidebar: boolean}`
   (`hasAttackRow` is true when an attack row is stored for this inventory record; a slotless item that can be worn — real equipment that is not a weapon, armor, an unbased magic overlay or a stackable consumable — has `equipLocations: ["worn"]`, `isEquippable: true`, and `equippedLocation: null` while worn)
@@ -906,8 +906,9 @@ the character or its last copy of an entry removes it.
   2147483647, -2147483648 all produce the same suggestion stream — the
   generator's `MSEED - abs(seed)` congruence). Deterministic per seed and
   character state; invariant under repeated calls and unrelated mutations.
-  Race/subrace lists drive name/age/height/weight; with no race, generic lists
-  are used and `nameFromRace` and friends are false.
+  A race's or subrace's own name lists and height and weight table are used when
+  it has them, and `nameFromRace` and `heightWeightFromRace` say so. Otherwise
+  the name comes from a general list, and height and weight are null.
 
 ### Attack options (magic rows)
 

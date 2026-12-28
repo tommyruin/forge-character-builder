@@ -7,13 +7,6 @@
 	Retained 35 of 37 blocks; dropped 2.
 -->
 <elements>
-	<info>
-		<name>Tools</name>
-		<description>Tools, Gaming Sets and Musical Instruments from the Player’s Handbook 2024.</description>
-		<update version="0.0.1">
-			<file name="items-tools.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/items/items-tools.xml" />
-		</update>
-	</info>
 
 	<element name="Alchemist’s Supplies" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_TOOL_ALCHEMISTS_SUPPLIES">
 		<description>

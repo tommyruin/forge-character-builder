@@ -29,41 +29,89 @@
     "Rary’s Telepathic Bond": "Telepathic Bond"
   },
   "edits": {
+    "fiend-patron-introduction": {
+      "file": "archetypes/warlock-fiend.xml",
+      "after": "the realms of perdition.",
+      "before": " That patron’s aims are evil",
+      "to": " You might forge a bargain with a demon lord, an archdevil, or another fiend that is especially mighty.",
+      "why": "the document's sentence, without the names of the books' fiends"
+    },
+    "wild-shape-other-sources": {
+      "file": "classes/class-druid.xml",
+      "after": "When choosing known forms, you may look in",
+      "before": " permits you to do so",
+      "to": " other sources for eligible Beasts if the Game Master",
+      "why": "the document's sentence"
+    },
+    "pact-magic-example": {
+      "file": "classes/class-warlock.xml",
+      "from": "<i>Witch Bolt</i>, you must spend",
+      "to": "<i>Charm Person</i>, you must spend",
+      "why": "the document's example; the other spell is not in it"
+    },
+    "pact-of-the-chain-forms": {
+      "file": "classes/eldritch-invocations.xml",
+      "after": "<b>Skeleton</b>, ",
+      "before": "<b>Sphinx of Wonder</b>",
+      "to": "",
+      "why": "the document lists Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite and Venomous Snake"
+    },
+    "pact-of-the-chain-stat-blocks": {
+      "file": "classes/eldritch-invocations.xml",
+      "from": "(see appendix B for the familiar’s stat block)",
+      "to": "(see “Monsters” for the familiar’s stat block)",
+      "why": "the document's reference"
+    },
+    "deft-explorer-languages": {
+      "file": "classes/class-ranger.xml",
+      "from": "from the language tables in chapter 2.",
+      "to": "from the language tables in “Character Creation.”",
+      "why": "the document has no numbered chapters"
+    },
+    "reincarnate-row-1": {
+      "file": "spells.xml",
+      "after": "<tr><td> 1</td><td>",
+      "before": "</td></tr>",
+      "to": "Roll again.",
+      "why": "the document rolls again on a 1; the corpus names a species it does not have"
+    },
+    "wish-limits": {
+      "file": "spells.xml",
+      "after": "If your wish would undo the multiverse itself,",
+      "before": "</li>",
+      "to": " your wish fails.",
+      "why": "the document's sentence, without the setting"
+    },
+    "dancing-lights-spelling": {
+      "file": "spells.xml",
+      "from": "a bit of phosphorous",
+      "to": "a bit of phosphorus",
+      "why": "misspelt in the components of Dancing Lights"
+    },
+    "barding-armor-table": {
+      "file": "items/items-mounts-vehicles.xml",
+      "from": "on the Armor table in this chapter can",
+      "to": "on the Armor table in “Equipment” can",
+      "why": "the document's reference"
+    },
+    "rations-malnutrition": {
+      "file": "items/items-gear.xml",
+      "after": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts.",
+      "before": "</p>",
+      "to": " See “Malnutrition” in “Rules Glossary” for the risks of not eating.",
+      "why": "the document's sentence"
+    },
+    "goat-ram": {
+      "file": "monsters/creatures.xml",
+      "from": "Bludgeoning damage, or the goat deals 2 (1d4) Bludgeoning damage",
+      "to": "Bludgeoning damage, or 2 (1d4) Bludgeoning damage",
+      "why": "the document's stat block"
+    },
     "bard-level-1-spells-slot-ceiling": {
       "file": "classes/class-bard.xml",
       "from": "name=\"Spell (Bard)\" supports=\"$(spellcasting:list), 1\" number=\"4\"",
       "to": "name=\"Spell (Bard)\" supports=\"$(spellcasting:list), $(spellcasting:slots)\" number=\"4\"",
       "why": "the bard's level-1 spell choices may hold any level it has slots for, like the choices of every later level; the corpus pins them to 1st level, which would keep those four spells 1st-level for good"
-    },
-    "elf-lineage-drow-setting-flavor": {
-      "file": "races/race-elf.xml",
-      "from": "\t\t\t<p>Drow typically dwell in the Underdark and have been shaped by it. Some drow individuals and societies avoid the Underdark altogether yet carry its magic. In the Eberron setting, for example, drow dwell in rainforests and cyclopean ruins on the continent of Xen’drik.</p>\n",
-      "to": "",
-      "why": "the SRD 5.2.1 Elven Lineages entry carries only the mechanical table; this paragraph is the handbook's setting flavor"
-    },
-    "elf-lineage-high-elf-setting-flavor": {
-      "file": "races/race-elf.xml",
-      "from": "\t\t\t<p>High elves have been infused with the magic of crossings between the Feywild and the Material Plane. On some worlds, high elves refer to themselves by other names. For example, they call themselves sun or moon elves in the Forgotten Realms setting, Silvanesti and Qualinesti in the Dragonlance setting, and Aereni in the Eberron setting.</p>\n",
-      "to": "",
-      "why": "the SRD 5.2.1 Elven Lineages entry carries only the mechanical table; this paragraph is the handbook's setting flavor"
-    },
-    "elf-lineage-wood-elf-setting-flavor": {
-      "file": "races/race-elf.xml",
-      "from": "\t\t\t<p>Wood elves carry the magic of primeval forests within themselves. They are known by many other names, including wild elves, green elves, and forest elves. Grugach are reclusive wood elves of the Greyhawk setting, while the Kagonesti and the Tairnadal are wood elves of the Dragonlance and Eberron settings, respectively.</p>\n",
-      "to": "",
-      "why": "the SRD 5.2.1 Elven Lineages entry carries only the mechanical table; this paragraph is the handbook's setting flavor"
-    },
-    "pact-of-the-chain-forms": {
-      "file": "classes/eldritch-invocations.xml",
-      "from": "<b>Skeleton</b>, <b>Slaad Tadpole</b>, <b>Sphinx of Wonder</b>",
-      "to": "<b>Skeleton</b>, <b>Sphinx of Wonder</b>",
-      "why": "SRD 5.2.1 Pact of the Chain lists Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite and Venomous Snake; the Slaad Tadpole is not SRD content"
-    },
-    "reincarnate-row-1": {
-      "file": "spells.xml",
-      "from": "<tr><td> 1</td><td>Aasimar</td></tr>",
-      "to": "<tr><td> 1</td><td>Roll again.</td></tr>",
-      "why": "SRD 5.2.1 Reincarnate rolls again on a 1; Aasimar is not an SRD species"
     },
     "ranger-starting-equipment-gold-typo": {
       "file": "classes/class-ranger.xml",
@@ -136,8 +184,201 @@
       "from": "taking 10d6 Cold damage on failed save or",
       "to": "taking 10d6 Cold damage on a failed save or",
       "why": "a word is missing in Freezing Sphere"
+    },
+    "fighter-weapon-mastery-summary": {
+      "file": "classes/class-fighter.xml",
+      "from": "you previously chosen",
+      "to": "you previously chose",
+      "why": "misspelt in the summary of Weapon Mastery"
+    },
+    "paladin-weapon-mastery-summary": {
+      "file": "classes/class-paladin.xml",
+      "from": "you previously chosen",
+      "to": "you previously chose",
+      "why": "misspelt in the summary of Weapon Mastery"
+    },
+    "ranger-weapon-mastery-summary": {
+      "file": "classes/class-ranger.xml",
+      "from": "you previously chosen",
+      "to": "you previously chose",
+      "why": "misspelt in the summary of Weapon Mastery"
+    },
+    "paladin-skill-proficiencies": {
+      "file": "classes/class-paladin.xml",
+      "from": "<b>Skills Proficiencies</b>",
+      "to": "<b>Skill Proficiencies</b>",
+      "why": "the heading of the document's table"
+    },
+    "ranger-skill-proficiencies": {
+      "file": "classes/class-ranger.xml",
+      "from": "<b>Skills Proficiencies</b>",
+      "to": "<b>Skill Proficiencies</b>",
+      "why": "the heading of the document's table"
+    },
+    "criminal-starting-equipment-gold-typo": {
+      "file": "backgrounds/background-criminal.xml",
+      "from": "Traveler's Clothes, 16 CP; or (B) 50 GP",
+      "to": "Traveler's Clothes, 16 GP; or (B) 50 GP",
+      "why": "the corpus prints the criminal's starting gold as copper; the SRD text says 16 GP"
+    },
+    "barbarian-toward": {
+      "file": "classes/class-barbarian.xml",
+      "from": "towards",
+      "to": "toward",
+      "why": "the document's word"
+    },
+    "sorcerer-spell-slots-space": {
+      "file": "classes/class-sorcerer.xml",
+      "from": "CREATING SPELLSLOTS",
+      "to": "CREATING SPELL SLOTS",
+      "why": "a missing space in a heading of Font of Magic"
+    },
+    "exotic-saddle": {
+      "file": "items/items-mounts-vehicles.xml",
+      "from": "An Exotic Saddle allows riding",
+      "to": "An Exotic Saddle is required for riding",
+      "why": "the document's sentence"
+    },
+    "quasit-shape-shift": {
+      "file": "monsters/creatures.xml",
+      "from": "The quasit changes into a form that resembles a bat",
+      "to": "The quasit shape-shifts to resemble a bat",
+      "why": "the document's sentence"
+    },
+    "scrying-extensive": {
+      "file": "spells.xml",
+      "from": "Familiar (know the target well)",
+      "to": "Extensive (know the target well)",
+      "why": "the word in the document's table"
+    },
+    "criminal-pack-gold": {
+      "file": "items/items-packs.xml",
+      "from": "<p class=\"indent\">• Traveler's Clothes</p>\n\t\t\t<p><b>Note:</b> This pack doesn't include 15 GP.</p>",
+      "to": "<p class=\"indent\">• Traveler's Clothes</p>\n\t\t\t<p><b>Note:</b> This pack doesn't include 16 GP.</p>",
+      "why": "the SRD text gives the criminal 16 GP"
+    },
+    "sling-bullets-bundle": {
+      "file": "items/items-gear.xml",
+      "after": "<p><b>Note:</b>",
+      "before": "</p>",
+      "to": " Each is a bundle of 5 bullets, which costs 1 CP.",
+      "why": "a plainer note on what one of these holds"
+    },
+    "wizard-spellbook-weighs": {
+      "file": "classes/class-wizard.xml",
+      "from": "It is a Tiny object that weights 3 pounds",
+      "to": "It is a Tiny object that weighs 3 pounds",
+      "why": "a slip in the wizard’s spellbook"
     }
   },
+  "descriptions": {
+    "elf-lineage-drow": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_ELF_ELVEN_LINEAGE_DROW"
+      ],
+      "text": [
+        "<p>The range of your Darkvision increases to 120 feet. You also know the <i>Dancing Lights</i> cantrip.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>Faerie Fire</i></td><td><i>Darkness</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Elven Lineages table; the corpus opens with the handbook's setting description"
+    },
+    "elf-lineage-high-elf": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_ELF_ELVEN_LINEAGE_HIGH_ELF"
+      ],
+      "text": [
+        "<p>You know the <i>Prestidigitation</i> cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>Detect Magic</i></td><td><i>Misty Step</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Elven Lineages table; the corpus opens with the handbook's setting description"
+    },
+    "elf-lineage-wood-elf": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_ELF_ELVEN_LINEAGE_WOOD_ELF"
+      ],
+      "text": [
+        "<p>Your Speed increases to 35 feet. You also know the <i>Druidcraft</i> cantrip.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>Longstrider</i></td><td><i>Pass without Trace</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Elven Lineages table; the corpus opens with the handbook's setting description"
+    },
+    "tiefling-legacy-abyssal": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_TIEFLING_FIENDISH_LEGACY_ABYSSAL"
+      ],
+      "text": [
+        "<p>You have Resistance to Poison damage. You also know the <i>Poison Spray</i> cantrip.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>Ray of Sickness</i></td><td><i>Hold Person</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Fiendish Legacies table; the corpus opens with the handbook's setting description"
+    },
+    "tiefling-legacy-chthonic": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_TIEFLING_FIENDISH_LEGACY_CHTHONIC"
+      ],
+      "text": [
+        "<p>You have Resistance to Necrotic damage. You also know the <i>Chill Touch</i> cantrip.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>False Life</i></td><td><i>Ray of Enfeeblement</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Fiendish Legacies table; the corpus opens with the handbook's setting description"
+    },
+    "tiefling-legacy-infernal": {
+      "ids": [
+        "ID_WOTC_PHB24_RACIAL_TRAIT_TIEFLING_FIENDISH_LEGACY_INFERNAL"
+      ],
+      "text": [
+        "<p>You have Resistance to Fire damage. You also know the <i>Fire Bolt</i> cantrip.</p>",
+        "<p class=\"indent\">When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.</p>",
+        "<table>",
+        "\t<thead>",
+        "\t\t<tr><td>Level 3</td><td>Level 5</td></tr>",
+        "\t</thead>",
+        "\t<tr><td><i>Hellish Rebuke</i></td><td><i>Darkness</i></td></tr>",
+        "</table>"
+      ],
+      "why": "the row of the document's Fiendish Legacies table; the corpus opens with the handbook's setting description"
+    },
+    "common-sign-language": {
+      "ids": [
+        "ID_WOTC_PHB24_LANGUAGE_COMMON_SIGN"
+      ],
+      "text": [
+        "<p>The Standard Languages table lists languages that are widespread in the setting.</p>"
+      ],
+      "why": "the document's words on its standard languages; the corpus prints the handbook's note on this one"
+    }
+  },
+  "settings": {},
   "packExtras": {
     "ID_WOTC_PHB24_ITEM_BACKGROUND_EQUIPMENT_PACK_ACOLYTE": {
       "gold": 8,
@@ -154,7 +395,7 @@
       ]
     },
     "ID_WOTC_PHB24_ITEM_BACKGROUND_EQUIPMENT_PACK_CRIMINAL": {
-      "gold": 15,
+      "gold": 16,
       "items": [],
       "choices": []
     },

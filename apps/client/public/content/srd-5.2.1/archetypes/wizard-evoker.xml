@@ -7,11 +7,6 @@
 	Retained 11 of 11 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.2">
-		<file name="wizard-evoker.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/archetypes/wizard-evoker.xml" />
-		</update>
-	</info>
 
 	<element name="Evoker" type="Archetype" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ARCHETYPE_WIZARD_EVOKER">
 		<supports>Wizard Subclass</supports>

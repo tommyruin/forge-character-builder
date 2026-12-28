@@ -19,6 +19,15 @@ import { createEngineMethodHandlers } from "../worker-handlers.js";
 const PHB_2014 = fileURLToPath(new URL("../../../../third-party/elements/testdata/core/players-handbook/", import.meta.url));
 const PHB_2024 = fileURLToPath(new URL("../../../../third-party/elements/testdata/core/players-handbook-2024/", import.meta.url));
 
+/** How the handbook's own file describes an element. */
+async function handbookText(root: string, relative: string, id: string): Promise<string> {
+  const handbook = createEmptyLibrary();
+  replaceLibraryFiles(handbook, new Map([[relative, await readFile(join(root, relative), "utf8")]]));
+  const text = handbook.byId.get(id)?.descriptionXml ?? "";
+  expect(text.length, id).toBeGreaterThan(200);
+  return text;
+}
+
 async function upload(library: ElementLibrary, root: string, relative: string): Promise<void> {
   const xml = await readFile(join(root, relative), "utf8");
   await ingestContentFiles(library, [{ path: `imports/phb/${relative}`, base64: encodeBase64(new TextEncoder().encode(xml)) }]);
@@ -30,11 +39,15 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("importing the Player's Handbook over the shipped SRD content", () => {
-  it("ships the 2014 set without the handbook's spells and prose", () => {
+  it("ships the 2014 set without the handbook's spells and prose", async () => {
     expect(library.byId.has("ID_PHB_SPELL_ARMOR_OF_AGATHYS")).toBe(false);
     expect(library.byId.get("ID_PHB_SPELL_BIGBYS_HAND")?.identity.name).toBe("Arcane Hand");
-    expect(library.byId.get("ID_WOTC_PHB_CLASS_FIGHTER")?.descriptionXml).not.toContain("clanging plate armor");
-    expect(library.byId.get("ID_SRD_RACE_DWARF")?.descriptionXml).not.toContain("SHORT AND STOUT");
+    for (const [file, id] of [["classes/class-fighter.xml", "ID_WOTC_PHB_CLASS_FIGHTER"], ["races/race-dwarf.xml", "ID_SRD_RACE_DWARF"]] as const) {
+      const theirs = await handbookText(PHB_2014, file, id);
+      const ours = library.byId.get(id)!.descriptionXml ?? "";
+      expect(ours, id).not.toBe(theirs);
+      expect(ours.length, id).toBeLessThan(theirs.length);
+    }
   });
 
   it("restores the 2014 handbook's spells and prose in place", async () => {
@@ -43,18 +56,19 @@ describe("importing the Player's Handbook over the shipped SRD content", () => {
     await upload(library, PHB_2014, "classes/class-fighter.xml");
     expect(library.byId.has("ID_PHB_SPELL_ARMOR_OF_AGATHYS")).toBe(true);
     expect(library.byId.get("ID_PHB_SPELL_BIGBYS_HAND")?.identity.name).toBe("Bigby’s Hand");
-    expect(library.byId.get("ID_WOTC_PHB_CLASS_FIGHTER")?.descriptionXml).toContain("clanging plate armor");
+    expect(library.byId.get("ID_WOTC_PHB_CLASS_FIGHTER")?.descriptionXml).toBe(await handbookText(PHB_2014, "classes/class-fighter.xml", "ID_WOTC_PHB_CLASS_FIGHTER"));
     // Same ids: the handbook replaced elements rather than adding a second copy.
     expect((library.byType.get("Class") ?? []).filter((element) => element.identity.name === "Fighter" && element.identity.source !== "Player’s Handbook (2024)")).toHaveLength(1);
     expect(library.elementCount).toBeGreaterThan(before);
   });
 
   it("restores the 2024 handbook's prose and content in place", async () => {
-    expect(library.byId.get("ID_WOTC_PHB24_CLASS_WIZARD")?.descriptionXml).not.toContain("Most Wizards share a scholarly approach");
+    const theirs = await handbookText(PHB_2024, "classes/class-wizard.xml", "ID_WOTC_PHB24_CLASS_WIZARD");
+    expect(library.byId.get("ID_WOTC_PHB24_CLASS_WIZARD")?.descriptionXml).not.toBe(theirs);
     expect(library.byId.has("ID_WOTC_PHB24_RACE_AASIMAR")).toBe(false);
     await upload(library, PHB_2024, "classes/class-wizard.xml");
     await upload(library, PHB_2024, "races/race-aasimar.xml");
-    expect(library.byId.get("ID_WOTC_PHB24_CLASS_WIZARD")?.descriptionXml).toContain("Most Wizards share a scholarly approach");
+    expect(library.byId.get("ID_WOTC_PHB24_CLASS_WIZARD")?.descriptionXml).toBe(theirs);
     expect(library.byId.has("ID_WOTC_PHB24_RACE_AASIMAR")).toBe(true);
     expect((library.byType.get("Class") ?? []).filter((element) => element.identity.id === "ID_WOTC_PHB24_CLASS_WIZARD")).toHaveLength(1);
   });

@@ -20,17 +20,14 @@
  * `warnings` for review. Equipment is tabular and is read from table rows
  * that carry a coin cost.
  */
-import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createPdfHelpers } from "./lib/srd-pdf.mjs";
+import { createPdfHelpers, openPinnedPdf } from "./lib/srd-pdf.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROVENANCE_PATH = join(ROOT, "third-party", "srd-5.2", "srd-5.2.1.provenance.json");
 const DEFAULT_OUT = join(ROOT, "third-party", "srd-5.2", "srd-5.2.1.inventory.json");
-const CACHE_PDF = join(ROOT, "node_modules", ".cache", "dm-forge", "SRD_CC_v5.2.1.pdf");
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -43,30 +40,7 @@ const report = args.includes("--report");
 
 const provenance = JSON.parse(await readFile(PROVENANCE_PATH, "utf8"));
 
-async function loadPdfBytes() {
-  let path = typeof pdfPath === "string" ? resolve(pdfPath) : CACHE_PDF;
-  if (!existsSync(path)) {
-    if (typeof pdfPath === "string") throw new Error(`PDF not found: ${path}`);
-    console.error(`downloading ${provenance.url}`);
-    const response = await fetch(provenance.url);
-    if (!response.ok) throw new Error(`download failed: ${response.status}`);
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, new Uint8Array(await response.arrayBuffer()));
-  }
-  const bytes = new Uint8Array(await readFile(path));
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  if (bytes.byteLength !== provenance.bytes || sha256 !== provenance.sha256) {
-    throw new Error(
-      `PDF does not match the pinned SRD 5.2.1: got ${bytes.byteLength} bytes / ${sha256}, ` +
-        `expected ${provenance.bytes} / ${provenance.sha256}`,
-    );
-  }
-  return bytes;
-}
-
-const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-const doc = await pdfjs.getDocument({ data: await loadPdfBytes(), verbosity: 0 }).promise;
-if (doc.numPages !== provenance.pages) throw new Error(`expected ${provenance.pages} pages, got ${doc.numPages}`);
+const doc = await openPinnedPdf(provenance, typeof pdfPath === "string" ? pdfPath : undefined);
 
 // ---------------------------------------------------------------- outline
 

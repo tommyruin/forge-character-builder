@@ -7,5 +7,10 @@
   "bytes": 6031375,
   "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "pages": 364,
-  "retrieved": "2026-08-26"
+  "retrieved": "2026-08-26",
+  "text": {
+    "file": "srd-5.2.1.txt.gz",
+    "characters": 1894426,
+    "sha256": "b33445a29c02743d72a9bf401ab9560833a9b9222832af02838ea5c8efdb985e"
+  }
 }

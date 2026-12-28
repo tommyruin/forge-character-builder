@@ -5,13 +5,15 @@ import { join, relative, resolve } from "node:path";
 import { resolveContentProfile } from "./contentProfile.mjs";
 
 const XML = /\.xml$/i;
+/** The content folders whose files are written by hand, not generated. */
+const OWN_FOLDERS = ["core", "system"];
 
 function normalizeBasePath(basePath) {
   const withLeadingSlash = basePath.startsWith("/") ? basePath : `/${basePath}`;
   return withLeadingSlash.endsWith("/") ? withLeadingSlash : `${withLeadingSlash}/`;
 }
 
-export async function collectCorpusXml(root, profile = "public-base") {
+export async function collectCorpusXml(root, profile = "public-base", folders = ["."]) {
   const selectedProfile = resolveContentProfile(profile);
   const files = [];
   const walk = async (directory) => {
@@ -33,7 +35,7 @@ export async function collectCorpusXml(root, profile = "public-base") {
       }
     }
   };
-  await walk(root);
+  for (const folder of folders) await walk(join(root, folder));
   return files;
 }
 
@@ -63,28 +65,22 @@ export function createContentManifest(files, basePath = "/", profile = "public-b
 }
 
 /**
- * Collect the profile-selected files of the content root, plus the engine's
- * system elements from `systemRoot` as `system/<name>`. The shipped content
- * root already holds them (they are skipped as duplicates); the local corpus
+ * Collect the profile-selected files of the content root, plus those kept by
+ * hand under `core/` and `system/` in `ownRoot`: levels, conditions, damage
+ * types and the like, which every library needs. The shipped content root
+ * already holds them (they are skipped as duplicates); the local corpus
  * profiles walk the corpus instead, which has none.
  */
-export async function collectBundledFiles(corpusRoot, profile = "public-base", systemRoot) {
+export async function collectBundledFiles(corpusRoot, profile = "public-base", ownRoot) {
   const files = await collectCorpusXml(corpusRoot, profile);
-  if (systemRoot === undefined) return files;
-  const selectedProfile = resolveContentProfile(profile);
+  if (ownRoot === undefined) return files;
   const present = new Set(files.map((file) => file.path));
-  const names = await readdir(systemRoot).catch(() => []);
-  for (const name of [...names].sort()) {
-    const path = `system/${name}`;
-    if (!XML.test(name) || present.has(path) || !selectedProfile.includes(path)) continue;
-    const bytes = await readFile(join(systemRoot, name));
-    files.push({ path, bytes, sha256: createHash("sha256").update(bytes).digest("hex") });
-  }
-  return files;
+  const own = await collectCorpusXml(ownRoot, profile, OWN_FOLDERS);
+  return [...files, ...own.filter((file) => !present.has(file.path))];
 }
 
-async function collectContentAssets(corpusRoot, basePath, profile, systemRoot) {
-  const files = await collectBundledFiles(corpusRoot, profile, systemRoot);
+async function collectContentAssets(corpusRoot, basePath, profile, ownRoot) {
+  const files = await collectBundledFiles(corpusRoot, profile, ownRoot);
   return {
     files,
     manifest: createContentManifest(files, basePath, profile),
@@ -132,10 +128,10 @@ function sendNotFound(response) {
   response.end("Not found\n");
 }
 
-function devContentMiddleware({ corpusRoot, basePath, profile, systemRoot }) {
+function devContentMiddleware({ corpusRoot, basePath, profile, ownRoot }) {
   let contentPromise;
   const loadContent = () => {
-    contentPromise ??= collectContentAssets(corpusRoot, basePath, profile, systemRoot).then(({ files, manifest }) => ({
+    contentPromise ??= collectContentAssets(corpusRoot, basePath, profile, ownRoot).then(({ files, manifest }) => ({
       filesByPath: new Map(files.map((file) => [file.path, file.bytes])),
       manifestBytes: manifestBytes(manifest),
     }));
@@ -186,11 +182,11 @@ function devContentMiddleware({ corpusRoot, basePath, profile, systemRoot }) {
 }
 
 /**
- * @param {{ corpusRoot?: string, systemRoot?: string, basePath?: string, profile?: string }} [options]
+ * @param {{ corpusRoot?: string, ownRoot?: string, basePath?: string, profile?: string }} [options]
  */
 export function corpusContentManifestPlugin({
   corpusRoot = resolve(process.cwd(), "public", "content"),
-  systemRoot,
+  ownRoot,
   basePath = process.env.PUBLIC_BASE_PATH || "/",
   profile = process.env.VITE_FCB_CONTENT_PROFILE ?? "public-base",
 } = {}) {
@@ -201,9 +197,8 @@ export function corpusContentManifestPlugin({
       publicDir = config.publicDir || null;
     },
     async generateBundle() {
-      const { files, manifest } = await collectContentAssets(corpusRoot, basePath, profile, systemRoot);
-      // Files that already live under public/content (the shipped content and
-      // the system elements) are copied by Vite; only the rest (a corpus
+      const { files, manifest } = await collectContentAssets(corpusRoot, basePath, profile, ownRoot);
+      // Files that already live under public/content are copied by Vite; only the rest (a corpus
       // profile served from elsewhere) are emitted.
       for (const file of files) {
         if (publicDir !== null && existsSync(join(publicDir, "content", file.path))) continue;
@@ -216,7 +211,7 @@ export function corpusContentManifestPlugin({
       });
     },
     configureServer(server) {
-      const middleware = devContentMiddleware({ corpusRoot, basePath, profile, systemRoot });
+      const middleware = devContentMiddleware({ corpusRoot, basePath, profile, ownRoot });
       middleware.warm();
       server.middlewares.use(middleware);
     },

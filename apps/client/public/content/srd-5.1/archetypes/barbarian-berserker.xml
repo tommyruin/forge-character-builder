@@ -7,11 +7,6 @@
 	Retained 9 of 9 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="barbarian-berserker.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/barbarian-berserker.xml" />
-		</update>
-	</info>
 
 	<element name="Path of the Berserker" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_PATH_OF_THE_BERSERKER">
 		<supports>Primal Path</supports>

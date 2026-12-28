@@ -77,7 +77,7 @@ interface RegistrationTarget {
 /**
  * True when the element is one an inventory record registers on its own
  * behalf: real equipment that is not the physical Weapon or Armor a record is
- * built on. Control records (optional class features, supernatural gifts,
+ * built on. Control records (optional class features and supernatural gifts,
  * adjustment proxies) are not physical equipment and keep their own planner.
  */
 export function isItemContentElement(element: ParsedElement | undefined, library?: ElementLibrary): boolean {

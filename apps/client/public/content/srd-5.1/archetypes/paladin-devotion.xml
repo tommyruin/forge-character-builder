@@ -7,11 +7,6 @@
 	Retained 13 of 13 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="paladin-devotion.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/paladin-devotion.xml" />
-		</update>
-	</info>
 
 	<element name="Oath of Devotion" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_PALADIN_OATH_OF_DEVOTION">
 		<supports>Sacred Oath</supports>

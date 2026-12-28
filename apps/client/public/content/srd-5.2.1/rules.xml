@@ -7,13 +7,6 @@
 	Retained 3 of 3 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Rules Glossary</name>
-		<description>Useful rules from the Appendix C of Player’s Handbook (2024) to be used as a reference.</description>
-		<update version="0.0.1">
-			<file name="rules.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/rules.xml" />
-		</update>
-	</info>
 
 	<element name="Burning [Hazard]" type="Rule" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_RULE_BURNING">
 		<description>

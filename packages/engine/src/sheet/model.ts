@@ -1512,7 +1512,7 @@ function activeControlGrantIds(state: CharacterState, library: ElementLibrary): 
 }
 
 /**
- * The character's active control items — Supernatural Gifts, optional class
+ * The character's active control items — Supernatural Gifts and optional class
  * features, the `Additional …` records — in the order a reader meets them: one
  * switched on through Manage › Additional features is registered in the
  * elements tree and listed in the sum, and one carried as an equipment record
@@ -1601,8 +1601,8 @@ function featureOrderIds(state: CharacterState, library: ElementLibrary): string
     const id = node.registered ?? node.id;
     if (id !== undefined) addGranted(id, classLevels.get(id));
   }
-  // Control items are the corpus's on/off switches — the Tasha's optional
-  // class features, Supernatural Gifts, the `Additional …` proxies. They live
+  // Control items are the corpus's on/off switches — optional class features
+  // and Supernatural Gifts, the `Additional …` proxies. They live
   // in the equipment section rather than the registered tree, so the features
   // they grant never reach the sum. The statistics calculator already applies
   // an active control item's grants (see the items loop in collectRules); the

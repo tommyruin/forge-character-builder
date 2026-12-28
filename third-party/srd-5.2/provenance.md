@@ -24,13 +24,17 @@ Document covers.
   names, with the page it appears on, read from the PDF's outline and page
   layout. Monsters are not inventoried; they are not character-builder content.
   Regenerate with `node scripts/extract-srd-inventory.mjs --report`.
+- `srd-5.2.1.txt.gz` — GENERATED. The document's rules as plain text (page 5 on),
+  under the document's licence. The content checks compare wording with it; the
+  client does not ship it. Regenerate with `node scripts/extract-srd-text.mjs`.
 - `srd-5.2.1.map.json` — REVIEWED. Maps each inventory entry to the corpus
   element ids that implement it (`entries`), lists corpus elements kept on
   review that the inventory cannot name (`curated`, each with a reason), lists
   every named corpus element that is not published (`excluded`, each with a
   reason), records the spell rename table (`renames`), the reviewed prose edits
-  (`edits`), the save and damage of spells whose text the engine cannot read
-  (`spellRolls`), and the inventory entries the corpus has nothing for
+  (`edits`), whole descriptions taken from the document where the corpus has the
+  handbook's (`descriptions`), the save and damage of spells whose text the engine
+  cannot read (`spellRolls`), and the inventory entries the corpus has nothing for
   (`unmappedChapters`, `unmatchedInventory`). The map carries the sha256 of the
   inventory it was reviewed against; the build refuses a stale map.
 - `ip-denylist.json` — names the document does not carry. The build fails on
@@ -43,11 +47,13 @@ Document covers.
    person reviews it and records reasons.
 3. `scripts/build-srd-content.mjs build` copies the mapped elements from
    the corpus byte-for-byte, keeps everything they grant or select, drops the
-   rest, trims the handbook's introductory prose from classes, species and
-   backgrounds (the document prints none), applies the rename table and the
-   recorded edits, and writes `apps/client/public/content/srd-5.2.1/**.xml`
-   with a generator header. `check` (run by `npm run verify`) rebuilds in memory
-   and fails on any drift from the committed files.
+   rest, trims the handbook's introductory prose and one-line pitches from
+   classes, species and backgrounds (the document prints none), applies the
+   rename table, the recorded edits and the document's descriptions, and writes
+   `apps/client/public/content/srd-5.2.1/**.xml` with a generator header. It
+   stops at a sentence that is in neither System Reference Document nor in the
+   reviewed list, `../srd-wording.json`. `check` (run by `npm run verify`)
+   rebuilds in memory and fails on any drift from the committed files.
 
 ## What is not included
 

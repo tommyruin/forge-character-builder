@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Authored system elements: the id, type and name of what saved characters
+  refer to, without rules text. See third-party/elements/provenance.md.
+-->
 <elements>
-	<info>
-		<name>System Elements (tcb)</name>
-		<description>System elements authored for the tcb engine: identity (id, type, name)
-			as referenced by .dnd5e character files; source and grammar follow the public
-			AuroraLegacy/elements core/internal.xml convention. Descriptions and the remaining
-			internal elements are authored from public SRD text.
-			See third-party/elements/provenance.md.</description>
-	</info>
 
 	<!-- Level elements (level-count nodes on the sheet) -->
 	<element name="1" type="Level" source="Internal" id="ID_LEVEL_1" />

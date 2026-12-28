@@ -177,12 +177,12 @@ describe("corpus sheet grammar pins", () => {
         if (sheet.descriptions.length > 1) multiDescription++;
       }
     }
-    expect(elementsWithSheets).toBe(5984);
+    expect(elementsWithSheets).toBe(6008);
     expect(multipleSheets).toBe(1);
-    expect(sheets).toBe(5985);
-    expect(displayFalse).toBe(1780);
+    expect(sheets).toBe(6009);
+    expect(displayFalse).toBe(1803);
     expect(displayTrue).toBe(3);
-    expect(withDescription).toBe(4435);
+    expect(withDescription).toBe(4439);
     expect(multiDescription).toBe(220);
   });
 });

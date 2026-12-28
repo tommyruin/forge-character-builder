@@ -7,13 +7,6 @@
 	Retained 38 of 38 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Weapons</name>
-		<description>Weapons from the Player’s Handbook 2024.</description>
-		<update version="0.0.1">
-			<file name="items-weapons.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/items/items-weapons.xml" />
-		</update>
-	</info>
 	
 	<element name="Club" type="Weapon" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_WEAPON_CLUB">
 		<supports>ID_INTERNAL_WEAPON_CATEGORY_SIMPLE_MELEE, ID_INTERNAL_DAMAGE_TYPE_BLUDGEONING, ID_INTERNAL_WEAPON_PROPERTY_LIGHT, ID_INTERNAL_WEAPON_GROUP_CLUBS, ID_WOTC_PHB24_WEAPON_PROPERTY_SLOW</supports>

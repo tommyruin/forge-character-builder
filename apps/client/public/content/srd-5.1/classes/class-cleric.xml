@@ -7,14 +7,6 @@
 	Retained 16 of 16 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Cleric</name>
-		<description>The Cleric class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.4.4">
-			<file name="class-cleric.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-cleric.xml" />
-		</update>
-	</info>
 	
 	<element name="Cleric" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_CLERIC">
 		<description>
@@ -79,11 +71,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_CLERIC_DESTROYUNDEAD" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_CLERIC_DIVINEINTERVENTION" />
 		</description>
-		<sheet display="false">
-			<description>A priestly champion who wields divine magic in service of a higher power.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A priestly champion who wields divine magic in service of a higher power.</set>
 			<set name="hd">d8</set>
 		</setters>
 		<rules>
@@ -180,7 +169,7 @@
 	<element name="Divine Domain" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_CLERIC_DIVINEDOMAIN">
 		<requirements>!ID_INTERNAL_FEATURE_REPLACEMENT_CLERIC_DIVINE_DOMAIN</requirements>
 		<description>
-			<p>Choose one domain related to your deity: Knowledge, Life, Light, Nature, Tempest, Trickery, or War. Each domain is detailed at the end of the class description, and each one provides examples of gods associated with it. Your choice grants you domain spells and other features when you choose it at 1st level. It also grants you additional ways to use Channel Divinity when you gain that feature at 2nd level, and additional benefits at 6th, 8th, and 17th levels.</p>
+			<p>Choose one domain related to your deity, such as Life. Each domain is detailed at the end of the class description, and each one provides examples of gods associated with it. Your choice grants you domain spells and other features when you choose it at 1st level. It also grants you additional ways to use Channel Divinity when you gain that feature at 2nd level, and additional benefits at 6th, 8th, and 17th levels.</p>
 			<h5 class="caption">DOMAIN SPELLS</h5>
 			<p>Each domain has a list of spells—its domain spells—that you gain at the cleric levels noted in the domain description. Once you gain a domain spell, you always have it prepared, and it doesn’t count against the number of spells you can prepare each day.</p>
 			<p class="indent">If you have a domain spell that doesn’t appear on the cleric spell list, the spell is nonetheless a cleric spell for you.</p>

@@ -401,8 +401,8 @@ const PROJECTILE_COUNT =
 
 /**
  * Upcast projectiles: "one additional ray for each spell slot level above 2".
- * A clause may sit between the noun and "for each" ("one more dart, and the
- * royalty component increases by 1 gp, for each slot level above 1st").
+ * A clause may sit between the noun and "for each" ("one more dart, and its
+ * price goes up, for each slot level above 1st").
  */
 const PROJECTILE_UPCAST =
   /\bone (?:additional|more) (ray|beam|dart|missile)[^.]{0,80}?\bfor (?:each|every) (?:spell )?slot level above (\d+)(?:st|nd|rd|th)?/i;

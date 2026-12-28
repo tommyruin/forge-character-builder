@@ -7,14 +7,6 @@
 	Retained 29 of 29 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Barbarian</name>
-		<description>The Barbarian class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.2.7">
-			<file name="class-barbarian.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-barbarian.xml" />
-		</update>
-	</info>
 
 	<element name="Barbarian" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_BARBARIAN">
 		<description>
@@ -84,11 +76,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_INDOMITABLE_MIGHT" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_PRIMAL_CHAMPION" />
 		</description>
-		<sheet display="false">
-			<description>A fierce warrior of primitive background who can enter a battle rage.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A fierce warrior of primitive background who can enter a battle rage.</set>
 			<set name="hd">d12</set>
 		</setters>
 		<rules>
@@ -160,14 +149,6 @@
 			<stat name="barbarian rage:damage" value="2" level="1" />
 			<stat name="barbarian rage:damage" value="1" level="9" />
 			<stat name="barbarian rage:damage" value="1" level="16" />
-			<!-- 
-			<stat name="melee:damage, strength" value="barbarian rage:damage" condition="while raging" />
-			<stat name="advantage:Strength Check" condition="while raging" />
-			<stat name="advantage:Strength Saving Throws" condition="while raging" />
-			<stat name="resistance:bludgeoning" condition="while raging" />
-			<stat name="resistance:piercing" condition="while raging" />
-			<stat name="resistance:slashing" condition="while raging" />
-			-->
 		</rules>
 	</element>
 	<element name="Unarmored Defense" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_UNARMORED_DEFENCE">
@@ -209,7 +190,6 @@
 			<description>You have advantage on Dexterity saving throws against effects that you can see, such as traps and spells. To gain this benefit, you can’t be blinded, deafened, or incapacitated.</description>
 		</sheet>
 		<rules>
-			<!--<stat name="advantage:Dexterity Saving Throws" condition="against effects that you can see, such as traps and spells. While not blinded, deafened, or incapacitated." />-->
 		</rules>
 	</element>
 	<element name="Primal Path" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_PRIMAL_PATH">
@@ -301,7 +281,7 @@
 			<description>If you drop to 0 hp while you’re raging and don’t die outright, you can make a DC 10 Constitution saving throw. If you succeed, you drop to 1 hp instead. Each time you use this feature after the first, the DC increases by 5. When you finish a short or long rest, the DC resets to 10.</description>
 		</sheet>
 	</element>
-	<element name="Persistant Rage" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_PERSISTANT_RAGE">
+	<element name="Persistent Rage" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_PERSISTANT_RAGE">
 		<requirements>!ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_PERSISTANT_RAG</requirements>
 		<description>
 			<p>Beginning at 15th level, your rage is so fierce that it ends early only if you fall unconscious or if you choose to end it.</p>
@@ -345,7 +325,7 @@
 	<element name="Feral Instinct Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_FERAL_INSTINCT" />
 	<element name="Brutal Critical Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_BRUTAL_CRITICAL" />
 	<element name="Relentless Rage Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_RELENTLESS_RAGE" />
-	<element name="Persistant Rage Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_PERSISTANT_RAG" />
+	<element name="Persistent Rage Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_PERSISTANT_RAG" />
 	<element name="Indomitable Might Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_INDOMITABLE_MIGHT" />
 	<element name="Primal Champion Feature Replacement" type="Grants" source="Internal" id="ID_INTERNAL_FEATURE_REPLACEMENT_BARBARIAN_PRIMAL_CHAMPION" />
 </elements>

@@ -1,3 +1,37 @@
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CACHE = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "node_modules", ".cache", "dm-forge");
+
+/**
+ * Opens a document pinned by its provenance record: the file at `path` when
+ * one is given, otherwise a cached copy, downloaded on first use. Any file
+ * that is not the pinned one is refused.
+ */
+export async function openPinnedPdf(provenance, path) {
+  const file = path ? resolve(path) : join(CACHE, provenance.url.split("/").pop());
+  if (!existsSync(file)) {
+    if (path) throw new Error(`PDF not found: ${file}`);
+    console.error(`downloading ${provenance.url}`);
+    const response = await fetch(provenance.url);
+    if (!response.ok) throw new Error(`download failed: ${response.status}`);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, new Uint8Array(await response.arrayBuffer()));
+  }
+  const bytes = new Uint8Array(await readFile(file));
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  if (bytes.byteLength !== provenance.bytes || sha256 !== provenance.sha256) {
+    throw new Error(`the PDF is not the pinned ${provenance.title}: got ${bytes.byteLength} bytes / ${sha256}, expected ${provenance.bytes} / ${provenance.sha256}`);
+  }
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: bytes, verbosity: 0 }).promise;
+  if (doc.numPages !== provenance.pages) throw new Error(`expected ${provenance.pages} pages, got ${doc.numPages}`);
+  return doc;
+}
+
 /**
  * Shared PDF layout helpers for the System Reference Document extractors:
  * column-aware line grouping, heading detection with small-caps joining,
@@ -30,6 +64,7 @@ export function createPdfHelpers(doc, { columnSplit = 300, warnings = [] } = {})
     const item = {
       x: Math.round(raw.transform[4]),
       y: Math.round(raw.transform[5]),
+      width: raw.width,
       size: Math.round(Math.abs(raw.transform[3]) * 10) / 10,
       text: raw.str,
     };
@@ -46,6 +81,17 @@ export function createPdfHelpers(doc, { columnSplit = 300, warnings = [] } = {})
 }
 
   const lineText = (line) => line.items.map((item) => item.text).join("").replace(/\s+/g, " ").trim();
+
+/** A line with its table cells, and the words a change of typeface sets apart, kept apart. */
+  const spacedText = (line) =>
+    line.items
+      .map((item, index) => {
+        const before = line.items[index - 1];
+        return before && item.x - (before.x + before.width) > 1 ? ` ${item.text}` : item.text;
+      })
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
 
 /**
  * Reads a heading line set at `size` pt. Small-caps continuation glyphs are
@@ -162,5 +208,5 @@ export function createPdfHelpers(doc, { columnSplit = 300, warnings = [] } = {})
 }
 
 
-  return { pageLines, lineText, headingText, linesInRange, headingEntries, tableRows, warnings };
+  return { pageLines, lineText, spacedText, headingText, linesInRange, headingEntries, tableRows, warnings };
 }

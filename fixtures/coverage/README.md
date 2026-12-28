@@ -21,7 +21,8 @@ They have been sanitised before being committed:
 - embedded portrait images and portrait file paths removed;
 - player and character names replaced with neutral `Test …` names;
 - owner-authored prose (backstory, traits, bonds, notes, organisation details)
-  blanked;
+  blanked, and the personality traits, ideals, bonds and flaws picked from a
+  book's background replaced with neutral `Test …` lines;
 - the duplicated 2.3 MB restricted-source list kept on `cleric-7.dnd5e` only —
   the others carried the same list, so it is redundant for coverage.
 

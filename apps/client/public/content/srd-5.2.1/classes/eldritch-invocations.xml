@@ -7,14 +7,6 @@
 	Retained 40 of 40 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Eldritch Invocations</name>
-		<description>Eldritch Invocations for the Warlock Class from the Player’s Handbook 2024. </description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="eldritch-invocations.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/eldritch-invocations.xml" />
-		</update>
-	</info>
 	<element name="Agonizing Blast" type="Class Feature" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_FEATURE_ELDRITCH_INVOCATION_AGONIZING_BLAST">
 		<supports>PHB24 Eldritch Invocation</supports>
 		<requirements>[level:warlock:2],!ID_WOTC_PHB_CLASS_FEATURE_ELDRITCH_INVOCATION_AGONIZING_BLAST</requirements>
@@ -143,7 +135,6 @@
 			<description>{{eldritch spear:count}} of your cantrips, chosen when you gain this Invocation, gain extra {{eldritch spear:range}}ft. of range.</description>
 		</sheet>
 		<rules>
-			<!-- multiplication set -->
 			<stat name="eldritch spear:multiplication 1" value="level:warlock" />
 			<stat name="eldritch spear:multiplication 1" value="level:warlock" />
 			<stat name="eldritch spear:multiplication 1" value="level:warlock" />
@@ -552,7 +543,7 @@
 		<supports>PHB24 Eldritch Invocation</supports>
 		<description>
 			<p>You learn the <i>Find Familiar</i> spell and can cast it as a Magic action without expending a spell slot.</p>
-			<p class="indent">When you cast the spell, you choose one of the normal forms for your familiar or one of the following special forms: <b>Imp</b>, <b>Pseudodragon</b>, <b>Quasit</b>, <b>Skeleton</b>, <b>Sphinx of Wonder</b>, <b>Sprite</b>, or <b>Venomous Snake</b> (see appendix B for the familiar’s stat block).</p>
+			<p class="indent">When you cast the spell, you choose one of the normal forms for your familiar or one of the following special forms: <b>Imp</b>, <b>Pseudodragon</b>, <b>Quasit</b>, <b>Skeleton</b>, <b>Sphinx of Wonder</b>, <b>Sprite</b>, or <b>Venomous Snake</b> (see “Monsters” for the familiar’s stat block).</p>
 			<p class="indent">Additionally, when you take the Attack action, you can forgo one of your own attacks to allow your familiar to make one attack of its own with its Reaction.</p>
 			<div class="reference">
 				<div element="ID_WOTC_PHB24_SPELL_FIND_FAMILIAR" />

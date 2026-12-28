@@ -7,14 +7,6 @@
 	Retained 41 of 41 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Barbarian</name>
-		<description>The Barbarian class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="class-barbarian.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-barbarian.xml" />
-		</update>
-	</info>
 
 	<element name="Barbarian" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_BARBARIAN">
 		<description>
@@ -92,7 +84,6 @@
 		</description>
 		<sheet display="false" />
 		<setters>
-			<set name="short">A Fierce Warrior of Primal Rage</set>
 			<set name="hd">d12</set>
 		</setters>
 		<rules>
@@ -326,15 +317,15 @@
 		</description>
 		<sheet alt="Brutal Strike">
 			<description>You can forgo any Reckless Attack Advantage on one attack roll of your choice on your turn, so long as it doesn't have Disadvantage. If that attack hits, the target takes an extra 1d10 damage, and you can cause one Brutal Strike effect from the list below: &#13;
-			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed towards the target without provoking Opportunity Attacks. &#13;
+			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed toward the target without provoking Opportunity Attacks. &#13;
 			• Hamstring Blow. Target’s Speed is reduced by 15ft until the start of your next turn.</description>
 			<description level="13">You can forgo any Reckless Attack Advantage on one attack roll of your choice on your turn, so long as it doesn't have Disadvantage. If that attack hits, the target takes an extra 1d10 damage, and you can cause one Brutal Strike effect from the list below: &#13;
-			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed towards the target without provoking Opportunity Attacks. &#13;
+			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed toward the target without provoking Opportunity Attacks. &#13;
 			• Hamstring Blow. Target’s Speed is reduced by 15ft until the start of your next turn. &#13;
 			• Staggering Blow. Target has Disadvantage on the next saving throw it makes, and it can’t make Opportunity Attacks until the start of your next turn. &#13;
 			• Sundering Blow. Before the start of your next turn, the next attack roll made by another creature against the target gains a +5 bonus to the roll.</description>
 			<description level="17">You can forgo any Reckless Attack Advantage on one attack roll of your choice on your turn, so long as it doesn't have Disadvantage. If that attack hits, the target takes an extra 2d10 damage, and you can cause up to two Brutal Strike effects from the list below: &#13;
-			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed towards the target without provoking Opportunity Attacks. &#13;
+			• Forceful Blow. Target is pushed 15ft away from you. You can then move up to half your Speed toward the target without provoking Opportunity Attacks. &#13;
 			• Hamstring Blow. Target’s Speed is reduced by 15ft until the start of your next turn. &#13;
 			• Staggering Blow. Target has Disadvantage on the next saving throw it makes, and it can’t make Opportunity Attacks until the start of your next turn. &#13;
 			• Sundering Blow. Before the start of your next turn, the next attack roll made by another creature against the target gains a +5 bonus to the roll.</description>

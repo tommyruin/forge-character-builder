@@ -7,11 +7,6 @@
 	Retained 12 of 12 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="cleric-life.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/cleric-life.xml" />
-		</update>
-	</info>
 
 	<element name="Life Domain" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_LIFEDOMAIN">
 		<supports>Divine Domain</supports>

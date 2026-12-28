@@ -67,11 +67,11 @@ describe("saveAdvantageTerms", () => {
     "You have advantage on Wisdom saving throws, as do your allies.",
     // A temporary state.
     "While wearing this token, you have advantage on saving throws against being poisoned.",
-    "Until you emerge, you gain a bonus to AC, and you have advantage on Strength saving throws.",
+    "Until you uncurl, you are harder to hit, and you have advantage on Strength saving throws.",
     "For the duration, you have advantage on saving throws against spells.",
     "Your speed increases, and you gain advantage on Dexterity saving throws for 1 minute.",
     "You gain these benefits, which last for 1 minute:\n• You have advantage on Strength saving throws.",
-    "Until it ends, you enjoy these benefits:\n• You have advantage on Strength saving throws.",
+    "Until it ends, all of this is true:\n• You have advantage on Strength saving throws.",
     "While hidden, you ignore rough ground and advantage on Dexterity saving throws.",
     "You ignore rough ground for 1 minute, and advantage on Dexterity saving throws.",
   ])("leaves out %j", (text) => {

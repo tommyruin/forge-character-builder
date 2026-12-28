@@ -7,13 +7,6 @@
 	Retained 85 of 85 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Adventuring Gear</name>
-		<description>Adventuring Gear from the Player’s Handbook 2024.</description>
-		<update version="0.0.1">
-			<file name="items-gear.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/items/items-gear.xml" />
-		</update>
-	</info>
 
 	<element name="Acid" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_ACID">
 		<description>
@@ -83,7 +76,7 @@
 	<element name="Bullets, Sling" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_BULLET_SLING">
 		<description>
 			<p>Ammunition is required by a weapon that has the Ammunition property. A weapon's description specifies the type of ammunition used by the weapon. The Ammunition table lists the different types and the amount you get when you buy them. The table also lists the item that is typically used to store each type; storage must be bought separately.</p>
-			<p><b>Note:</b> Due to the fact that lowest amount of coin app allows is 1cp, bullets for slings can only be sold in bundles of 5.</p>
+			<p><b>Note:</b> Each is a bundle of 5 bullets, which costs 1 CP.</p>
 		</description>
 		<setters>
 			<set name="category">Ammunition</set>
@@ -219,10 +212,6 @@
 	<element name="Bedroll" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_BEDROLL">
 		<description>
 			<p>A Bedroll sleeps one Small or Medium creature. While in a Bedroll, you automatically succeed on saving throws against extreme cold.</p>
-			<!-- to do: put reference here once DMG24 content is ready
-			<div class="reference">
-				<div element="ID_WOTC_DMG24_RULE_EXTREME_COLD" />
-			</div> -->
 		</description>
 		<setters>
 			<set name="category">Adventuring Gear</set>
@@ -247,10 +236,6 @@
 	<element name="Blanket" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_BLANKET">
 		<description>
 			<p>While wrapped in a blanket, you have Advantage on saving throws against extreme cold.</p>
-			<!-- to do: put reference here once DMG24 content is ready
-			<div class="reference">
-				<div element="ID_WOTC_DMG24_RULE_EXTREME_COLD" />
-			</div> -->
 		</description>
 		<setters>
 			<set name="category">Adventuring Gear</set>
@@ -862,7 +847,7 @@
 
 	<element name="Rations" type="Item" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_ITEM_RATIONS">
 		<description>
-			<p>Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. If you don't eat sufficient amount of food, you risk malnutrition.</p>
+			<p>Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts. See “Malnutrition” in “Rules Glossary” for the risks of not eating.</p>
 			<div class="reference">
 				<div element="ID_WOTC_PHB24_RULE_MALNUTRITION" />
 			</div>

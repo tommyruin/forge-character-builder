@@ -58,7 +58,7 @@
 	</element>
 	<element name="Neutral Evil" type="Alignment" source="Player’s Handbook" id="ID_ALIGNMENT_NEUTRAL_EVIL">
 		<description>
-			<p>Neutral evil (NE) is the alignment of those who do whatever they can get away with, without compassion or qualms. Many drow, some cloud giants, and yugoloths are neutral evil.</p>
+			<p>Neutral evil (NE) is the alignment of those who do whatever they can get away with, without compassion or qualms. Many drow, some cloud giants, and goblins are neutral evil.</p>
 		</description>
 		<setters>
 			<set name="Abbreviation">NE</set>

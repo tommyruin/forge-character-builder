@@ -71,7 +71,7 @@ const CONTENT_XML = `<elements>
   ${beast("HYPHEN", "13", "5 + five times your Ranger level", "-")}
   ${beast("CR5", "15 (natural armor)", "60 (8d10 + 16)", "5")}
   ${beast("LEVEL", "13 + your Wisdom modifier (natural armor)",
-    "5 + five times your Ranger level (the beast has a number of Hit Dice [d10s] equal to your Ranger level)")}
+    "5 + five times your Ranger level (it has Hit Dice [d10s] equal to your Ranger level)")}
   ${beast("DICE", "12 (natural armor)", "11 (2d8 + 2)")}
   ${beast("PROSE", "Natural armour of the beast", "Varies with the beast's age")}
 </elements>`;

@@ -7,14 +7,6 @@
 	Retained 13 of 13 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Wizard</name>
-		<description>The Wizard class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.3.5">
-			<file name="class-wizard.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-wizard.xml" />
-		</update>
-	</info>
 
 	<element name="Wizard" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_WIZARD">
 		<description>
@@ -78,11 +70,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_WIZARD_SPELL_MASTERY" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_WIZARD_SIGNATURE_SPELLS" />
 		</description>
-		<sheet display="false">
-			<description>A scholarly magic-user capable of manipulating the structures of reality.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A scholarly magic-user capable of manipulating the structures of reality.</set>
 			<set name="hd">d6</set>
 		</setters>
 		<rules>
@@ -140,7 +129,7 @@
 			<p>Each time you gain a wizard level, you can add two wizard spells of your choice to your spellbook for free. Each of these spells must be of a level for which you have spell slots, as shown on the Wizard table. On your adventures, you might find other spells that you can add to your spellbook (see the “Your Spellbook” sidebar).</p>
 		</description>
 		<sheet display="false">
-			<description>You can prepare {{wizard:spellcasting:prepare}} spells from the your spellbook. You use an arcane focus to cast spells. and can also cast wizard spells as a ritual.</description>
+			<description>You can prepare {{wizard:spellcasting:prepare}} spells from your spellbook. You use an arcane focus to cast spells and can also cast wizard spells as a ritual.</description>
 		</sheet>
 		<spellcasting name="Wizard" ability="Intelligence" prepare="true">
 			<list>Wizard</list>

@@ -37,53 +37,297 @@
     "Quiver of Ehlonna": "Efficient Quiver",
     "Keoghtom’s Ointment": "Restorative Ointment",
     "Quaal’s Feather Token": "Feather Token",
-    "Apparatus of Kwalish": "Apparatus of the Crab"
+    "Apparatus of Kwalish": "Apparatus of the Crab",
+    "Carrion Crawler Mucus": "Crawler Mucus"
   },
   "edits": {
-    "hill-dwarf-setting-sentence": {
+    "hill-dwarf-introduction": {
       "file": "races/race-dwarf.xml",
-      "from": "<p>As a hill dwarf, you have keen senses, deep intuition, and remarkable resilience. The gold dwarves of Faerûn in their mighty southern kingdom are hill dwarves, as are the exiled Neidar and the debased Klar of Krynn in the Dragonlance setting.</p>",
-      "to": "<p>As a hill dwarf, you have keen senses, deep intuition, and remarkable resilience.</p>",
-      "why": "SRD 5.1 Hill Dwarf prints only the first sentence"
+      "after": "As a hill dwarf, you have keen senses, deep intuition, and remarkable resilience.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document's paragraph ends here; the handbook names settings"
     },
-    "high-elf-paragraph": {
+    "dwarf-subrace-paragraph": {
+      "file": "races/race-dwarf.xml",
+      "after": "<strong><em>Subrace.</em></strong>",
+      "before": "</p>",
+      "to": " Members of a subrace have the traits of the parent race in addition to the traits specified for their subrace.",
+      "why": "the document's general words on subraces in place of the handbook's paragraph"
+    },
+    "dwarf-chapter-reference": {
+      "file": "races/race-dwarf.xml",
+      "from": " (explained in chapter 9)",
+      "to": "",
+      "why": "the document has no numbered chapters"
+    },
+    "elf-subrace-paragraph": {
       "file": "races/race-elf.xml",
-      "from": "<p>As a high elf, you have a keen mind and a mastery of at least the basics of magic. In many of the worlds of D&amp;D, there are two kinds of high elves. One type (which includes the gray elves and valley elves of Greyhawk, the Silvanesti of Dragonlance, and the sun elves of the Forgotten Realms) is haughty and reclusive, believing themselves to be superior to non-elves and even other elves. The other type (including the high elves of Greyhawk. the Qualinesti of Dragonlance, and the moon elves of the Forgotten Realms) are more common and more friendly, and often encountered among humans and other races. The sun elves of Faerûn (also called gold elves or sunrise elves) have bronze skin and hair of copper, black, or golden blond. Their eyes are golden, silver, or black. Moon elves (also called silver elves or gray elves) are much paler, with alabaster skin sometimes tinged with blue. They often have hair of silver-white, black, or blue, but various shades of blond, brown, and red are not uncommon. Their eyes are blue or green and flecked with gold.</p>",
-      "to": "<p>As a high elf, you have a keen mind and a mastery of at least the basics of magic. In many fantasy gaming worlds, there are two kinds of high elves. One type is haughty and reclusive, believing themselves to be superior to non-elves and even other elves. The other type is more common and more friendly, and often encountered among humans and other races.</p>",
-      "why": "SRD 5.1 High Elf paragraph, without the handbook's setting examples and coloration notes"
+      "after": "<strong><em>Subrace.</em></strong>",
+      "before": "</p>",
+      "to": " Members of a subrace have the traits of the parent race in addition to the traits specified for their subrace.",
+      "why": "the document's general words on subraces in place of the handbook's paragraph"
     },
-    "lightfoot-greyhawk-sentence": {
-      "file": "races/race-halfling.xml",
-      "from": "<p>Lightfoots are more prone to wanderlust than other halflings, and often dwell alongside other races or take up a nomadic life. In the world of Greyhawk, these halflings are called hairfeet or tallfellows.</p>",
-      "to": "<p>Lightfoots are more prone to wanderlust than other halflings, and often dwell alongside other races or take up a nomadic life.</p>",
-      "why": "SRD 5.1 Lightfoot prints the sentence without the Greyhawk example"
+    "high-elf-introduction": {
+      "file": "races/race-elf.xml",
+      "after": "a mastery of at least the basics of magic.",
+      "before": "</p>",
+      "to": " In many fantasy gaming worlds, there are two kinds of high elves. One type is haughty and reclusive, believing themselves to be superior to non-elves and even other elves. The other type is more common and more friendly, and often encountered among humans and other races.",
+      "why": "the document's paragraph, without the handbook's settings"
     },
-    "rock-gnome-dragonlance-sentence": {
+    "gnome-subrace-paragraph": {
       "file": "races/race-gnome.xml",
-      "from": "<p>As a rock gnome, you have a natural inventiveness and hardiness beyond that of other gnomes. Most gnomes in the worlds of D&amp;D are rock gnomes, including the tinker gnomes of the Dragonlance setting.</p>",
-      "to": "<p>As a rock gnome, you have a natural inventiveness and hardiness beyond that of other gnomes.</p>",
-      "why": "SRD 5.1 Rock Gnome prints only the first sentence"
+      "after": "<b><i>Subrace.</i></b>",
+      "before": "</p>",
+      "to": " Members of a subrace have the traits of the parent race in addition to the traits specified for their subrace.",
+      "why": "the document's general words on subraces in place of the handbook's paragraph"
     },
-    "ranger-humanoid-yuan-ti": {
+    "rock-gnome-introduction": {
+      "file": "races/race-gnome.xml",
+      "after": "a natural inventiveness and hardiness beyond that of other gnomes.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document's paragraph ends here; the handbook names settings"
+    },
+    "halfling-subrace-paragraph": {
+      "file": "races/race-halfling.xml",
+      "after": "<span class=\"feature\">Subrace.</span>",
+      "before": "<br/>",
+      "to": " Members of a subrace have the traits of the parent race in addition to the traits specified for their subrace.",
+      "why": "the document's general words on subraces in place of the handbook's paragraph"
+    },
+    "lightfoot-introduction": {
+      "file": "races/race-halfling.xml",
+      "after": "You’re inclined to be affable and get along well with others.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document's paragraph goes straight on to the next sentence; the handbook names a setting"
+    },
+    "lightfoot-wanderlust": {
+      "file": "races/race-halfling.xml",
+      "after": "often dwell alongside other races or take up a nomadic life.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document's paragraph ends here; the handbook names a setting"
+    },
+    "cleric-divine-domain": {
+      "file": "classes/class-cleric.xml",
+      "after": "Choose one domain related to your deity",
+      "before": " Each domain is detailed",
+      "to": ", such as Life.",
+      "why": "the document names the one domain it carries"
+    },
+    "druid-circle": {
+      "file": "classes/class-druid.xml",
+      "after": "you choose to identify with a circle of druids",
+      "before": " Your choice grants you",
+      "to": ", such as the Circle of the Land.",
+      "why": "the document names the one circle it carries"
+    },
+    "land-circle-spells": {
+      "file": "archetypes/druid-land.xml",
+      "after": "arctic, coast, desert, forest, grassland, mountain,",
+      "before": "—and consult",
+      "to": " or swamp",
+      "why": "the document lists seven lands"
+    },
+    "fighter-martial-archetype": {
+      "file": "classes/class-fighter.xml",
+      "after": "strive to emulate in your combat styles and techniques",
+      "before": "</p>",
+      "to": ", such as Champion. The archetype you choose grants you features at 3rd level and again at 7th, 10th, 15th, and 18th level.",
+      "why": "the document names the one archetype it carries"
+    },
+    "paladin-spellcasting": {
+      "file": "classes/class-paladin.xml",
+      "after": "By 2nd level, you have learned to draw on divine magic through meditation and prayer to cast spells as a cleric does.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document has no numbered chapters"
+    },
+    "paladin-spellcasting-focus": {
+      "file": "classes/class-paladin.xml",
+      "after": "You can use a holy symbol",
+      "before": " as a spellcasting focus for",
+      "to": "",
+      "why": "the document has no numbered chapters"
+    },
+    "paladin-divine-smite": {
+      "file": "classes/class-paladin.xml",
+      "after": "The damage increases by 1d8 if the target is an undead or a fiend",
+      "before": "</",
+      "to": ".",
+      "times": 2,
+      "why": "the document's sentence ends here"
+    },
+    "paladin-sacred-oath": {
+      "file": "classes/class-paladin.xml",
+      "after": "committed to the path but not yet sworn to it.",
+      "before": "</p>",
+      "to": " Now you choose an oath, such as the Oath of Devotion.",
+      "why": "the document names the one oath it carries"
+    },
+    "ranger-natural-explorer": {
       "file": "classes/class-ranger.xml",
-      "from": " (including minotaurs and yuan-ti)",
-      "to": " (including minotaurs)",
-      "why": "yuan-ti are not SRD 5.1 content; the sentence otherwise stands"
+      "after": "arctic, coast, desert, forest, grassland, mountain,",
+      "before": " When you make an",
+      "to": " or swamp.",
+      "why": "the document lists seven kinds of terrain"
     },
-    "orb-of-dragonkind-world": {
+    "ranger-spellcasting": {
+      "file": "classes/class-ranger.xml",
+      "after": "By the time you reach 2nd level, you have learned to use the magical essence of nature to cast spells, much as a druid does.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document has no numbered chapters"
+    },
+    "ranger-archetype": {
+      "file": "classes/class-ranger.xml",
+      "after": "you choose an archetype that you strive to emulate",
+      "before": " Your choice grants you",
+      "to": ", such as the Hunter.",
+      "why": "the document names the one archetype it carries"
+    },
+    "ranger-humanoids": {
+      "file": "classes/class-ranger.xml",
+      "from": "the main peoples of the D&amp;D world",
+      "to": "the main peoples of a fantasy gaming world",
+      "why": "the document's words"
+    },
+    "ranger-elementals": {
+      "file": "classes/class-ranger.xml",
+      "after": "Other elemental creatures include azers",
+      "before": "</p>",
+      "to": " and invisible stalkers.",
+      "why": "the document's sentence"
+    },
+    "ranger-monstrosities": {
+      "file": "classes/class-ranger.xml",
+      "after": " (including minotaurs",
+      "before": ")",
+      "to": "",
+      "why": "the document's sentence"
+    },
+    "ranger-aberrations-spelling": {
+      "file": "classes/class-ranger.xml",
+      "from": "mind fiayers",
+      "to": "mind flayers",
+      "why": "misspelt in Aberrations"
+    },
+    "ranger-werewolves-spelling": {
+      "file": "classes/class-ranger.xml",
+      "from": "\"Werewolfs\"",
+      "to": "\"Werewolves\"",
+      "why": "misspelt in the ranger's favored enemies"
+    },
+    "rogue-roguish-archetype": {
+      "file": "classes/class-rogue.xml",
+      "after": "in the exercise of your rogue abilities",
+      "before": " Your choice grants you",
+      "to": ", such as Thief.",
+      "why": "the document names the one archetype it carries"
+    },
+    "sorcerer-sorcerous-origin": {
+      "file": "classes/class-sorcerer.xml",
+      "after": "which describes the source of your innate magical power",
+      "before": "</p>",
+      "to": ", such as Draconic Bloodline.",
+      "why": "the document names the one origin it carries"
+    },
+    "sorcerer-twinned-spell": {
+      "file": "classes/class-sorcerer.xml",
+      "after": "aren’t eligible, but",
+      "before": "</p>",
+      "to": " ray of frost is.",
+      "why": "the document's sentence"
+    },
+    "warlock-pact-magic": {
+      "file": "classes/class-warlock.xml",
+      "from": "witch bolt",
+      "to": "thunderwave",
+      "why": "the document's example; the other spell is not in it"
+    },
+    "barbarian-persistent-rage-spelling": {
+      "file": "classes/class-barbarian.xml",
+      "from": "Persistant Rage",
+      "to": "Persistent Rage",
+      "why": "misspelt in the name of the barbarian's feature"
+    },
+    "contagion": {
+      "file": "spells.xml",
+      "after": "<p>Your touch inflicts disease. Make a melee spell attack against a creature within your reach.",
+      "before": "<p class=\"indent\">Since this spell induces a natural disease",
+      "to": " On a hit, you afflict the creature with a disease of your choice from any of the ones described below.</p>\n\t\t\t<p class=\"indent\">At the end of each of the target’s turns, it must make a Constitution saving throw. After failing three of these saving throws, the disease’s effects last for the duration, and the creature stops making these saves. After succeeding on three of these saving throws, the creature recovers from the disease, and the spell ends.</p>\n\t\t\t",
+      "why": "the document's rules; the handbook's later printings changed them"
+    },
+    "disintegrate": {
+      "file": "spells.xml",
+      "after": "On a failed save, the target takes 10d6 + 40 force damage.",
+      "before": "</p>",
+      "to": " If this damage reduces the target to 0 hit points, it is disintegrated.",
+      "why": "the document's sentence"
+    },
+    "sanctuary": {
+      "file": "spells.xml",
+      "after": "If the warded creature makes an attack",
+      "before": "</p>",
+      "to": " or casts a spell that affects an enemy creature, this spell ends.",
+      "why": "the document's sentence"
+    },
+    "darkvision": {
+      "file": "internal.xml",
+      "from": "Many creatures in the worlds of D&amp;D,",
+      "to": "Many creatures in fantasy gaming worlds,",
+      "why": "the document's words"
+    },
+    "orb-of-dragonkind-peoples": {
       "file": "items/magic/items-wondrous.xml",
-      "from": "<p>Ages past, on the world of Krynn, elves and humans",
-      "to": "<p>Ages past, elves and humans"
+      "after": "<p>Ages past,",
+      "before": " waged a terrible war",
+      "to": " elves and humans",
+      "why": "the document's sentence, without the setting"
     },
     "orb-of-dragonkind-wizards": {
       "file": "items/magic/items-wondrous.xml",
-      "from": "the wizards of the Towers of High Sorcery came together",
-      "to": "powerful wizards came together"
+      "after": "When the world seemed doomed,",
+      "before": " came together and worked",
+      "to": " powerful wizards",
+      "why": "the document's sentence, without the setting"
+    },
+    "orb-of-dragonkind-towers": {
+      "file": "items/magic/items-wondrous.xml",
+      "after": "One orb was taken to each of the five ",
+      "before": ", and there they were used",
+      "to": "wizard towers",
+      "why": "the document's sentence, without the setting"
+    },
+    "orb-of-dragonkind-fall": {
+      "file": "items/magic/items-wondrous.xml",
+      "after": "then destroyed the dragons with powerful magic.</p>",
+      "before": " fell in later ages",
+      "to": "\n\t\t\t<p class=\"indent\">As the wizard towers",
+      "why": "the document's sentence, without the setting"
     },
     "orb-of-dragonkind-deity": {
       "file": "items/magic/items-wondrous.xml",
-      "from": "worship of Takhisis (Tiamat's name on Krynn),",
-      "to": "worship of Tiamat,"
+      "after": "to advance the worship of ",
+      "before": ", or something else",
+      "to": "Tiamat",
+      "why": "the document's sentence, without the setting"
+    },
+    "spell-scroll-repeated-sentence": {
+      "file": "items/magic/items-wondrous.xml",
+      "after": "On a failed check, the spell disappears from the scroll with no other effect.</p>",
+      "before": "\n\t\t\t<p class=\"indent\">The level of the spell on the scroll",
+      "to": "",
+      "times": 10,
+      "why": "one paragraph repeats what the first already says, in the book's words"
+    },
+    "crawler-mucus-text": {
+      "file": "items/magic/items-poison.xml",
+      "from": "incapacitated carrion crawler",
+      "to": "incapacitated crawler",
+      "why": "the document's name for the creature"
     },
     "barbarian-indomitable-might-in-place": {
       "file": "classes/class-barbarian.xml",
@@ -121,19 +365,774 @@
       "to": "due to blood loss. The stirge",
       "why": "two sentences ran together in the stirge's Blood Drain"
     },
-    "tools-intelligence-spelling": {
-      "file": "items/items-tools.xml",
-      "from": "the lntelligence (Investigation) check",
-      "to": "the Intelligence (Investigation) check",
-      "why": "the word begins with a small L in the corpus"
+    "animal-messenger-animals": {
+      "file": "spells.xml",
+      "from": "a blue ray, or a bad",
+      "to": "a blue jay, or a bat",
+      "why": "misspelt in Animal Messenger"
     },
-    "tools-knowledge-spelling": {
-      "file": "items/items-tools.xml",
-      "from": "your knowL edge can aid you",
-      "to": "your knowledge can aid you",
-      "why": "the word is broken in two in the corpus"
+    "clairvoyance-spelling": {
+      "file": "spells.xml",
+      "from": "creature benefitting from",
+      "to": "creature benefiting from",
+      "why": "misspelt in Clairvoyance"
+    },
+    "dancing-lights-spelling": {
+      "file": "spells.xml",
+      "from": "a bit of phosphorous",
+      "to": "a bit of phosphorus",
+      "why": "misspelt in the components of Dancing Lights and Fire Shield"
+    },
+    "daylight-extra-word": {
+      "file": "spells.xml",
+      "from": "shines from the object with and moves with it",
+      "to": "shines from the object and moves with it",
+      "why": "a word too many in Daylight"
+    },
+    "delayed-blast-fireball-spelling": {
+      "file": "spells.xml",
+      "from": "a tine ball of bat guano",
+      "to": "a tiny ball of bat guano",
+      "why": "misspelt in the components of Delayed Blast Fireball"
+    },
+    "death-ward-spelling": {
+      "file": "spells.xml",
+      "from": "and the spells ends",
+      "to": "and the spell ends",
+      "why": "misspelt in Death Ward"
+    },
+    "seeming-spelling": {
+      "file": "spells.xml",
+      "from": "to physical inspections.",
+      "to": "to physical inspection.",
+      "why": "misspelt in Seeming"
+    },
+    "sequester-condition": {
+      "file": "spells.xml",
+      "from": "when the tarrasque awakes. This spells also ends",
+      "to": "when the tarrasque awakens. This spell also ends",
+      "why": "misspelt in Sequester"
+    },
+    "suggestion-pursues": {
+      "file": "spells.xml",
+      "from": "it purses the course",
+      "to": "it pursues the course",
+      "why": "misspelt in Suggestion"
+    },
+    "suggestion-performed": {
+      "file": "spells.xml",
+      "from": "the activity isn’t preformed",
+      "to": "the activity isn’t performed",
+      "why": "misspelt in Suggestion"
+    },
+    "telepathic-bond-spelling": {
+      "file": "spells.xml",
+      "from": "can communicated telepathically",
+      "to": "can communicate telepathically",
+      "why": "misspelt in Telepathic Bond"
+    },
+    "wall-of-ice-spelling": {
+      "file": "spells.xml",
+      "from": "with radium of up to",
+      "to": "with a radius of up to",
+      "why": "misspelt in Wall of Ice"
+    },
+    "potion-spell-name-space": {
+      "file": "items/magic/items-potions.xml",
+      "from": "you gain the effect of the<em>",
+      "to": "you gain the effect of the <em>",
+      "why": "a missing space in Potion of Gaseous Form and Potion of Mind Reading"
+    },
+    "land-bonus-cantrip": {
+      "file": "archetypes/druid-land.xml",
+      "after": "you learn one additional druid cantrip of your choice.",
+      "before": "</p>",
+      "to": "",
+      "why": "the document's sentence ends here"
+    },
+    "wizard-spellcasting-summary": {
+      "file": "classes/class-wizard.xml",
+      "from": "spells from the your spellbook. You use an arcane focus to cast spells. and can also",
+      "to": "spells from your spellbook. You use an arcane focus to cast spells and can also",
+      "why": "misspelt in the summary of the wizard's Spellcasting"
+    },
+    "sorcerer-spell-slots-space": {
+      "file": "classes/class-sorcerer.xml",
+      "from": "CREATING SPELLSLOTS",
+      "to": "CREATING SPELL SLOTS",
+      "why": "a missing space in a heading of Font of Magic"
+    },
+    "monstrosities-dash": {
+      "file": "classes/class-ranger.xml",
+      "from": "in the strictest sensefrightening",
+      "to": "in the strictest sense—frightening",
+      "why": "a missing dash in Monstrosities"
+    },
+    "halfling-lucky": {
+      "file": "races/race-halfling.xml",
+      "from": "When you roll a 1 on an attack roll, ability check, or saving throw",
+      "to": "When you roll a 1 on the d20 for an attack roll, ability check, or saving throw",
+      "why": "the document's words"
+    },
+    "tiefling-infernal-legacy": {
+      "file": "races/race-tiefling.xml",
+      "after": "<strong><em>Infernal Legacy.</em></strong> You know the thaumaturgy cantrip.",
+      "before": " Charisma is your spellcasting ability",
+      "to": " When you reach 3rd level, you can cast the hellish rebuke spell as a 2nd-level spell once with this trait and regain the ability to do so when you finish a long rest. When you reach 5th level, you can cast the darkness spell once with this trait and regain the ability to do so when you finish a long rest.",
+      "why": "the document's sentences"
+    },
+    "giant-wasp-speed": {
+      "file": "companions.xml",
+      "from": "10 ft., fly 50 ft., swim 50 ft.",
+      "to": "10 ft., fly 50 ft.",
+      "why": "the document's stat block; the giant wasp does not swim"
+    },
+    "animal-messenger-toward": {
+      "file": "spells.xml",
+      "from": "towards the specified location",
+      "to": "toward the specified location",
+      "why": "the document's word"
+    },
+    "find-steed-telepathy": {
+      "file": "spells.xml",
+      "from": "you can communicate with each other telepathically",
+      "to": "you can communicate with it telepathically",
+      "why": "the document's words"
+    },
+    "sequester-sensors": {
+      "file": "spells.xml",
+      "from": "the divination of spells",
+      "to": "divination spells",
+      "why": "misspelt in Sequester"
+    },
+    "simulacrum-statistics": {
+      "file": "spells.xml",
+      "after": "Otherwise, the illusion uses all the statistics of the creature it duplicates",
+      "before": "</p>",
+      "to": ".",
+      "why": "the document's sentence ends here"
+    },
+    "slot-level-above": {
+      "file": "spells.xml",
+      "from": "for each slot above",
+      "to": "for each slot level above",
+      "why": "a missing word in Confusion, Heat Metal and Lightning Bolt"
+    },
+    "zone-of-truth-creature": {
+      "file": "spells.xml",
+      "from": "Such creatures can be evasive",
+      "to": "Such a creature can be evasive",
+      "why": "misspelt in Zone of Truth"
+    },
+    "rod-of-lordly-might-button-1": {
+      "file": "items/magic/items-rods.xml",
+      "after": "sprouts from the end opposite the rod’s flanged head",
+      "before": "</p>",
+      "to": ".",
+      "why": "the document's sentence ends here"
+    },
+    "wand-of-wonder-gems": {
+      "file": "items/magic/items-wands.xml",
+      "from": "A stream of 1d4 x 10 gems",
+      "to": "A stream of 1d4 × 10 gems",
+      "why": "the document's multiplication sign"
+    },
+    "iron-flask-contents": {
+      "file": "items/magic/items-wondrous.xml",
+      "from": "<td>d100</td><td>Content</td>",
+      "to": "<td>d100</td><td>Contents</td>",
+      "why": "the heading of the document's table"
+    },
+    "monstrosities-spelling": {
+      "file": "classes/class-ranger.xml",
+      "from": "(such as owl bears), and others, are the product-of terrible curses",
+      "to": "(such as owlbears), and others are the product of terrible curses",
+      "why": "slips in Monstrosities"
+    },
+    "seeming-comma": {
+      "file": "spells.xml",
+      "from": "add a hat to a creature’s outfit objects pass",
+      "to": "add a hat to a creature’s outfit, objects pass",
+      "why": "a missing comma in Seeming"
+    },
+    "banishment-plane": {
+      "file": "spells.xml",
+      "from": "you can see within range to another place of existence",
+      "to": "you can see within range to another plane of existence",
+      "why": "a slip in Banishment"
+    },
+    "banishment-than": {
+      "file": "spells.xml",
+      "from": "a different plane of existence that the one you’re on",
+      "to": "a different plane of existence than the one you’re on",
+      "why": "a slip in Banishment"
+    },
+    "divine-favor-an": {
+      "file": "spells.xml",
+      "from": "your weapon attacks deal and extra 1d4",
+      "to": "your weapon attacks deal an extra 1d4",
+      "why": "a slip in Divine Favor"
+    },
+    "glyph-of-warding-area": {
+      "file": "spells.xml",
+      "from": "Each creature in the aura must make a Dexterity saving throw.",
+      "to": "Each creature in the area must make a Dexterity saving throw.",
+      "why": "a slip in Glyph of Warding"
+    },
+    "magic-mouth-repeat": {
+      "file": "spells.xml",
+      "from": "it can remain and repeats its message",
+      "to": "it can remain and repeat its message",
+      "why": "a slip in Magic Mouth"
+    },
+    "seeming-appearance": {
+      "file": "spells.xml",
+      "from": "The spell disguises physical appearances as well",
+      "to": "The spell disguises physical appearance as well",
+      "why": "a slip in Seeming"
+    },
+    "seeming-than": {
+      "file": "spells.xml",
+      "from": "to appear thinner then you are",
+      "to": "to appear thinner than you are",
+      "why": "a slip in Seeming"
+    },
+    "wall-of-fire-thick": {
+      "file": "spells.xml",
+      "from": "20 feet high, and 1 foot think, or a ringed wall",
+      "to": "20 feet high, and 1 foot thick, or a ringed wall",
+      "why": "a slip in Wall of Fire"
+    },
+    "wall-of-fire-ring-thick": {
+      "file": "spells.xml",
+      "from": "20 feet high, and 1 foot think. The wall",
+      "to": "20 feet high, and 1 foot thick. The wall",
+      "why": "a slip in Wall of Fire"
+    },
+    "lightning-bolt-line": {
+      "file": "spells.xml",
+      "from": "A stroke of lightning forming a line of 100 feet long",
+      "to": "A stroke of lightning forming a line 100 feet long",
+      "why": "a slip in Lightning Bolt"
+    },
+    "animal-shapes-action": {
+      "file": "spells.xml",
+      "from": "you can use your actions to transform",
+      "to": "you can use your action to transform",
+      "why": "a slip in Animal Shapes"
     }
   },
+  "descriptions": {
+    "subrace-traits": {
+      "ids": [
+        "ID_RACIAL_TRAIT_DWARVEN_SUBRACE",
+        "ID_RACIAL_TRAIT_ELVEN_SUBRACE",
+        "ID_RACIAL_TRAIT_GNOME_SUBRACE",
+        "ID_RACIAL_TRAIT_HALFLING_SUBRACE"
+      ],
+      "text": [
+        "<p>Members of a subrace have the traits of the parent race in addition to the traits specified for their subrace.</p>"
+      ],
+      "why": "the document's general words on subraces in place of the handbook's paragraph"
+    },
+    "artisans-tools": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_ALCHEMISTS_SUPPLIES",
+        "ID_WOTC_PHB_ITEM_TOOL_BREWERS_SUPPLIES",
+        "ID_WOTC_PHB_ITEM_TOOL_CALLIGRAPHERS_SUPPLIES",
+        "ID_WOTC_PHB_ITEM_TOOL_CARPENTERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_CARTOGRAPHERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_COBBLERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_COOKS_UTENSILS",
+        "ID_WOTC_PHB_ITEM_TOOL_GLASSBLOWERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_JEWELERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_LEATHERWORKERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_MASONS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_PAINTERS_SUPPLIES",
+        "ID_WOTC_PHB_ITEM_TOOL_POTTERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_SMITHS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_TINKERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_WEAVERS_TOOLS",
+        "ID_WOTC_PHB_ITEM_TOOL_WOODCARVERS_TOOLS"
+      ],
+      "text": [
+        "<p>These special tools include the items needed to pursue a craft or trade. Proficiency with a set of artisan’s tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan’s tools requires a separate proficiency.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "disguise-kit": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_DISGUISE_KIT"
+      ],
+      "text": [
+        "<p>This pouch of cosmetics, hair dye, and small props lets you create disguises that change your physical appearance. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to create a visual disguise.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "forgery-kit": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_FORGERY_KIT"
+      ],
+      "text": [
+        "<p>This small box contains a variety of papers and parchments, pens and inks, seals and sealing wax, gold and silver leaf, and other supplies necessary to create convincing forgeries of physical documents. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to create a physical forgery of a document.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "gaming-sets": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_DICE_SET",
+        "ID_WOTC_PHB_ITEM_TOOL_PLAYING_CARD_SET"
+      ],
+      "text": [
+        "<p>If you are proficient with a gaming set, you can add your proficiency bonus to ability checks you make to play a game with that set. Each type of gaming set requires a separate proficiency.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "herbalism-kit": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_HERBALISM_KIT"
+      ],
+      "text": [
+        "<p>This kit contains a variety of instruments such as clippers, mortar and pestle, and pouches and vials used by herbalists to create remedies and potions. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to identify or apply herbs. Also, proficiency with this kit is required to create antitoxin and potions of healing.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "navigators-tools": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_NAVIGATORS_TOOLS"
+      ],
+      "text": [
+        "<p>This set of instruments is used for navigation at sea. Proficiency with navigator’s tools lets you chart a ship’s course and follow navigation charts. In addition, these tools allow you to add your proficiency bonus to any ability check you make to avoid getting lost at sea.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "poisoners-kit": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_POISONERS_KIT"
+      ],
+      "text": [
+        "<p>A poisoner’s kit includes the vials, chemicals, and other equipment necessary for the creation of poisons. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to craft or use poisons.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "thieves-tools": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_TOOL_THIEVES_TOOLS"
+      ],
+      "text": [
+        "<p>This set of tools includes a small file, a set of lock picks, a small mirror mounted on a metal handle, a set of narrow-bladed scissors, and a pair of pliers. Proficiency with these tools lets you add your proficiency bonus to any ability checks you make to disarm traps or open locks.</p>"
+      ],
+      "why": "the document's paragraph; the corpus prints a later book's"
+    },
+    "abacus": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_ABACUS"
+      ],
+      "text": [
+        "<p></p>"
+      ],
+      "why": "the document only prices it"
+    },
+    "ammunition": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_ARROW",
+        "ID_WOTC_PHB_ITEM_BLOWGUNNEEDLE",
+        "ID_WOTC_PHB_ITEM_CROSSBOWBOLT",
+        "ID_WOTC_PHB_ITEM_SLINGBULLET"
+      ],
+      "text": [
+        "<p>You can use a weapon that has the ammunition property to make a ranged attack only if you have ammunition to fire from the weapon. Each time you attack with the weapon, you expend one piece of ammunition.</p>"
+      ],
+      "why": "the document's ammunition property"
+    },
+    "backpack": {
+      "ids": [
+        "ID_WOTC_PHB_ITEM_BACKPACK"
+      ],
+      "text": [
+        "<p>Container Capacity: 1 cubic foot/30 pounds of gear.</p>",
+        "<p class=\"indent\">You can also strap items, such as a bedroll or a coil of rope, to the outside of a backpack.</p>"
+      ],
+      "why": "the document's Container Capacity table"
+    },
+    "favored-enemy-humans": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_HUMAN"
+      ],
+      "text": [
+        "<p>Humans tend toward no particular alignment. The best and the worst are found among them.</p>",
+        "<p class=\"indent\">Humans vary widely in height and build, from barely 5 feet to well over 6 feet tall.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-dwarves": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_DWARVES"
+      ],
+      "text": [
+        "<p>Most dwarves are lawful, believing firmly in the benefits of a well-ordered society. They tend toward good as well, with a strong sense of fair play and a belief that everyone deserves to share in the benefits of a just order.</p>",
+        "<p class=\"indent\">Dwarves stand between 4 and 5 feet tall and average about 150 pounds.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Dwarvish</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-elves": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_ELVES"
+      ],
+      "text": [
+        "<p>Elves love freedom, variety, and self-expression, so they lean strongly toward the gentler aspects of chaos. They value and protect others’ freedom as well as their own, and they are more often good than not.</p>",
+        "<p class=\"indent\">Elves range from under 5 to over 6 feet tall and have slender builds.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Elvish</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-halflings": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_HALFLINGS"
+      ],
+      "text": [
+        "<p>Most halflings are lawful good. As a rule, they are good-hearted and kind, hate to see others in pain, and have no tolerance for oppression. They are also very orderly and traditional, leaning heavily on the support of their community and the comfort of their old ways.</p>",
+        "<p class=\"indent\">Halflings average about 3 feet tall and weigh about 40 pounds.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Halfling</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-dragonborn": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_DRAGONBORN"
+      ],
+      "text": [
+        "<p>Dragonborn tend to extremes, making a conscious choice for one side or the other in the cosmic war between good and evil. Most dragonborn are good, but those who side with evil can be terrible villains.</p>",
+        "<p class=\"indent\">Dragonborn are taller and heavier than humans, standing well over 6 feet tall and averaging almost 250 pounds.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Draconic</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-gnomes": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_GNOME"
+      ],
+      "text": [
+        "<p>Gnomes are most often good. Those who tend toward law are sages, engineers, researchers, scholars, investigators, or inventors. Those who tend toward chaos are minstrels, tricksters, wanderers, or fanciful jewelers.</p>",
+        "<p class=\"indent\">Gnomes are between 3 and 4 feet tall and average about 40 pounds.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Gnomish</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-half-elves": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_HALF_ELF"
+      ],
+      "text": [
+        "<p>Half-elves share the chaotic bent of their elven heritage. They value both personal freedom and creative expression, demonstrating neither love of leaders nor desire for followers.</p>",
+        "<p class=\"indent\">Half-elves are about the same size as humans, ranging from 5 to 6 feet tall.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Elvish</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-half-orcs": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_HALF_ORC"
+      ],
+      "text": [
+        "<p>Half-orcs inherit a tendency toward chaos from their orc parents and are not strongly inclined toward good. Half-orcs raised among orcs and willing to live out their lives among them are usually evil.</p>",
+        "<p class=\"indent\">Half-orcs are somewhat larger and bulkier than humans, and they range from 5 to well over 6 feet tall.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Orc</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-tieflings": {
+      "ids": [
+        "ID_WOTC_PHB_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_TIEFLING"
+      ],
+      "text": [
+        "<p>Tieflings might not have an innate tendency toward evil, but many of them end up there. Evil or not, an independent nature inclines many tieflings toward a chaotic alignment.</p>",
+        "<p class=\"indent\">Tieflings are about the same size and build as humans.</p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Infernal</p>"
+      ],
+      "why": "the document's Alignment, Size and Languages traits in place of the handbook's description"
+    },
+    "favored-enemy-bugbears": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_BUGBEARS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (goblinoid), chaotic evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Goblin</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-gnolls": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_GNOLLS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (gnoll), chaotic evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Gnoll</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-grimlocks": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_GRIMLOCK"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (grimlock), neutral evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Undercommon</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-goblins": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_GOBLINS"
+      ],
+      "text": [
+        "<p><em>Small humanoid (goblinoid), neutral evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Goblin</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-hobgoblins": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_HOBGOBLINS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (goblinoid), lawful evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Goblin</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-kobolds": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_KOBOLDS"
+      ],
+      "text": [
+        "<p><em>Small humanoid (kobold), lawful evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Draconic</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-lizardfolk": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_LIZARDFOLK"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (lizardfolk), neutral</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Draconic</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-orcs": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_ORCS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (orc), chaotic evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common, Orc</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-wereboars": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_WEREBOARS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (human, shapechanger), neutral evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common (can’t speak in boar form)</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-wererats": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_WERERATS"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (human, shapechanger), lawful evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common (can’t speak in rat form)</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-weretigers": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_WERETIGER"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (human, shapechanger), neutral</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common (can’t speak in tiger form)</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-werewolves": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_WEREWOLF"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (human, shapechanger), chaotic evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Common (can’t speak in wolf form)</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-merfolk": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_MERFOLK"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (merfolk), neutral</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Aquan, Common</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    },
+    "favored-enemy-sahuagin": {
+      "ids": [
+        "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_SAHUAGIN"
+      ],
+      "text": [
+        "<p><em>Medium humanoid (sahuagin), lawful evil</em></p>",
+        "<p class=\"indent\"><strong>Languages</strong> Sahuagin</p>"
+      ],
+      "why": "the document's stat block in place of the Monster Manual's description"
+    }
+  },
+  "settings": {
+    "ID_SRD_RACE_DWARF": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "2d6",
+          "value": "4'0\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d8",
+          "value": "120 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"between 4 and 5 feet tall and average about 150 pounds\""
+    },
+    "ID_RACE_ELF": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "3d6",
+          "value": "4'8\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d6",
+          "value": "85 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"from under 5 to over 6 feet tall and have slender builds\""
+    },
+    "ID_RACE_HALFLING": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "1d8",
+          "value": "2'8\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1",
+          "value": "36 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"average about 3 feet tall and weigh about 40 pounds\""
+    },
+    "ID_RACE_HUMAN": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "2d12",
+          "value": "4'10\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d8",
+          "value": "100 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"from barely 5 feet to well over 6 feet tall\""
+    },
+    "ID_RACE_DRAGONBORN": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "2d6",
+          "value": "6'0\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d10",
+          "value": "205 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"well over 6 feet tall and averaging almost 250 pounds\""
+    },
+    "ID_RACE_GNOME": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "1d12",
+          "value": "3'0\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1",
+          "value": "34 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"between 3 and 4 feet tall and average about 40 pounds\""
+    },
+    "ID_RACE_HALFELF": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "1d12",
+          "value": "5'0\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d10",
+          "value": "105 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"ranging from 5 to 6 feet tall\""
+    },
+    "ID_RACE_HALFORC": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "2d12",
+          "value": "4'11\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d10",
+          "value": "130 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"somewhat larger and bulkier than humans, and they range from 5 to well over 6 feet tall\""
+    },
+    "ID_RACE_TIEFLING": {
+      "settings": [
+        {
+          "name": "height",
+          "modifier": "2d12",
+          "value": "4'10\""
+        },
+        {
+          "name": "weight",
+          "modifier": "1d8",
+          "value": "100 lb."
+        }
+      ],
+      "why": "sizes for a random appearance, to fit the document: \"about the same size and build as humans\""
+    }
+  },
+  "packExtras": {},
   "spellRolls": {
     "ID_PHB_SPELL_DELAYED_BLAST_FIREBALL": {
       "save": "Dexterity",
@@ -163,7 +1162,6 @@
     "eldritchInvocations/dark one's own luck": "a Fiend patron feature printed on the invocations page, published with the subclass rather than as an invocation",
     "eldritchInvocations/expanded spell list": "a Fiend patron feature printed on the invocations page, published with the subclass rather than as an invocation",
     "eldritchInvocations/fiend expanded spells": "a Fiend patron feature printed on the invocations page, published with the subclass rather than as an invocation",
-    "equipment/crawler mucus": "Carrion Crawler Mucus; the row loses its first word to the table layout and is kept by curation",
     "equipment/galley": "the corpus carries no waterborne vehicle items for the 2014 rules, so there is nothing to publish for this row",
     "equipment/keelboat": "the corpus carries no waterborne vehicle items for the 2014 rules, so there is nothing to publish for this row",
     "equipment/longship": "the corpus carries no waterborne vehicle items for the 2014 rules, so there is nothing to publish for this row",
@@ -545,6 +1543,9 @@
     ],
     "equipment/cook's utensils": [
       "ID_WOTC_PHB_ITEM_TOOL_COOKS_UTENSILS"
+    ],
+    "equipment/crawler mucus": [
+      "ID_WOTC_DMG_ITEM_POISON_CARRION_CRAWLER_MUCUS"
     ],
     "equipment/crossbow bolts (20)": [
       "ID_WOTC_PHB_ITEM_CROSSBOWBOLT"
@@ -2831,7 +3832,6 @@
     "ID_WOTC_ITEM_PRIESTS_PACK": "SRD 5.1 Equipment Packs",
     "ID_WOTC_ITEM_SCHOLARS_PACK": "SRD 5.1 Equipment Packs",
     "ID_WOTC_DMG_MAGIC_ITEM_AMULET_OF_PROOF_AGAINST_DETECTION_AND_LOCATION": "SRD 5.1 magic item; its heading wraps onto a second line in the document, which the inventory records as two fragments",
-    "ID_WOTC_DMG_ITEM_POISON_CARRION_CRAWLER_MUCUS": "SRD 5.1 Poisons table; the inventory row loses the first word of the name to the table layout",
     "ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_MIND_READING": "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
     "ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_TELEPATHY": "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
     "ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_TRUE_SEEING": "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
@@ -2871,7 +3871,6 @@
     "ID_WOTC_PHB_COMPANION_PANTHER": "companion stat block the 2014 familiar, Beast Master and companion features select from",
     "ID_WOTC_PHB_COMPANION_POISONOUS_SNAKE": "companion stat block the 2014 familiar, Beast Master and companion features select from",
     "ID_WOTC_PHB_COMPANION_PONY": "companion stat block the 2014 familiar, Beast Master and companion features select from",
-    "ID_WOTC_PHB_COMPANION_PTERANODON": "companion stat block the 2014 familiar, Beast Master and companion features select from",
     "ID_WOTC_PHB_COMPANION_QUIPPER": "companion stat block the 2014 familiar, Beast Master and companion features select from",
     "ID_WOTC_PHB_COMPANION_RAT": "companion stat block the 2014 familiar, Beast Master and companion features select from",
     "ID_WOTC_PHB_COMPANION_RAVEN": "companion stat block the 2014 familiar, Beast Master and companion features select from",
@@ -2885,8 +3884,19 @@
     "ID_WOTC_PHB_COMPANION_WOLF": "companion stat block the 2014 familiar, Beast Master and companion features select from"
   },
   "excluded": {
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_AARAKOCRA": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_BULLYWUGS": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_GITH": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_KENKU": "favored-enemy entry describing a creature SRD 5.1 does not carry",
     "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_KUO_TOA": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_QUAGGOTH": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_THRI_KREEN": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_TROGLODYTE": "favored-enemy entry describing a creature SRD 5.1 does not carry",
     "ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_YUAN_TI_PUREBLOOD": "favored-enemy entry describing a creature SRD 5.1 does not carry",
+    "ID_WOTC_PHB_ARCHETYPE_FEATURE_CIRCLE_SPELLS_UNDERDARK": "SRD 5.1 lists seven lands for the Circle of the Land, and this is not one of them",
+    "ID_WOTC_PHB_COMPANION_PTERANODON": "a creature SRD 5.1 does not carry",
+    "ID_WOTC_PHB_COMPANION_TRAIT_PTERANODON_FLYBY": "a creature SRD 5.1 does not carry",
+    "ID_WOTC_PHB_COMPANION_ACTION_PTERANODON_BITE": "a creature SRD 5.1 does not carry",
     "ID_WOTC_PHB_ARCHETYPE_PATH_OF_THE_TOTEM_WARRIOR": "not in System Reference Document 5.1",
     "ID_WOTC_PHB_ARCHETYPE_COLLEGE_OF_VALOR": "not in System Reference Document 5.1",
     "ID_WOTC_PHB_ARCHETYPE_CLERIC_KNOWLEDGE_DOMAIN": "not in System Reference Document 5.1",

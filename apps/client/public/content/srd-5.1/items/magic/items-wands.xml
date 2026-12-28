@@ -7,12 +7,6 @@
 	Retained 15 of 16 blocks; dropped 1.
 -->
 <elements>
-	<info>
-		<name>Wands</name>
-		<update version="0.0.6">
-			<file name="items-wands.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/dungeon-masters-guide/items/items-wands.xml" />
-		</update>
-	</info>
 	
 	<element name="Wand of Magic Detection" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_WAND_OF_MAGIC_DETECTION">
 		<description>
@@ -200,7 +194,7 @@
 				<tr><td>70-79</td><td>You cast <em>fireball</em>. </td></tr>
 				<tr><td>80-84</td><td>You cast <em>invisibility</em> on yourself. </td></tr>
 				<tr><td>85-87</td><td>Leaves grow from the target. If you chose a point in space as the target, leaves sprout from the creature nearest to that point. Unless they are picked off, the leaves turn brown and fall off after 24 hours.</td></tr>
-				<tr><td>88-90</td><td>A stream of 1d4 x 10 gems, each worth 1 gp, shoots from the wand’s tip in a line 30 feet long and 5 feet wide. Each gem deals 1 bludgeoning damage, and the total damage of the gems is divided equally among all creatures in the line.</td></tr>
+				<tr><td>88-90</td><td>A stream of 1d4 × 10 gems, each worth 1 gp, shoots from the wand’s tip in a line 30 feet long and 5 feet wide. Each gem deals 1 bludgeoning damage, and the total damage of the gems is divided equally among all creatures in the line.</td></tr>
 				<tr><td>91-95</td><td>A burst of colorful shimmering light extends from you in a 30-foot radius. You and each creature in the area that can see must succeed on a DC 15 Constitution saving throw or become blinded for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.</td></tr>
 				<tr><td>96-97</td><td>The target’s skin turns bright blue for 1d10 days. If you chose a point in space, the creature nearest to that point is affected.</td></tr>
 				<tr><td>98-00</td><td>If you targeted a creature, it must make a DC 15 Constitution saving throw. If you didn’t target a creature, you become the target and must make the saving throw. If the saving throw fails by 5 or more, the target is instantly petrified. On any other failed save, the target is restrained and begins to turn to stone. While restrained in this way, the target must repeat the saving throw at the end of its next turn, becoming petrified on a failure or ending the effect on a success. The petrification lasts until the target is freed by the <em>greater restoration</em> spell or similar magic. </td></tr>

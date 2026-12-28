@@ -7,11 +7,6 @@
 	Retained 21 of 21 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="sorcerer-draconic.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/sorcerer-draconic.xml" />
-		</update>
-	</info>
 
 	<element name="Draconic Bloodline" type="Archetype" source="Player’s Handbook" id="ID_WOTC_PHB_ARCHETYPE_DRACONIC_BLOODLINE">
 		<supports>Sorcerous Origin</supports>
@@ -122,7 +117,6 @@
 			<description>The black dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Black Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Acid" />
 		</rules>
 	</element>
@@ -135,7 +129,6 @@
 			<description>The blue dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Blue Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Lightning" />
 		</rules>
 	</element>
@@ -148,7 +141,6 @@
 			<description>The brass dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Brass Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Fire" />
 		</rules>
 	</element>
@@ -161,7 +153,6 @@
 			<description>The bronze dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Bronze Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Lightning" />
 		</rules>
 	</element>
@@ -174,7 +165,6 @@
 			<description>The copper dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Copper Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Acid" />
 		</rules>
 	</element>
@@ -187,7 +177,6 @@
 			<description>The gold dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Gold Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Fire" />
 		</rules>
 	</element>
@@ -200,7 +189,6 @@
 			<description>The green dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Green Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Poison" />
 		</rules>
 	</element>
@@ -213,7 +201,6 @@
 			<description>The red dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Red Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Fire" />
 		</rules>
 	</element>
@@ -226,7 +213,6 @@
 			<description>The silver dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="Silver Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Cold" />
 		</rules>
 	</element>
@@ -239,7 +225,6 @@
 			<description>The white dragon as your ancestor.</description>
 		</sheet>
 		<rules>
-			<!-- <stat inline="true" name="dragon ancestor" value="White Dragon" /> -->
 			<stat inline="true" name="dragon ancestor damage type" value="Cold" />
 		</rules>
 	</element>

@@ -7,14 +7,6 @@
 	Retained 1 of 1 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Acolyte</name>
-		<description>The Acolyte background from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="background-acolyte.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/backgrounds/background-acolyte.xml" />
-		</update>
-	</info>
 
 	<element name="Acolyte" type="Background" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_BACKGROUND_ACOLYTE">
 		<description>
@@ -30,7 +22,6 @@
 			</div>
 		</description>
 		<setters>
-			<set name="short">Intelligence, Wisdom, Charisma, Magic Initiate (Cleric) Feat, Insight and Religion Skills, and Calligrapher’s Supplies</set>
 		</setters>
 		<rules>
 			<grant type="Ability Score Improvement" id="ID_INTERNAL_ABILITY_SCORE_IMPROVEMENT_COMBINATION_INT_WIS_CHA" />

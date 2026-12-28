@@ -40,7 +40,8 @@
     "sheets:check": "node scripts/build-sheet-templates.mjs check",
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",
-    "audit:public": "node scripts/audit-public-tree.mjs --strict"
+    "audit:public": "node scripts/audit-public-tree.mjs --strict",
+    "audit:books": "node scripts/audit-book-text.mjs"
   },
   "devDependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

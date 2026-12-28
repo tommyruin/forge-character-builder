@@ -33,7 +33,7 @@ const EXPECTED: Record<string, ExpectedPack> = {
     items: [],
     choices: { "Holy Symbol": 3 },
   },
-  [`${P}BACKGROUND_EQUIPMENT_PACK_CRIMINAL`]: { gold: 15, items: [], choices: {} },
+  [`${P}BACKGROUND_EQUIPMENT_PACK_CRIMINAL`]: { gold: 16, items: [], choices: {} },
   [`${P}BACKGROUND_EQUIPMENT_PACK_SAGE`]: { gold: 8, items: [], choices: {} },
   [`${P}BACKGROUND_EQUIPMENT_PACK_SOLDIER`]: {
     gold: 14,

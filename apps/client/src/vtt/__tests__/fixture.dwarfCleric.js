@@ -27,7 +27,7 @@ export const detail = {
   hair: "Black",
   backstory: "Raised in a mountain temple.",
   additionalFeatures: "",
-  allies: "The Order of the Silver Flame",
+  allies: "The Order of the Quiet Bell",
   organisationName: "",
   notes1: "Carries a holy symbol.",
   notes2: "",

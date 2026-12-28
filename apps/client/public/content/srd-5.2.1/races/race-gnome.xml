@@ -7,14 +7,6 @@
 	Retained 13 of 14 blocks; dropped 1.
 -->
 <elements>
-	<info>
-		<name>Gnome</name>
-		<description>The Gnome species from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="race-gnome.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/races/race-gnome.xml" />
-		</update>
-	</info>
 	
 	<element name="Gnome" type="Race" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_RACE_GNOME">
 		<description>

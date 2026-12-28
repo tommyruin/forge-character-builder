@@ -1,17 +1,14 @@
 /**
  * Appearance suggestions (surface: /appearance-suggestions?seed=N).
  *
- * The color/age data and the draw layout are embedded here; the corpus has no
- * age/eyes/skin/hair setters. For every pinned seed the picks follow exactly
- * these draw positions and list sizes (unused slots are still consumed and
- * ignored, so positions stay aligned for future seeds):
+ * The color/age data and the draw layout are embedded here; content has no
+ * age/eyes/skin/hair setters. A species may carry name lists and a height and
+ * weight table. The picks follow these draw positions, and an unused one is
+ * still drawn, so the later ones never move:
  *
- *   race path:  d1 hair(4)  d4 male(30)  d5 clan(15)  d6-7 height(4+1)
- *               d8-9 weight(6+1)  d10 age(5)  d11 eyes(8)  d15 skin(5)
- *   generic:    d3 eyes(8)  d5 name(2)  d12 age(8)  d15 hair(4)  d24 skin(5)
- *
- * Only the entries at the drawn indices are load-bearing; the remaining
- * entries use the natural D&D ordering below.
+ *   species:  d1 hair  d4 name  d5 clan  d6-7 height  d8-9 weight  d10 age
+ *             d11 eyes  d15 skin
+ *   generic:  d3 eyes  d5 name  d12 age  d15 hair  d24 skin
  */
 
 import type { CharacterState, RegisteredElement } from "../character/state.js";
@@ -34,9 +31,9 @@ export interface AppearanceSuggestionsDto {
   raceName: string | null;
 }
 
-/** Reference-pinned generic response for a missing seed (p5-0016, emptySeed). */
+/** The answer when no seed is given. */
 const GENERIC_DEFAULTS: AppearanceSuggestionsDto = {
-  name: "Dr. Ustabil",
+  name: "Alder Yarrow",
   age: "26",
   height: null,
   weight: null,
@@ -49,17 +46,24 @@ const GENERIC_DEFAULTS: AppearanceSuggestionsDto = {
   raceName: null,
 };
 
-/** Generic name list: "Kurald Emurlahn" at 0, "Dr. Ustabil" at 1 (p5-0009/10). */
-const GENERIC_NAMES = ["Kurald Emurlahn", "Dr. Ustabil"];
+/** Names for a species without lists of its own, put together from two halves. */
+const GIVEN_NAMES = [
+  "Alder", "Bettony", "Corwen", "Damson", "Edrick", "Fennimore", "Gwenna", "Hollis", "Isaura", "Joss", "Keziah", "Linnet",
+  "Marlo", "Nerys", "Osbert", "Pasco", "Quilla", "Rosalba", "Senna", "Tamsin", "Ulla", "Verity", "Wystan", "Zinnia",
+];
+const FAMILY_NAMES = [
+  "Ashdown", "Barrowby", "Cinderford", "Dunmere", "Eastlake", "Fairwether", "Greaves", "Harrowgate", "Inkpen", "Kettleby",
+  "Larkspur", "Mossop", "Northcote", "Oakhanger", "Pennywhistle", "Quarrie", "Ravensdale", "Sedgewick", "Tidewell", "Yarrow",
+];
 
-/** Shared color lists; drawn indices: eyes d11/d3, skin d15/d24, hair d1/d15. */
+/** Color lists of both layouts. */
 const EYE_COLORS = ["Amber", "Blue", "Brown", "Dark Brown", "Green", "Grey", "Hazel", "Violet"];
 const SKIN_TONES = ["Bronze", "Brown", "Tan", "Light", "Olive"];
 const HAIR_COLORS = ["Auburn", "Black", "Blond", "Brown"];
 
-/** Generic age ladder; drawn indices: 1 -> 18, 3 -> 59, 2 -> 26 (empty seed). */
+/** The ages offered to everyone but a dwarf. */
 const HUMAN_AGES = ["10", "18", "26", "59", "76", "120", "194", "350"];
-/** Dwarf age ladder; drawn indices: 1 -> 76, 3 -> 194. */
+/** The ages offered to a dwarf. */
 const DWARF_AGES = ["40", "76", "120", "194", "350"];
 
 const INT32_MIN = -2147483648;
@@ -67,6 +71,9 @@ const INT32_MAX = 2147483647;
 
 const setterOf = (element: ParsedElement, name: string, type?: string): string | undefined =>
   element.setters.find((setter) => setter.name === name && (type === undefined || setter.attrs?.type === type))?.value;
+
+const listOf = (names: string | undefined): string[] =>
+  (names ?? "").split(",").map((name) => name.trim()).filter((name) => name !== "");
 
 /** The registered race and sub race elements (selection-rule wrappers). */
 function raceElements(state: CharacterState, library: ElementLibrary): { race: ParsedElement | null; subRace: ParsedElement | null } {
@@ -110,6 +117,12 @@ function rollDice(rng: SeededRandom, modifier: string): number {
   return total;
 }
 
+/** One draw for both halves, so a species' own list and this one take the same number of draws. */
+function genericName(rng: SeededRandom): string {
+  const pick = rng.nextInt(GIVEN_NAMES.length * FAMILY_NAMES.length);
+  return `${GIVEN_NAMES[Math.floor(pick / FAMILY_NAMES.length)]!} ${FAMILY_NAMES[pick % FAMILY_NAMES.length]!}`;
+}
+
 function formatHeight(inches: number): string {
   return `${Math.floor(inches / 12)}'${inches % 12}"`;
 }
@@ -132,13 +145,11 @@ function buildWithRace(
   const maleNames = nameElement ? setterOf(nameElement, "names", "male") : undefined;
   const clanNames = nameElement ? setterOf(nameElement, "names", "clan") : undefined;
   const namesFormat = nameElement ? setterOf(nameElement, "names-format") : undefined;
-  const maleList = maleNames?.split(",").map((name) => name.trim());
-  const clanList = clanNames?.split(",").map((name) => name.trim());
-  const name =
-    maleList && maleList.length > 0
-      ? maleList[rng.nextInt(maleList.length)]!
-      : GENERIC_NAMES[rng.nextInt(GENERIC_NAMES.length)]!;
-  const clan = clanList && clanList.length > 0 ? clanList[rng.nextInt(clanList.length)]! : "";
+  const maleList = listOf(maleNames);
+  const clanList = listOf(clanNames);
+  const nameFromRace = maleList.length > 0;
+  const name = nameFromRace ? maleList[rng.nextInt(maleList.length)]! : genericName(rng);
+  const clan = nameFromRace && clanList.length > 0 ? clanList[rng.nextInt(clanList.length)]! : "";
   const fullName = namesFormat && clan !== ""
     ? namesFormat.replaceAll("{{name}}", name).replaceAll("{{clan}}", clan)
     : name;
@@ -171,7 +182,7 @@ function buildWithRace(
     eyes,
     skin,
     hair,
-    nameFromRace: race !== null,
+    nameFromRace,
     ageFromRace: race !== null,
     heightWeightFromRace: hasHeightWeight,
     raceName: raceElement ? raceElement.identity.name : null,
@@ -184,7 +195,7 @@ function buildGeneric(rng: SeededRandom): AppearanceSuggestionsDto {
   rng.next();
   const eyes = EYE_COLORS[rng.nextInt(EYE_COLORS.length)]!;
   rng.next();
-  const name = GENERIC_NAMES[rng.nextInt(GENERIC_NAMES.length)]!;
+  const name = genericName(rng);
   for (let i = 0; i < 6; i++) rng.next();
   const age = HUMAN_AGES[rng.nextInt(HUMAN_AGES.length)]!;
   rng.next();

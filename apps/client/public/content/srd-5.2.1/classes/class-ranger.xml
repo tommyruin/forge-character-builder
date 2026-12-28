@@ -7,14 +7,6 @@
 	Retained 36 of 36 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Ranger</name>
-		<description>The Ranger class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.3">
-			<file name="class-ranger.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-ranger.xml" />
-		</update>
-	</info>
 
 	<element name="Ranger" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_RANGER">
 		<description>
@@ -24,7 +16,7 @@
 					<tr><td><b>Primary Ability</b></td><td>Dexterity and Wisdom</td></tr>
 					<tr><td><b>Hit Point Die</b></td><td>D10 per Ranger level</td></tr>
 					<tr><td><b>Saving Throw Proficiencies</b></td><td>Strength and Dexterity</td></tr>
-					<tr><td><b>Skills Proficiencies</b></td><td><i>Choose 3:</i> Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, or Survival</td></tr>
+					<tr><td><b>Skill Proficiencies</b></td><td><i>Choose 3:</i> Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, or Survival</td></tr>
 					<tr><td><b>Weapon Proficiencies</b></td><td>Simple and Martial weapons</td></tr>
 					<tr><td><b>Armor Training</b></td><td>Light and Medium armor and Shields</td></tr>
 					<tr><td><b>Starting Equipment</b></td><td><i>Choose A or B:</i> (A) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Druidic Focus (sprig of mistletoe), Explorer's Pack, and 7 GP; or (B) 150 GP</td></tr>
@@ -93,7 +85,6 @@
 		</description>
 		<sheet display="false"/>
 		<setters>
-			<set name="short">A Wandering Warrior Imbued with Primal Magic</set>
 			<set name="hd">d10</set>
 		</setters>
 		<rules>
@@ -216,7 +207,7 @@
 			<p class="indent">Whenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Longswords.</p>
 		</description>
 		<sheet alt="Weapon Mastery">
-			<description>Whenever you finish a Long Rest, you can change one of the weapons you previously chosen for a different one.</description>
+			<description>Whenever you finish a Long Rest, you can change one of the weapons you previously chose for a different one.</description>
 		</sheet>
 		<rules>
 			<grant type="Grants" id="ID_INTERNAL_GRANTS_WEAPON_MASTERY_FEATURE" />
@@ -229,7 +220,7 @@
 		<description>
 			<p>Thanks to your travels, you gain the following benefits.</p>
 			<p class="indent"><i>Expertise.</i> Choose one of your skill proficiencies with which you lack Expertise. You gain Expertise in that skill.</p>
-			<p class="indent"><i>Languages.</i> You know two languages of your choice from the language tables in chapter 2.</p>
+			<p class="indent"><i>Languages.</i> You know two languages of your choice from the language tables in “Character Creation.”</p>
 		</description>
 		<sheet display="false"/>
 		<rules>

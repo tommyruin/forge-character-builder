@@ -69,6 +69,7 @@ npm run content:check-srd   # fail on drift between the generator and the commit
 npm run sheets:build        # regenerate the sheet templates and their label sheets
 npm run sheets:check        # fail on drift between the generator and the committed templates
 npm run audit:public        # check the tracked tree for terms, files and secrets that must not ship
+npm run audit:books         # check the tracked tree for text of books beyond the System Reference Documents
 ```
 
 ## Architecture

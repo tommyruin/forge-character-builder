@@ -1,7 +1,7 @@
 // The Basics of a species and of a subspecies: size and speeds, senses, languages, the ability
-// increases, whether the species offers a subspecies, and, under Advanced, the names, height and
-// weight the appearance suggestions read. A subspecies has the same fields except size and walking
-// speed, which it inherits from its species (it can add to the speed).
+// increases, whether the species offers a subspecies, and, under Advanced, what Randomize reads:
+// names, height and weight. A subspecies has the same fields except size and walking speed, which
+// it inherits from its species (it can add to the speed).
 
 import { CREATURE_SIZES, CUSTOM_ABILITIES, SPEED_MODES } from '@forge-cb/engine/custom';
 import LibraryPicker from '../custom/LibraryPicker';

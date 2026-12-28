@@ -7,14 +7,6 @@
 	Retained 25 of 25 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Bard</name>
-		<description>The Bard class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="class-bard.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-bard.xml" />
-		</update>
-	</info>
 
 	<element name="Bard" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_BARD">
 		<description>
@@ -91,7 +83,6 @@
 		</description>
 		<sheet display="false" />
 		<setters>
-			<set name="short">An Inspiring Performer of Music, Dance, and Magic</set>
 			<set name="hd">d8</set>
 		</setters>
 		<rules>

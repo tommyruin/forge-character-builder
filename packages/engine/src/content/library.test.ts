@@ -15,7 +15,7 @@ describe("element library (vendored corpus)", () => {
     expect(Object.keys(lib.typeCounts)).toHaveLength(47);
     expect(lib.sources.size).toBe(CORPUS_COUNTS.sources);
     expect(lib.fileOrder).toHaveLength(CORPUS_COUNTS.files);
-    expect(lib.fileOrder[0]).toBe("system/system-elements-extended.xml");
+    expect(lib.fileOrder[0]).toBe("system/system-elements.xml");
   });
 
   it("resolves system elements (levels, grants, options)", async () => {

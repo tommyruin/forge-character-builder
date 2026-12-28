@@ -7,14 +7,6 @@
 	Retained 45 of 45 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Monk</name>
-		<description>The Monk class from the Player’s Handbook.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.3.1">
-			<file name="class-monk.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/classes/class-monk.xml" />
-		</update>
-	</info>
 
 	<element name="Monk" type="Class" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_MONK">
 		<description>
@@ -89,11 +81,8 @@
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_MONK_EMPTY_BODY" />
 			<div element="ID_WOTC_PHB_CLASS_FEATURE_MONK_PERFECT_SELF" />
 		</description>
-		<sheet display="false">
-			<description>A master of martial arts, harnessing the power of the body in pursuit of physical and spiritual perfection.</description>
-		</sheet>
+		<sheet display="false" />
 		<setters>
-			<set name="short">A master of martial arts, harnessing the power of the body in pursuit of physical and spiritual perfection.</set>
 			<set name="hd">d8</set>
 		</setters>
 		<rules>

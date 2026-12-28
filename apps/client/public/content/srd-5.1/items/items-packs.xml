@@ -7,14 +7,6 @@
 	Retained 7 of 7 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Equipment Packs</name>
-		<description></description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="items-packs.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/items/items-packs.xml" />
-		</update>
-	</info>
 	<element name="Burglar’s Pack" type="Item" source="Player’s Handbook" id="ID_WOTC_ITEM_BURGLARS_PACK">
 		<description>
 			<p>Includes a backpack, a bag of 1,000 ball bearings, 10 feet of string, a bell, 5 candles, a crowbar, a hammer, 10 pitons, a hooded lantern, 2 flasks of oil, 5 days rations, a tinderbox, and a waterskin. The pack also has 50 feet of hempen rope strapped to the side of it.</p>
@@ -138,10 +130,6 @@
 			<item>ID_WOTC_PHB_ITEM_BLANKET</item>
 			<item amount="5">ID_WOTC_PHB_ITEM_CANDLE</item>
 			<item>ID_WOTC_PHB_ITEM_TINDERBOX</item>
-			<!-- alms box -->
-			<!-- 2 blocks of incense -->
-			<!-- censer -->
-			<!-- vestments -->
 			<item amount="2">ID_WOTC_PHB_ITEM_RATIONS_1DAY</item>
 			<item>ID_WOTC_PHB_ITEM_WATERSKIN</item>
 		</extract>
@@ -162,8 +150,6 @@
 			<item>ID_WOTC_PHB_ITEM_INK_1OUNCEBOTTLE</item>
 			<item>ID_WOTC_PHB_ITEM_INKPEN</item>
 			<item amount="10">ID_WOTC_PHB_ITEM_PARCHMENT_ONESHEET</item>
-			<!-- bag of sand -->
-			<!-- small knife -->
 		</extract>
 	</element>
 </elements>

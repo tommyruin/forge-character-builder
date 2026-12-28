@@ -7,12 +7,6 @@
 	Retained 174 of 215 blocks; dropped 41.
 -->
 <elements>
-	<info>
-		<name>Wondrous Items</name>
-		<update version="0.1.6">
-			<file name="items-wondrous.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/dungeon-masters-guide/items/items-wondrous.xml" />
-		</update>
-	</info>
 	<element name="Amulet of Proof Against Detection and Location" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_AMULET_OF_PROOF_AGAINST_DETECTION_AND_LOCATION">
 		<description>
 			<p>While wearing this amulet, you are hidden from divination magic. You can't be targeted by such magic or perceived through magical scrying sensors.</p>
@@ -166,7 +160,6 @@
 		</setters>
 		<rules>
 			<stat name="speed" value="30" bonus="base" />
-			<!-- todo: ignore encumbered/heavy armor speed reduction -->
 		</rules>
 	</element>
 	<element name="Boots of the Winterlands" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_BOOTS_OF_THE_WINTERLANDS">
@@ -2268,7 +2261,6 @@
 			<set name="rarity">Very Rare</set>
 		</setters>
 		<rules>
-			<!-- <grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE" /> -->
 		</rules>
 	</element>
 	<element name="Horseshoes of a Zephyr" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_HORSESHOES_OF_A_ZEPHYR">
@@ -2295,7 +2287,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2314,7 +2305,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2433,7 +2423,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2528,7 +2517,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2547,7 +2535,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2566,7 +2553,6 @@
 			<set name="weight" lb="5">5 lb.</set>
 			<set name="type">Wondrous Item</set>
 			<set name="rarity">Very Rare</set>
-			<!-- consumable items that apply rules not implemented, equip this item as alternative to activate it -->
 			<set name="slot">misc</set>
 		</setters>
 		<rules>
@@ -2747,7 +2733,7 @@
 			<p class="indent">An <em>identify</em> spell reveals that a creature is inside the flask, but the only way to determine the type of creature is to open the flask. A newly discovered bottle might already contain a creature chosen by the GM or determined randomly.</p>
 			<table>
 				<thead>
-					<tr><td>d100</td><td>Content</td></tr>
+					<tr><td>d100</td><td>Contents</td></tr>
 				</thead>
 				<tbody>
 					<tr><td>01-50</td><td>Empty</td></tr>
@@ -3280,7 +3266,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3313,7 +3298,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3346,7 +3330,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3379,7 +3362,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3412,7 +3394,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3445,7 +3426,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3478,7 +3458,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3511,7 +3490,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3544,7 +3522,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3577,7 +3554,6 @@
 		<description>
 			<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class’s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell’s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>
 			<p class="indent">If the spell is on your class’s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell’s level. On a failed check, the spell disappears from the scroll with no other effect.</p>
-			<p class="indent">Once the spell is cast, the words on the scroll fade, and the scroll itself crumbles to dust.</p>
 			<p class="indent">The level of the spell on the scroll determines the spell’s saving throw DC and attack bonus, as well as the scroll’s rarity, as shown in the Spell Scroll table.</p>
 			<table>
 				<thead>
@@ -3609,8 +3585,8 @@
 
 	<element name="Orb of Dragonkind" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_ORB_OF_DRAGONKIND">
 		<description>
-			<p>Ages past, elves and humans waged a terrible war against evil dragons. When the world seemed doomed, powerful wizards came together and worked their greatest magic, forging five <i>Orbs of Dragonkind</i> (or <i>Dragon Orbs</i>) to help them defeat the dragons. One orb was taken to each of the five towers, and there they were used to speed the war toward a victorious end. The wizards used the orbs to lure dragons to them, then destroyed the dragons with powerful magic.</p>
-			<p class="indent">As the Towers of High Sorcery fell in later ages, the orbs were destroyed or faded into legend, and only three are thought to survive. Their magic has been warped and twisted over the centuries, so although their primary purpose of calling dragons still functions, they also allow some measure of control over dragons.</p>
+			<p>Ages past, elves and humans waged a terrible war against evil dragons. When the world seemed doomed, powerful wizards came together and worked their greatest magic, forging five <i>Orbs of Dragonkind</i> (or <i>Dragon Orbs</i>) to help them defeat the dragons. One orb was taken to each of the five wizard towers, and there they were used to speed the war toward a victorious end. The wizards used the orbs to lure dragons to them, then destroyed the dragons with powerful magic.</p>
+			<p class="indent">As the wizard towers fell in later ages, the orbs were destroyed or faded into legend, and only three are thought to survive. Their magic has been warped and twisted over the centuries, so although their primary purpose of calling dragons still functions, they also allow some measure of control over dragons.</p>
 			<p class="indent">Each orb contains the essence of an evil dragon, a presence that resents any attempt to coax magic from it. Those lacking in force of personality might find themselves enslaved to an orb.</p>
 			<p class="indent">An orb is an etched crystal globe about 10 inches in diameter. When used, it grows to about 20 inches in diameter, and mist swirls inside it.</p>
 			<p class="indent">While attuned to an orb, you can use an action to peer into the orb's depths and speak its command word. You must then make a DC 15 Charisma check. On a successful check, you control the orb for as long as you remain attuned to it. On a failed check, you become charmed by the orb for as long as you remain attuned to it.</p>

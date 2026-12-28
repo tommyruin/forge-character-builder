@@ -42,10 +42,10 @@
 	<element name="Deep Speech" type="Language" source="Player’s Handbook" id="ID_LANGUAGE_DEEP_SPEECH">
 		<supports>Exotic, ID_INTERNAL_SUPPORT_LANGUAGE_EXOTIC</supports>
 		<description>
-			<p>Typical speakers: Mind flayers, beholders. Script: ---.</p>
+			<p>Typical speakers: Aboleths, cloakers. Script: ---.</p>
 		</description>
 		<setters>
-			<set name="Speakers">Mind flayers, beholders</set>
+			<set name="Speakers">Aboleths, cloakers</set>
 			<set name="Script">---</set>
 			<set name="Exotic">true</set>
 			<set name="ruleset">shared</set>
@@ -185,10 +185,10 @@
 	<element name="Undercommon" type="Language" source="Player’s Handbook" id="ID_LANGUAGE_UNDERCOMMON">
 		<supports>Exotic, ID_INTERNAL_SUPPORT_LANGUAGE_EXOTIC</supports>
 		<description>
-			<p>Typical speakers: Underdark traders. Script: Elvish.</p>
+			<p>Typical speakers: Underworld traders. Script: Elvish.</p>
 		</description>
 		<setters>
-			<set name="Speakers">Underdark traders</set>
+			<set name="Speakers">Underworld traders</set>
 			<set name="Script">Elvish</set>
 			<set name="Exotic">true</set>
 			<set name="ruleset">shared</set>
@@ -197,11 +197,11 @@
 	<element name="Druidic" type="Language" source="Player’s Handbook" id="ID_LANGUAGE_DRUIDIC">
 		<supports>Druid, ID_INTERNAL_SUPPORT_LANGUAGE_SECRET, Secret</supports>
 		<description>
-			<p>Typical speakers: Druids. Script: Elvish.</p>
+			<p>Typical speakers: Druids.</p>
 		</description>
 		<setters>
 			<set name="Speakers">Druids</set>
-			<set name="Script">Elvish</set>
+			<set name="Script">---</set>
 			<set name="Exotic">true</set>
 			<set name="ruleset">shared</set>
 		</setters>

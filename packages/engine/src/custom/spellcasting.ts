@@ -43,7 +43,7 @@ const HALF_ROWS: SlotRows = [
   [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
 ];
 
-/** The third caster's table (eldritch knight, arcane trickster): slots start at class level 3. */
+/** The third caster's table (arcane trickster and eldritch knight): slots start at class level 3. */
 const THIRD_ROWS: SlotRows = [
   [], [], [2], [3], [3], [3], [4, 2], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 2],
   [4, 3, 3], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1],

@@ -7,12 +7,6 @@
 	Retained 5 of 10 blocks; dropped 5.
 -->
 <elements>
-	<info>
-		<name>Rods</name>
-		<update version="0.0.4">
-			<file name="items-rods.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/dungeon-masters-guide/items/items-rods.xml" />
-		</update>
-	</info>
 	<element name="Rod of Rulership" type="Magic Item" source="Dungeon Master’s Guide" id="ID_WOTC_DMG_MAGIC_ITEM_ROD_OF_RULERSHIP">
 		<description>
 			<p>You can use an action to present the rod and command obedience from each creature of your choice that you can see within 120 feet of you. Each target must succeed on a DC 15 Wisdom saving throw or be charmed by you for 8 hours. While charmed in this way, the creature regards you as its trusted leader. If harmed by you or your companions, or commanded to do something contrary to its nature, a target ceases to be charmed in this way. The rod can’t be used again until the next dawn.</p>
@@ -85,7 +79,7 @@
 		<description>
 			<p>This rod has a flanged head, and it functions as a magic mace that grants a +3 bonus to attack and damage rolls made with it. The rod has properties associated with six different buttons that are set in a row along the haft. It has three other properties as well, detailed below.</p>
 			<p class="indent"><strong><em>Six Buttons.</em></strong> You can press one of the rod’s six buttons as a bonus action. A button’s effect lasts until you push a different button or until you push the same button again, which causes the rod to revert to its normal form.</p>
-			<p class="indent">If you press <strong>button 1</strong>, the rod becomes a <em>flame tongue</em>, as a fiery blade sprouts from the end opposite the rod’s flanged head (you choose the type of sword).</p>
+			<p class="indent">If you press <strong>button 1</strong>, the rod becomes a <em>flame tongue</em>, as a fiery blade sprouts from the end opposite the rod’s flanged head.</p>
 			<p class="indent">If you press <strong>button 2</strong>, the rod’s flanged head folds down and two crescent-shaped blades spring out, transforming the rod into a magic battleaxe that grants a +3 bonus to attack and damage rolls made with it.</p>
 			<p class="indent">If you press <strong>button 3</strong>, the rod’s flanged head folds down, a spear point springs from the rod’s tip, and the rod’s handle lengthens into a 6-foot haft, transforming the rod into a magic spear that grants a +3 bonus to attack and damage rolls made with it.</p>
 			<p class="indent">If you press <strong>button 4</strong>, the rod transforms into a climbing pole up to 50 feet long, as you specify. In surfaces as hard as granite, a spike at the bottom and three hooks at the top anchor the pole. Horizontal bars 3 inches long fold out from the sides, 1 foot apart, forming a ladder. The pole can bear up to 4,000 pounds. More weight or lack of solid anchoring causes the rod to revert to its normal form.</p>

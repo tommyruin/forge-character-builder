@@ -230,11 +230,11 @@
 				<element type="Background" name="Background" requiredLevel="1" checksum="6a621392" registered="ID_BACKGROUND_SAILOR">
 					<element type="Background Variant" name="Variant Sailor" requiredLevel="1" checksum="6d43bcd2" registered="ID_WOTC_PHB_BACKGROUND_VARIANT_SAILOR_PIRATE" />
 					<element type="Background Feature" name="Variant Feature" requiredLevel="1" checksum="5daa1984" registered="" />
-					<element type="List" name="Personality Trait" requiredLevel="1" number="1" checksum="5b9cac99" isList="true" registered="1">My friends know they can rely on me, no matter what.</element>
-					<element type="List" name="Personality Trait" requiredLevel="1" number="2" checksum="c295fd23" isList="true" registered="1">My friends know they can rely on me, no matter what.</element>
-					<element type="List" name="Ideal" requiredLevel="1" checksum="3a1c7ae3" isList="true" registered="2">Fairness. We all do the work, so we all share in the rewards. (Lawful)</element>
-					<element type="List" name="Bond" requiredLevel="1" checksum="6aceb4d1" isList="true" registered="6">Ruthless pirates murdered my captain and crewmates, plundered our ship, and left me to die. Vengeance will be mine.</element>
-					<element type="List" name="Flaw" requiredLevel="1" checksum="d5bebc91" isList="true" registered="3">Once someone questions my courage, I never back down no matter how dangerous the situation.</element>
+					<element type="List" name="Personality Trait" requiredLevel="1" number="1" checksum="5b9cac99" isList="true" registered="1">Test personality trait.</element>
+					<element type="List" name="Personality Trait" requiredLevel="1" number="2" checksum="c295fd23" isList="true" registered="1">Test personality trait.</element>
+					<element type="List" name="Ideal" requiredLevel="1" checksum="3a1c7ae3" isList="true" registered="2">Test ideal.</element>
+					<element type="List" name="Bond" requiredLevel="1" checksum="6aceb4d1" isList="true" registered="6">Test bond.</element>
+					<element type="List" name="Flaw" requiredLevel="1" checksum="d5bebc91" isList="true" registered="3">Test flaw.</element>
 					<element type="Proficiency" name="Athletics" id="ID_PROFICIENCY_SKILL_ATHLETICS" />
 					<element type="Proficiency" name="Perception" id="ID_PROFICIENCY_SKILL_PERCEPTION" />
 					<element type="Proficiency" name="Tool Proficiency (Navigator’s tools)" id="ID_PROFICIENCY_TOOL_PROFICIENCY_NAVIGATORS_TOOLS" />

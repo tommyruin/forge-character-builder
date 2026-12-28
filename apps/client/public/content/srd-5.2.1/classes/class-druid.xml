@@ -7,14 +7,6 @@
 	Retained 33 of 33 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Druid</name>
-		<description>The Druid class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="class-druid.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-druid.xml" />
-		</update>
-	</info>
 
 	<element name="Druid" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_DRUID">
 		<description>
@@ -92,7 +84,6 @@
 		</description>
 		<sheet display="false" />
 		<setters>
-			<set name="short">A Nature Priest of Primal Power</set>
 			<set name="hd">d8</set>
 		</setters>
 		<rules>
@@ -269,7 +260,7 @@
 			<p class="indent">You gain additional uses when you reach certain Druid levels, as shown in the Wild Shape column of the Druid Features table.</p>
 			<p class="indent"><em><strong>Known Forms.</strong></em> You know four Beast forms for this feature, chosen from among Beast stat blocks that have a maximum Challenge Rating of 1/4 and that lack a Fly Speed. The Rat, Riding Horse, Spider, and Wolf are recommended. Whenever you finish a Long Rest, you can replace one of your known forms with another eligible form.</p>
 			<p class="indent">When you reach certain Druid levels, your number of known forms and the maximum Challenge Rating for those forms increases, as shown in the Beast Shapes table. In addition, starting at level 8, you can adopt a form that has a Fly Speed.</p>
-			<p class="indent">When choosing known forms, you may look in the Monster Manual or elsewhere for eligible Beasts if the Dungeon Master permits you to do so.</p>
+			<p class="indent">When choosing known forms, you may look in other sources for eligible Beasts if the Game Master permits you to do so.</p>
 			<h5>BEAST SHAPES</h5>
 			<table class="class-features">
 				<thead>

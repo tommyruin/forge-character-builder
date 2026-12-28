@@ -18,6 +18,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { publishable } from "./lib/srd-text.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORPUS_PROVENANCE = join(ROOT, "third-party", "elements", "testdata.provenance.json");
@@ -61,7 +62,7 @@ export const EDITIONS = {
     statBlockChapters: ["animals", "equipment"],
     /** Committed files in the output directory that are written by hand, not generated. */
     authored: /^(skill-supports|skill-expertise|source)\.xml$/,
-    /** Files copied whole (every element is SRD content) — a dropped element here is reported, not removed. */
+    /** Files copied whole but for what the map excludes: an element nothing owns is reported, not dropped. */
     tierA: new Set(["rules.xml", "misc/languages.xml", "misc/weapon-mastery-properties.xml"]),
     /** Source files that are never published, with the reason. */
     excludedFiles: {
@@ -73,6 +74,8 @@ export const EDITIONS = {
     },
     /** Where the document's entry prose begins, per element type; everything before it is the handbook's. */
     trims: { Class: '<div class="sidebar">', Race: "<h5>", Background: "trailing-flavor" },
+    /** Settings that carry the handbook's words, by element type: its one-line pitch for a class. */
+    droppedSettings: { Class: ["short"], Background: ["short"] },
     chapterTypes: {
       classes: ["Class"], subclasses: ["Archetype"], backgrounds: ["Background"], species: ["Race"], feats: ["Feat"],
       metamagicOptions: ["Class Feature"], eldritchInvocations: ["Class Feature"], masteryProperties: ["Weapon Property"],
@@ -139,7 +142,7 @@ export const EDITIONS = {
     // never emitted twice.
     skipShippedIds: true,
     authored: /^ranger-favored-terrains\.xml$/,
-    /** The companion stat blocks ship whole: their traits and actions belong to the creatures that carry them. */
+    /** The companion stat blocks: their traits and actions belong to the creatures that carry them. */
     tierA: new Set(["companions.xml"]),
     excludedFiles: {
       "deities.xml": "the corpus pantheon is not SRD 5.1 content; the document's Celtic, Greek, Egyptian and Norse pantheons are generated into this file instead",
@@ -152,6 +155,17 @@ export const EDITIONS = {
       "items/magic/replicate-infusions.xml": "artificer infusions are not SRD 5.1 content",
     },
     trims: { Class: "<h3>CLASS FEATURES</h3>", Race: /<h4>[A-Z-]+ TRAITS<\/h4>/ },
+    /**
+     * Settings that carry the handbook's words and tables, by element type:
+     * its one-line pitch for a class, its name lists, and its height and
+     * weight table (the map's `settings` state sizes from the document).
+     */
+    droppedSettings: {
+      Class: ["short"],
+      Background: ["short"],
+      Race: ["names", "names-format", "height", "weight"],
+      "Sub Race": ["names", "names-format", "height", "weight"],
+    },
     chapterTypes: {
       classes: ["Class"], subclasses: ["Archetype"], backgrounds: ["Background"], races: ["Race"], subraces: ["Sub Race"],
       feats: ["Feat"], eldritchInvocations: ["Class Feature"], equipment: ["Item", "Weapon", "Armor"], spells: ["Spell"],
@@ -173,18 +187,25 @@ export const EDITIONS = {
       "manual of golems": /^manual of (clay|flesh|iron|stone) golems$/,
       "stone of good luck (luckstone)": /^stone of good luck/,
     },
-    /** Elements kept on review that the inventory cannot name by heading. */
     /** Elements dropped on review although a retained element would otherwise own them. */
     excludedIds: {
-      ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_KUO_TOA: "favored-enemy entry describing a creature SRD 5.1 does not carry",
-      ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_YUAN_TI_PUREBLOOD: "favored-enemy entry describing a creature SRD 5.1 does not carry",
+      ...Object.fromEntries(
+        ["AARAKOCRA", "BULLYWUGS", "GITH", "KENKU", "KUO_TOA", "QUAGGOTH", "THRI_KREEN", "TROGLODYTE", "YUAN_TI_PUREBLOOD"].map((creature) => [
+          `ID_WOTC_MM_CLASS_FEATURE_RANGER_FAVORED_ENEMY_HUMANOID_${creature}`,
+          "favored-enemy entry describing a creature SRD 5.1 does not carry",
+        ]),
+      ),
+      ID_WOTC_PHB_ARCHETYPE_FEATURE_CIRCLE_SPELLS_UNDERDARK: "SRD 5.1 lists seven lands for the Circle of the Land, and this is not one of them",
+      ID_WOTC_PHB_COMPANION_PTERANODON: "a creature SRD 5.1 does not carry",
+      ID_WOTC_PHB_COMPANION_TRAIT_PTERANODON_FLYBY: "a creature SRD 5.1 does not carry",
+      ID_WOTC_PHB_COMPANION_ACTION_PTERANODON_BITE: "a creature SRD 5.1 does not carry",
     },
+    /** Elements kept on review that the inventory cannot name by heading. */
     curatedIds: {
       ID_WOTC_DMG_MAGIC_ITEM_AMULET_OF_PROOF_AGAINST_DETECTION_AND_LOCATION: "SRD 5.1 magic item; its heading wraps onto a second line in the document, which the inventory records as two fragments",
       ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_MIND_READING: "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
       ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_TELEPATHY: "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
       ID_WOTC_DMG_MAGIC_ITEM_CRYSTAL_BALL_OF_TRUE_SEEING: "SRD 5.1 Crystal Ball variant, described inside the Crystal Ball entry",
-      ID_WOTC_DMG_ITEM_POISON_CARRION_CRAWLER_MUCUS: "SRD 5.1 Poisons table; the inventory row loses the first word of the name to the table layout",
       ID_WOTC_ITEM_BURGLARS_PACK: "SRD 5.1 Equipment Packs",
       ID_WOTC_ITEM_DIPLOMATS_PACK: "SRD 5.1 Equipment Packs",
       ID_WOTC_ITEM_DUNGEONEERS_PACK: "SRD 5.1 Equipment Packs",
@@ -591,7 +612,10 @@ async function draftMap(corpus, inventory) {
     }
   }
   for (const [id, reason] of Object.entries(edition.curatedIds ?? {})) curated[id] ??= reason;
-  for (const [id, reason] of Object.entries(edition.excludedIds ?? {})) excluded[id] = reason;
+  for (const [id, reason] of Object.entries(edition.excludedIds ?? {})) {
+    excluded[id] = reason;
+    delete curated[id];
+  }
   const keepNames = new Set([...inventoryNames(inventory, "classes"), ...inventoryNames(inventory, "backgrounds")]);
   for (const element of edition.key === "5.2" ? elements : []) {
     if (element.path === "items/items-packs.xml") {
@@ -618,6 +642,8 @@ async function draftMap(corpus, inventory) {
     excludedFiles: EXCLUDED_FILES,
     renames,
     edits: existing?.edits ?? {},
+    descriptions: existing?.descriptions ?? {},
+    settings: existing?.settings ?? {},
     packExtras: existing?.packExtras ?? {},
     spellRolls: existing?.spellRolls ?? {},
     toleratedEmptySelects: existing?.toleratedEmptySelects ?? {},
@@ -657,14 +683,63 @@ function applyRenames(text, renames) {
   return out;
 }
 
-function applyEdits(text, edits, path) {
+/**
+ * Applies the reviewed edits of one file. An edit replaces `from` with `to`
+ * wherever it stands; or, where `from` would have to quote what the document
+ * does not print, it replaces whatever lies between `after` and `before`,
+ * which both stay. `after` stands once, or as often as `times` says.
+ */
+export function applyEdits(text, edits, path) {
   let out = text;
   for (const [key, edit] of Object.entries(edits)) {
     if (edit.file !== path) continue;
-    if (!out.includes(edit.from)) throw new Error(`edit ${key}: text not found in ${path}`);
-    out = out.split(edit.from).join(edit.to);
+    if (edit.from !== undefined) {
+      if (!out.includes(edit.from)) throw new Error(`edit ${key}: text not found in ${path}`);
+      out = out.split(edit.from).join(edit.to);
+      continue;
+    }
+    const [first, ...rest] = out.split(edit.after);
+    if (rest.length !== (edit.times ?? 1)) throw new Error(`edit ${key}: "after" stands ${rest.length} times in ${path}`);
+    out = [first, ...rest.map((part) => {
+      const end = part.indexOf(edit.before);
+      if (end === -1) throw new Error(`edit ${key}: "before" does not follow in ${path}`);
+      return `${edit.to}${part.slice(end)}`;
+    })].join(edit.after);
   }
   return out;
+}
+
+/** Leaves out the comments inside an element: notes and earlier wordings nobody reads. */
+export const withoutComments = (source) => source.replace(/(?:\r?\n[ \t]*)?<!--[\s\S]*?-->/g, "");
+
+/** Leaves out the settings that carry the handbook's words (see `droppedSettings`), and a class's pitch where it stands again. */
+export function withoutSettings(source, type, dropped) {
+  const names = dropped[type];
+  if (!names) return source;
+  if (type === "Class") source = source.replace(/<sheet display="false">\s*<description>[^<]*<\/description>\s*<\/sheet>/, '<sheet display="false" />');
+  return source.replace(/(?:\r?\n[ \t]*)?<set\b[^>]*\bname="([^"]*)"[^>]*>[^<]*<\/set>/g, (setting, name) => (names.includes(name) ? "" : setting));
+}
+
+/** Puts the document's words in place of an element's own description. */
+export function withDescription(source, element, text) {
+  const open = source.indexOf("<description>") + "<description>".length;
+  const close = source.indexOf("</description>");
+  if (close === -1) throw new Error(`${element.path}: ${element.id} has no description to replace`);
+  return `${source.slice(0, open)}\n${text.map((line) => `\t\t\t${line}\n`).join("")}\t\t${source.slice(close)}`;
+}
+
+/** Adds reviewed settings to an element that has a list of them or none. */
+export function withSettings(source, element, settings) {
+  const lines = settings.map(({ name, value, ...attributes }) =>
+    `\t\t\t<set name="${name}"${Object.entries(attributes).map(([key, entry]) => ` ${key}="${escapeXml(entry)}"`).join("")}>${escapeXml(value)}</set>\n`).join("");
+  const close = source.indexOf("</setters>");
+  if (close !== -1) {
+    const indent = /[ \t]*$/.exec(source.slice(0, close))[0];
+    return `${source.slice(0, close - indent.length)}${lines}${indent}${source.slice(close)}`;
+  }
+  const rules = source.indexOf("<rules>");
+  if (rules === -1) throw new Error(`${element.path}: ${element.id} has no place for settings`);
+  return `${source.slice(0, rules)}<setters>\n${lines}\t\t</setters>\n\t\t${source.slice(rules)}`;
 }
 
 /**
@@ -764,7 +839,7 @@ async function shippedElements() {
     if (name.startsWith(generatedPrefix) && !edition.authored.test(name.slice(generatedPrefix.length))) continue;
     sources.push(join(CONTENT_DIR, name));
   }
-  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml", "system-elements-extended.xml"]) sources.push(join(SYSTEM_DIR, name));
+  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) sources.push(join(SYSTEM_DIR, name));
   for (const full of sources) {
     if (!existsSync(full)) continue;
     const text = await readFile(full, "utf8");
@@ -801,7 +876,7 @@ async function buildOutputs(corpus, map) {
   );
   const byId = new Map(elements.map((element) => [element.id, element]));
   const retained = new Set();
-  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], deadSettings: [], deadReferences: [], emptySelects: [], denylist: [], packExtras: [], spellRolls: [], trimmed: 0 };
+  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], deadSettings: [], deadReferences: [], emptySelects: [], denylist: [], packExtras: [], spellRolls: [], replaced: [], wording: [], trimmed: 0 };
 
   // Roots: named-type elements the map keeps. Everything else is kept only
   // when a retained element owns it — by grant id, or by a select whose
@@ -854,6 +929,7 @@ async function buildOutputs(corpus, map) {
   }
 
   const outputs = new Map();
+  const descriptions = new Map(Object.values(map.descriptions ?? {}).flatMap(({ ids, text }) => ids.map((id) => [id, text])));
   const denylist = (await readJson(DENYLIST_PATH)).patterns.map((pattern) => new RegExp(pattern, "i"));
   const corpusCommit = map.corpusCommit;
   for (const [path, file] of corpus) {
@@ -862,11 +938,9 @@ async function buildOutputs(corpus, map) {
     const kept = [];
     let dropped = 0;
     for (const node of file.nodes) {
-      if (node.kind === "comment" || node.kind === "text") continue;
-      if (node.kind === "info") {
-        kept.push(node);
-        continue;
-      }
+      // The corpus's own notes stay behind: its comments, and the info block
+      // that credits each file to the book it was typed from.
+      if (node.kind === "comment" || node.kind === "text" || node.kind === "info") continue;
       if (node.kind === "append") {
         // An append ships only when its target exists and everything it
         // references is retained: the excluded subclasses and firearms patch
@@ -880,10 +954,10 @@ async function buildOutputs(corpus, map) {
       }
       // Support elements are category definitions (poison delivery types);
       // they belong with any file that still has content.
-      const keep = retained.has(node.id) || (node.type === "Support" && kept.some((other) => other.kind === "element" || retained.has(other.id)) && !map.excluded[node.id]);
+      const keep = retained.has(node.id) || (node.type === "Support" && kept.length > 0 && !map.excluded[node.id]);
       if (keep && !retained.has(node.id)) retained.add(node.id);
       if (keep) kept.push(node);
-      else if (TIER_A.has(path)) {
+      else if (TIER_A.has(path) && !map.excluded[node.id]) {
         report.tierAWouldDrop.push(`${path}: ${node.type} ${node.id}`);
         kept.push(node);
         retained.add(node.id);
@@ -892,14 +966,19 @@ async function buildOutputs(corpus, map) {
         (NAMED_TYPES.has(node.type) ? report.droppedNamed : report.droppedOwned).push(`${path}: ${node.type} "${node.name}" ${node.id}`);
       }
     }
-    if (kept.every((node) => node.kind === "info")) continue;
+    if (kept.length === 0) continue;
     let text = "";
     for (const node of kept) {
-      let source = node.source;
-      if (node.kind === "element" && edition.trims[node.type] !== undefined) {
-        const trimmed = trimDescription(node);
-        report.trimmed += trimmed.trimmed;
-        source = trimmed.source;
+      let source = withoutComments(node.source);
+      if (node.kind === "element") {
+        if (edition.trims[node.type] !== undefined) {
+          const trimmed = trimDescription({ ...node, source });
+          report.trimmed += trimmed.trimmed;
+          source = trimmed.source;
+        }
+        source = withoutSettings(source, node.type, edition.droppedSettings);
+        if (descriptions.has(node.id)) source = withDescription(source, node, descriptions.get(node.id));
+        if (map.settings?.[node.id]) source = withSettings(source, node, map.settings[node.id].settings);
       }
       const packExtras = node.kind === "element" ? map.packExtras?.[node.id] : undefined;
       if (packExtras) source = injectPackExtras(source, packExtras);
@@ -918,7 +997,7 @@ async function buildOutputs(corpus, map) {
       `\t${edition.sourceLabel} (commit ${corpusCommit}), generated by\n` +
       `\tscripts/build-srd-content.mjs. Do not edit by hand: change\n` +
       `\t${relativeSrd(MAP_PATH)} and regenerate.\n` +
-      `\tRetained ${kept.filter((node) => node.kind !== "info").length} of ${file.nodes.filter((node) => node.kind === "element" || node.kind === "append").length} blocks; dropped ${dropped}.\n-->\n` +
+      `\tRetained ${kept.length} of ${file.nodes.filter((node) => node.kind === "element" || node.kind === "append").length} blocks; dropped ${dropped}.\n-->\n` +
       `${/<elements[^>]*>$/.exec(file.prologue)?.[0] ?? "<elements>"}`;
     // Emit LF only: a few corpus files carry CRLF, and the repository
     // normalises line endings, so CRLF output would drift on checkout.
@@ -934,6 +1013,12 @@ async function buildOutputs(corpus, map) {
   if (edition.generatedDeities) {
     outputs.set("deities.xml", generateDeities(await readJson(INVENTORY_PATH)));
   }
+
+  // The names were reviewed one by one in the map; the words are compared.
+  for (const id of [...descriptions.keys(), ...Object.keys(map.settings ?? {})]) {
+    if (!retained.has(id)) report.replaced.push(`${id}: the map words or sizes an element that is not retained`);
+  }
+  report.wording = missingWording(outputs);
 
   // Referential integrity against the retained set plus the shipped baseline.
   const known = new Set([...retained, ...(await shippedIds())]);
@@ -987,6 +1072,15 @@ async function buildOutputs(corpus, map) {
     }
   }
   return { outputs, report, retained };
+}
+
+/** What a set of files says that neither document prints and no reviewer accepted, a line for each place. */
+export function missingWording(files, { unpublishable } = publishable()) {
+  return [...files].flatMap(([path, xml]) =>
+    unpublishable(xml).flatMap(({ id, name, part, strange, stretches }) => [
+      ...strange.map((word) => `${path}: ${name || id || "(file)"} [${part}] the word ${JSON.stringify(word)}`),
+      ...stretches.map((text) => `${path}: ${name || id || "(file)"} [${part}] ${JSON.stringify(text)}`),
+    ]));
 }
 
 const escapeXml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1078,6 +1172,15 @@ function printReport(report, retained) {
     console.log(`PACK EXTRAS ISSUES: ${report.packExtras.length}`);
     report.packExtras.forEach((line) => console.log(`  ${line}`));
   }
+  if (report.replaced.length) {
+    console.log(`REPLACED TEXT ISSUES: ${report.replaced.length}`);
+    report.replaced.forEach((line) => console.log(`  ${line}`));
+  }
+  if (report.wording.length) {
+    console.log(`WORDING NEITHER DOCUMENT HAS: ${report.wording.length}`);
+    report.wording.forEach((line) => console.log(`  ${line}`));
+    console.log(`  Give these the document's words in ${relativeSrd(MAP_PATH)}, or accept them in third-party/srd-wording.json with a reason.`);
+  }
   if (report.spellRolls.length) {
     console.log(`SPELL ROLL ISSUES: ${report.spellRolls.length}`);
     report.spellRolls.forEach((line) => console.log(`  ${line}`));
@@ -1105,7 +1208,7 @@ async function run(key) {
   const { outputs, report, retained } = await buildOutputs(corpus, map);
   console.log(`== ${edition.title} ==`);
   printReport(report, retained);
-  const failures = report.unresolvedGrants.length + report.deadSettings.length + report.deadReferences.length + report.emptySelects.length + report.denylist.length + report.packExtras.length + report.spellRolls.length;
+  const failures = report.unresolvedGrants.length + report.deadSettings.length + report.deadReferences.length + report.emptySelects.length + report.denylist.length + report.packExtras.length + report.spellRolls.length + report.replaced.length + report.wording.length;
   let ok = failures === 0;
   if (command === "build") {
     for (const [name] of await existingOutputs()) if (!outputs.has(name)) await unlink(join(OUTPUT_DIR, name));

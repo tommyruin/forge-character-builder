@@ -7,11 +7,6 @@
 	Retained 20 of 20 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<update version="0.0.1">
-			<file name="ranger-hunter.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook/archetypes/ranger-hunter.xml" />
-		</update>
-	</info>
 
 	<element name="Hunter" type="Archetype" source="Player’s Handbook" id="ID_WOTC_ARCHETYPE_RANGER_HUNTER">
 		<supports>Ranger Archetype</supports>

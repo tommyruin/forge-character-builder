@@ -7,14 +7,6 @@
 	Retained 21 of 21 blocks; dropped 0.
 -->
 <elements>
-	<info>
-		<name>Wizard</name>
-		<description>The Wizard class from the Player’s Handbook 2024.</description>
-		<author url="https://dndstore.wizards.com/us/en/product/1001494/2024-player-s-handbook-digital-plus-physical-bundle">Wizards of the Coast</author>
-		<update version="0.0.1">
-			<file name="class-wizard.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-wizard.xml" />
-		</update>
-	</info>
 
 	<element name="Wizard" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_WIZARD">
 		<description>
@@ -87,7 +79,6 @@
 		</description>
 		<sheet display="false" />
 		<setters>
-			<set name="short">A Scholarly Magic-User of Arcane Power</set>
 			<set name="hd">d6</set>
 		</setters>
 		<rules>
@@ -125,7 +116,7 @@
 			<p>As a student of arcane magic, you have learned to cast spells.</p>
 			<p class="indent"><b><i>Cantrips.</i></b> You know three Wizard cantrips of your choice. <i>Light</i>, <i>Mage Hand</i>, and <i>Ray of Frost</i> are recommended. Whenever you finish a long rest, you can replace one of your cantrips from this feature with another Wizard cantrip of your choice.</p>
 			<p class="indent">When you reach Wizard levels 4 and 10, you learn another Wizard cantrip of your choice, as shown in the Cantrips column of the Wizard Features table.</p>
-	 		<p class="indent"><b><i>Spellbook.</i></b> Your wizardly apprenticeship culminated in the creation of a unique book: your spellbook. It is a Tiny object that weights 3 pounds, contains 100 pages and can be read only by you or someone casting <i>Identify</i>. You determine the book's appearance and materials, such as a gilt-edged tome or a collection of vellum bound with twine.</p>
+	 		<p class="indent"><b><i>Spellbook.</i></b> Your wizardly apprenticeship culminated in the creation of a unique book: your spellbook. It is a Tiny object that weighs 3 pounds, contains 100 pages and can be read only by you or someone casting <i>Identify</i>. You determine the book's appearance and materials, such as a gilt-edged tome or a collection of vellum bound with twine.</p>
 			<p class="indent">The book contains the level 1+ spells you know. It starts with six level 1 Wizard spells of your choice. <i>Detect Magic</i>, <i>Feather Fall</i>, <i>Mage Armor</i>, <i>Magic Missile</i>, <i>Sleep</i>, and <i>Thunderwave</i> are recommended. </p>
 			<p class="indent">Whenever you gain a Wizard level after 1, add two Wizard spells of your choice to your spellbook. Each of these spells must be of a level for which you have spell slots, as shown in the Wizard Features table. The spells are the culmination of arcane research you do regularly. </p>
 			<p class="indent"><b><i>Spell Slots.</i></b> The Wizard Features table shows how many spell slots you have to cast your level 1+ spells. You regain all expended slots when you finish a Long Rest.</p>

@@ -7,14 +7,6 @@
 	Retained 34 of 38 blocks; dropped 4.
 -->
 <elements>
-	<info>
-		<name>Paladin</name>
-		<description>The Paladin class from the Player’s Handbook 2024.</description>
-		<author url="http://dnd.wizards.com/products/tabletop-games/rpg-products/rpg_playershandbook">Wizards of the Coast</author>
-		<update version="0.0.2">
-			<file name="class-paladin.xml" url="https://raw.githubusercontent.com/AuroraLegacy/elements/master/core/players-handbook-2024/classes/class-paladin.xml" />
-		</update>
-	</info>
 
 	<element name="Paladin" type="Class" source="Player’s Handbook (2024)" id="ID_WOTC_PHB24_CLASS_PALADIN">
 		<description>
@@ -24,7 +16,7 @@
 					<tr><td><b>Primary Ability</b></td><td>Strength and Charisma</td></tr>
 					<tr><td><b>Hit Point Die</b></td><td>D10 per Paladin level</td></tr>
 					<tr><td><b>Saving Throw Proficiencies</b></td><td>Wisdom and Charisma</td></tr>
-					<tr><td><b>Skills Proficiencies</b></td><td><i>Choose 2:</i> Athletics, Insight, Intimidation, Medicine, Persuasion, or Religion</td></tr>
+					<tr><td><b>Skill Proficiencies</b></td><td><i>Choose 2:</i> Athletics, Insight, Intimidation, Medicine, Persuasion, or Religion</td></tr>
 					<tr><td><b>Weapon Proficiencies</b></td><td>Simple and Martial weapons</td></tr>
 					<tr><td><b>Armor Training</b></td><td>Light, Medium and Heavy armor and Shields</td></tr>
 					<tr><td><b>Starting Equipment</b></td><td><i>Choose A or B:</i> (A) Chain Mail, Shield, Longsword, 6 Javelins, Holy Symbol, Priest's Pack, and 9 GP; or (B) 150 GP</td></tr>
@@ -94,7 +86,6 @@
 		</description>
 		<sheet display="false"/>
 		<setters>
-			<set name="short">A Devout Warrior of Sacred Oaths</set>
 			<set name="hd">d10</set>
 		</setters>
 		<rules>
@@ -218,7 +209,7 @@
 			<p class="indent">Whenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Halberds and Flails.</p>
 		</description>
 		<sheet alt="Weapon Mastery">
-			<description>Whenever you finish a Long Rest, you can change one of the weapons you previously chosen for a different one.</description>
+			<description>Whenever you finish a Long Rest, you can change one of the weapons you previously chose for a different one.</description>
 		</sheet>
 		<rules>
 			<grant type="Grants" id="ID_INTERNAL_GRANTS_WEAPON_MASTERY_FEATURE" />
