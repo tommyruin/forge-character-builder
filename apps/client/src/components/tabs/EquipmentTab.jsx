@@ -12,8 +12,8 @@ import DescriptionPanel from "../DescriptionPanel";
 import Icon from "../Icon";
 import ListFilters from "../ListFilters";
 import { isMobileViewport } from "../../layoutBreakpoints";
-import SectionNav from "../SectionNav";
-import WorkspaceTabLayout, { WorkspaceBand } from "../WorkspaceTabLayout";
+import ListScope from "../ListScope";
+import WorkspaceTabLayout from "../WorkspaceTabLayout";
 import useMobileDescriptionNavigation from "../../hooks/useMobileDescriptionNavigation";
 import {
   InformationButton,
@@ -70,7 +70,7 @@ function categorySlug(value) {
 }
 
 export function normalizeEquipmentCategories(value) {
-  const usedKeys = new Set();
+  const usedKeys = new Set([ALL_EQUIPMENT.key]);
   return (Array.isArray(value) ? value : []).flatMap((raw) => {
     if (!raw || typeof raw !== "object") return [];
     const label = String(raw.label ?? raw.name ?? raw.key ?? raw.id ?? "").trim();
@@ -98,9 +98,6 @@ function equipLocationsFor(item) {
   return item.type === "Armor" ? ["armor"] : ["primary", "secondary"];
 }
 
-// EQUIPMENT tab: the catalog sub-tab browses content and adds items (toast + "×N owned"
-// badge confirm each add); the Inventory sub-tab is the single management surface,
-// so the catalog carries no inventory dock of its own.
 const escapeHtml = (text) =>
   String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -372,42 +369,52 @@ export default function EquipmentTab() {
     }
   };
 
-  // The band belongs to the tab, but the shell belongs to whichever view is
-  // showing: each view brings its own rail, and a rail has to be a child of the
-  // shell to be part of the band stack. Passing the band down keeps one shell
-  // per render rather than nesting a second layout inside the first.
-  const band = (
-    <WorkspaceBand>
-      <nav
-        className="fcb-secondary-tabs fcb-segmented-tabs"
-        aria-label="Equipment sections"
-      >
-        {[
-          ["catalog", "Equipment"],
-          [
-            "inventory",
-            physicalInventory
-              ? `Inventory (${physicalInventory.items.reduce((total, item) => total + item.amount, 0)})`
-              : "Inventory",
-          ],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            aria-current={subTab === key ? "page" : undefined}
-            className={`fcb-tab ${subTab === key ? "is-active" : ""}`}
-            onClick={() => {
-              setSubTab(key);
-              resetPrimaryScroll();
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-    </WorkspaceBand>
+  // Keep catalog filters and inventory actions in the panel they affect.
+  // The two views mount different panels, so restore focus on a view change.
+  const focusView = useRef(false);
+  const views = (
+    <nav className="fcb-equipment-views" aria-label="Equipment sections">
+      {[
+        ["catalog", "Browse"],
+        ["inventory", physicalInventory
+          ? `Inventory (${physicalInventory.items.reduce((total, item) => total + item.amount, 0)})`
+          : "Inventory"],
+      ].map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          className={`fcb-tab${subTab === key ? " is-active" : ""}`}
+          aria-current={subTab === key ? "page" : undefined}
+          disabled={key === "inventory" && !physicalInventory}
+          ref={(node) => {
+            if (node && subTab === key && focusView.current) {
+              focusView.current = false;
+              node.focus({ preventScroll: true });
+            }
+          }}
+          onClick={() => {
+            if (subTab === key) return;
+            focusView.current = true;
+            setSubTab(key);
+            resetPrimaryScroll();
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 
-  const notices = error ? <p className="fcb-alert mb-4">{error}</p> : null;
+  const notices = error && (
+    <p className="fcb-alert mb-4" role="alert">
+      {error}{" "}
+      {!physicalInventory && (
+        <button type="button" className="fcb-button" onClick={() => refreshInventory(true)}>
+          Retry inventory
+        </button>
+      )}
+    </p>
+  );
   const modals = (
     <>
       <ExtractEquipmentModal
@@ -453,10 +460,10 @@ export default function EquipmentTab() {
     </>
   );
 
-  if (subTab === "inventory") {
-    return physicalInventory ? (
+  if (subTab === "inventory" && physicalInventory) {
+    return (
       <Inventory
-        band={band}
+        views={views}
         notices={notices}
         modals={modals}
         inventory={physicalInventory}
@@ -516,11 +523,6 @@ export default function EquipmentTab() {
         }}
         onSetCoins={(coins) => mutate(() => api.characters.setCoins(id, coins))}
       />
-    ) : (
-      <WorkspaceTabLayout className="fcb-equipment-tab" bands={band}>
-        {notices}
-        {modals}
-      </WorkspaceTabLayout>
     );
   }
 
@@ -528,7 +530,7 @@ export default function EquipmentTab() {
     <Catalog
       catalog={catalog}
       setCatalog={setCatalog}
-      band={band}
+      views={views}
       notices={notices}
       modals={modals}
       busy={busy}
@@ -556,7 +558,7 @@ export function EquipmentCategoryError({ message, onRetry }) {
 }
 
 const PAGE_SIZE = 50;
-const ALL_EQUIPMENT = { key: "all-equipment", label: "All equipment", all: true };
+const ALL_EQUIPMENT = { key: "all-equipment", label: "All categories", all: true };
 
 // Keep filters and page when the player checks their inventory.
 const initialCatalog = {
@@ -573,7 +575,7 @@ const initialCatalog = {
 function Catalog({
   catalog,
   setCatalog,
-  band,
+  views,
   notices,
   modals,
   busy,
@@ -620,7 +622,12 @@ function Catalog({
     maxPriceGp: priceCeiling === "" ? undefined : Number(priceCeiling),
   }), [sort, equipmentKind, rarity, proficiency, priceCeiling]);
   const filterCount = [equipmentKind, rarity, proficiency, priceCeiling, sort !== "name"].filter(Boolean).length;
-  const clearFilters = () => setCatalog({ ...initialCatalog, categoryKey });
+  const clearFilters = () => {
+    setCatalog(initialCatalog);
+    setBaseError(null);
+    setBaseItem(null);
+    resetPrimaryScroll();
+  };
   const catalogHeader = useRef(null);
   // The magic item awaiting a base-weapon/armor choice, with its legal base options
   // preloaded (distinct from `inspected`, which only drives the description panel).
@@ -817,23 +824,58 @@ function Catalog({
     if (isMobileViewport()) catalogHeader.current?.scrollIntoView({ block: "start" });
   };
 
-  // Every return goes through the shell so the sub-tab bar stays put while the
-  // catalog is loading, failing or empty.
-  const shell = (children, props = {}) => (
+  // Keep the panel and its focused view button mounted through loading,
+  // retries and category refreshes. Inventory stays reachable on failure.
+  const shell = (body, details = null) => (
     <WorkspaceTabLayout
       className="fcb-equipment-tab"
-      bands={band}
-      {...props}
-      // Above the rail, not inside the content region: the content region is a
-      // grid, and a status line dropped into it becomes a cell.
+      shape="two-panel"
       lead={
         <>
           {notices}
-          {props.lead}
+          {categoryRefreshing && (
+            <p className="fcb-muted-copy" role="status" aria-live="polite">
+              Refreshing equipment…
+            </p>
+          )}
+          {categoryRefreshError && (
+            <p className="fcb-alert" role="alert">
+              Could not refresh equipment: {categoryRefreshError}{" "}
+              <button
+                type="button"
+                className="fcb-button"
+                onClick={() =>
+                  setCategoryRefreshAttempt((attempt) => attempt + 1)
+                }
+              >
+                Retry
+              </button>
+            </p>
+          )}
         </>
       }
     >
-      {children}
+      <div className="fcb-editor-primary fcb-equipment-primary min-w-0">
+        <section className="fcb-panel fcb-equipment-catalog">
+          <header className="fcb-equipment-header">
+            {views}
+            {onCustomItem && (
+              <button
+                type="button"
+                className="fcb-button fcb-equipment-custom-button fcb-add-action"
+                aria-label="Custom item"
+                onClick={onCustomItem}
+                title="Make an item of your own, starting from something in the book"
+              >
+                <Icon name="add" />
+                <span>Custom<span className="fcb-custom-item-suffix"> item</span></span>
+              </button>
+            )}
+          </header>
+          <div className="fcb-panel-body">{body}</div>
+        </section>
+      </div>
+      {details}
       {modals}
     </WorkspaceTabLayout>
   );
@@ -868,207 +910,136 @@ function Catalog({
 
   const preview = page?.items.find((item) => item.id === inspected)
     ?? (isMobileViewport() ? null : page?.items[0]);
-  const catalogOptions = {
-    lead: (
-        <>
-          {categoryRefreshing && (
-            <p className="fcb-muted-copy" role="status" aria-live="polite">
-              Refreshing equipment…
-            </p>
-          )}
-          {categoryRefreshError && (
-            <p className="fcb-alert" role="alert">
-              Could not refresh equipment: {categoryRefreshError}{" "}
-              <button
-                type="button"
-                className="fcb-button"
-                onClick={() =>
-                  setCategoryRefreshAttempt((attempt) => attempt + 1)
-                }
-              >
-                Retry
-              </button>
-            </p>
-          )}
-        </>
-      ),
-      // The rail in both its forms: the select replaces the pill strip on a
-      // narrow viewport, and the rule that hides the strip keys on the two
-      // being adjacent siblings.
-      rail: (
-        <>
-          <label className="fcb-mobile-category-select">
-            <span>Category</span>
-            <select
-              className="fcb-select"
-              aria-label="Equipment category"
-              value={categoryKey}
-              onChange={(event) => selectCategory(event.target.value)}
-            >
-              {categories.map((category) => (
-                <option key={category.key} value={category.key}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <SectionNav
-            ariaLabel="Equipment categories"
-            className="fcb-equipment-category-nav"
-            items={categories.map((cat) => ({
-              key: cat.key,
-              label: cat.label,
-            }))}
-            activeKey={categoryKey}
-            onSelect={selectCategory}
-          />
-        </>
-      ),
-    shape: "split",
-  };
 
   return shell(
     <>
-        <div className="fcb-editor-primary fcb-equipment-primary min-w-0">
-          <section className="fcb-panel fcb-equipment-catalog">
-            <div className="fcb-panel-body">
-              <div className="fcb-equipment-search" ref={catalogHeader} tabIndex={-1}>
-                <label className="fcb-library-search">
-                  <Icon name="search" />
-                  <input
-                    type="search"
-                    className="fcb-input"
-                    aria-label={activeCategory.all ? "Search all equipment" : "Search " + activeCategory.label}
-                    placeholder="Search…"
-                    value={search}
-                    onChange={(event) => setFilter({ search: event.target.value })}
-                  />
-                </label>
-                {onCustomItem && (
-                  <button
-                    type="button"
-                    className="fcb-button fcb-equipment-custom-button fcb-add-action"
-                    onClick={onCustomItem}
-                    title="Make an item of your own, starting from something in the book"
-                  >
-                    <Icon name="add" />
-                    Custom item
-                  </button>
-                )}
-              </div>
-              <ListFilters
-                summary={page ? <><strong>{page.total.toLocaleString()}</strong> {page.total === 1 ? "item" : "items"}</> : pageError ? null : "Loading…"}
-                count={filterCount}
-                hasSearch={Boolean(search)}
-                onClear={clearFilters}
-              >
-                <div className="fcb-equipment-filters">
-                  <label className="fcb-field-label">Type
-                    <select className="fcb-input block w-full" value={equipmentKind} onChange={event => setFilter({ equipmentKind: event.target.value })}>
-                      <option value="">All</option>
-                      {["Simple weapon", "Martial weapon", "Light armor", "Medium armor", "Heavy armor", "Shield", "Tools", "Musical Instruments"].map(value => <option key={value}>{value}</option>)}
-                    </select>
-                  </label>
-                  <label className="fcb-field-label">Rarity
-                    <select className="fcb-input block w-full" value={rarity} onChange={event => setFilter({ rarity: event.target.value })}>
-                      <option value="">All</option>
-                      {["Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact"].map(value => <option key={value}>{value}</option>)}
-                    </select>
-                  </label>
-                  <label className="fcb-field-label">Proficiency
-                    <select className="fcb-input block w-full" value={proficiency} onChange={event => setFilter({ proficiency: event.target.value })}>
-                      <option value="">All</option>
-                      <option value="proficient">Proficient</option>
-                      <option value="not-proficient">Not proficient</option>
-                    </select>
-                  </label>
-                  <ItemSortSelect value={sort} onChange={(sort) => setFilter({ sort })} />
-                  <label className="fcb-field-label">Max price (gp)
-                    <input type="number" min="0" step="0.01" className="fcb-input block w-full" placeholder="Any price" value={priceCeiling} onChange={event => setFilter({ priceCeiling: event.target.valueAsNumber < 0 ? "0" : event.target.value })} />
-                  </label>
-                </div>
-              </ListFilters>
-              {baseError && <p className="fcb-alert mb-3">{baseError}</p>}
-              <div
-                className="fcb-scroll-panel fcb-mobile-list-panel fcb-equipment-results"
-                ref={registerPrimaryScroll}
-              >
-                {pageError && (
-                  <div role="alert" className="fcb-alert">
-                    {pageError} <button className="fcb-button" onClick={() => setRetry((value) => value + 1)}>Retry</button>
-                  </div>
-                )}
-                {page?.items.length > 0 && (
-                  <EquipmentResults
-                    items={page.items}
-                    inspected={preview?.id}
-                    ownedCounts={ownedCounts}
-                    customItemIds={customItemIds}
-                    inspectItem={inspectItem}
-                    busy={busy}
-                    basePending={basePending}
-                    onAdd={(item) => needsBase ? addMagicItem(item) : onAdd(item, 1)}
-                  />
-                )}
-                {page?.total === 0 && (
-                  <p className="fcb-empty-copy p-3">No matching equipment.</p>
-                )}
-              </div>
-              {page && page.total > PAGE_SIZE && (
-                <div className="fcb-equipment-pager">
-                  <button
-                    disabled={skip === 0}
-                    onClick={() => goToPage(Math.max(0, skip - PAGE_SIZE))}
-                    className="fcb-button"
-                  >
-                    Previous
-                  </button>
-                  {skip + 1}-{Math.min(skip + PAGE_SIZE, page.total)} of {page.total}
-                  <button
-                    disabled={skip + PAGE_SIZE >= page.total}
-                    onClick={() => goToPage(skip + PAGE_SIZE)}
-                    className="fcb-button"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
+      <div className="fcb-equipment-search fcb-scoped-search" ref={catalogHeader} tabIndex={-1}>
+        <label className="fcb-library-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            className="fcb-input"
+            aria-label={activeCategory.all ? "Search all equipment" : "Search " + activeCategory.label}
+            placeholder="Search…"
+            value={search}
+            onChange={(event) => setFilter({ search: event.target.value })}
+          />
+        </label>
+        <ListScope
+          label="Equipment category"
+          items={categories}
+          value={categoryKey}
+          onChange={selectCategory}
+        />
+      </div>
+      <ListFilters
+        summary={page ? <><strong>{page.total.toLocaleString()}</strong> {page.total === 1 ? "item" : "items"}</> : pageError ? null : "Loading…"}
+        count={filterCount}
+        hasSearch={Boolean(search) || !activeCategory.all}
+        onClear={clearFilters}
+      >
+        <div className="fcb-equipment-filters">
+          <label className="fcb-field-label">Type
+            <select className="fcb-input block w-full" value={equipmentKind} onChange={event => setFilter({ equipmentKind: event.target.value })}>
+              <option value="">All</option>
+              {["Simple weapon", "Martial weapon", "Light armor", "Medium armor", "Heavy armor", "Shield", "Tools", "Musical Instruments"].map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <label className="fcb-field-label">Rarity
+            <select className="fcb-input block w-full" value={rarity} onChange={event => setFilter({ rarity: event.target.value })}>
+              <option value="">All</option>
+              {["Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact"].map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <label className="fcb-field-label">Proficiency
+            <select className="fcb-input block w-full" value={proficiency} onChange={event => setFilter({ proficiency: event.target.value })}>
+              <option value="">All</option>
+              <option value="proficient">Proficient</option>
+              <option value="not-proficient">Not proficient</option>
+            </select>
+          </label>
+          <ItemSortSelect value={sort} onChange={(sort) => setFilter({ sort })} />
+          <label className="fcb-field-label">Max price (gp)
+            <input type="number" min="0" step="0.01" className="fcb-input block w-full" placeholder="Any price" value={priceCeiling} onChange={event => setFilter({ priceCeiling: event.target.valueAsNumber < 0 ? "0" : event.target.value })} />
+          </label>
         </div>
-
-        {showBaseSelector ? (
-          <div className="fcb-equipment-details">
-            <BaseSelector
-              key={baseItem.id}
-              item={baseItem}
-              slot={baseSlot}
-              onCancel={() => setBaseItem(null)}
-              busy={busy}
-              onAdd={async (...args) => {
-                if (await onAdd(...args)) setBaseItem(null);
-              }}
-            />
-            <DescriptionPanel
-              {...descriptionPanelProps}
-              elementId={inspected}
-              placeholder={`Select a magic ${baseSlot ?? "item"}`}
-              returnLabel="Back to equipment"
-              detailsLabel="Equipment details"
-            />
+      </ListFilters>
+      {baseError && <p className="fcb-alert mb-3">{baseError}</p>}
+      <div
+        className="fcb-scroll-panel fcb-mobile-list-panel fcb-equipment-results"
+        ref={registerPrimaryScroll}
+      >
+        {pageError && (
+          <div role="alert" className="fcb-alert">
+            {pageError} <button className="fcb-button" onClick={() => setRetry((value) => value + 1)}>Retry</button>
           </div>
-        ) : (
-          <DescriptionPanel
-            {...descriptionPanelProps}
-            elementId={preview?.id}
-            hideEmptyOnMobile
-            placeholder="Equipment"
-            returnLabel="Back to equipment"
-            detailsLabel="Equipment details"
+        )}
+        {page?.items.length > 0 && (
+          <EquipmentResults
+            items={page.items}
+            inspected={preview?.id}
+            ownedCounts={ownedCounts}
+            customItemIds={customItemIds}
+            inspectItem={inspectItem}
+            busy={busy}
+            basePending={basePending}
+            onAdd={(item) => needsBase ? addMagicItem(item) : onAdd(item, 1)}
           />
         )}
+        {page?.total === 0 && (
+          <p className="fcb-empty-copy p-3">No matching equipment.</p>
+        )}
+      </div>
+      {page && page.total > PAGE_SIZE && (
+        <div className="fcb-equipment-pager">
+          <button
+            disabled={skip === 0}
+            onClick={() => goToPage(Math.max(0, skip - PAGE_SIZE))}
+            className="fcb-button"
+          >
+            Previous
+          </button>
+          {skip + 1}-{Math.min(skip + PAGE_SIZE, page.total)} of {page.total}
+          <button
+            disabled={skip + PAGE_SIZE >= page.total}
+            onClick={() => goToPage(skip + PAGE_SIZE)}
+            className="fcb-button"
+          >
+            Next
+          </button>
+        </div>
+      )}
     </>,
-    catalogOptions,
+    showBaseSelector ? (
+      <div className="fcb-equipment-details">
+        <BaseSelector
+          key={baseItem.id}
+          item={baseItem}
+          slot={baseSlot}
+          onCancel={() => setBaseItem(null)}
+          busy={busy}
+          onAdd={async (...args) => {
+            if (await onAdd(...args)) setBaseItem(null);
+          }}
+        />
+        <DescriptionPanel
+          {...descriptionPanelProps}
+          elementId={inspected}
+          placeholder={`Select a magic ${baseSlot ?? "item"}`}
+          returnLabel="Back to equipment"
+          detailsLabel="Equipment details"
+        />
+      </div>
+    ) : (
+      <DescriptionPanel
+        {...descriptionPanelProps}
+        elementId={preview?.id}
+        hideEmptyOnMobile
+        placeholder="Equipment"
+        returnLabel="Back to equipment"
+        detailsLabel="Equipment details"
+      />
+    ),
   );
 }
 
@@ -1230,7 +1201,7 @@ function BaseSelector({ item, slot, busy, onAdd, onCancel }) {
 }
 
 function Inventory({
-  band,
+  views,
   notices,
   modals,
   inventory,
@@ -1285,7 +1256,6 @@ function Inventory({
   return (
     <WorkspaceTabLayout
       className="fcb-equipment-tab"
-      bands={band}
       lead={notices}
       shape="two-panel"
     >
@@ -1293,20 +1263,15 @@ function Inventory({
           scrollbar is painted on the border box, so a rounded panel that
           scrolls itself loses the radius down its scrollbar edge. */}
       <section className="fcb-panel fcb-inventory-primary">
-        <header className="fcb-panel-header">
-          <div>
-            <h2 className="fcb-panel-title">Inventory</h2>
-            <div className="fcb-toolbar mt-2">
-              <span className="fcb-stat-pill">
-                Attuned{" "}
-                <strong>
-                  {inventory.attunedItemCount}/{inventory.maxAttunedItemCount}
-                </strong>
-              </span>
-              <span className="fcb-stat-pill">
-                Carried <strong>{inventory.equipmentWeight} lb</strong>
-              </span>
-            </div>
+        <header className="fcb-equipment-header">
+          {views}
+          <div className="fcb-toolbar">
+            <span className="fcb-stat-pill">
+              Attuned <strong>{inventory.attunedItemCount}/{inventory.maxAttunedItemCount}</strong>
+            </span>
+            <span className="fcb-stat-pill">
+              Carried <strong>{inventory.equipmentWeight} lb</strong>
+            </span>
           </div>
         </header>
         <div className="fcb-panel-body fcb-inventory-body">
@@ -1530,7 +1495,7 @@ function Inventory({
                 {visibleItems.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-[var(--fcb-text-faint)]">
-                      {query ? "No matching items." : "Add gear here or browse Equipment."}
+                      {query ? "No matching items." : "Add gear here or choose Browse to find items."}
                     </td>
                   </tr>
                 )}

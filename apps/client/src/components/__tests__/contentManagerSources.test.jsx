@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { $, buttonByText, click, mount, settle } from '../custom/__tests__/harness';
+import { $, $$, buttonByText, click, mount, option, settle } from '../custom/__tests__/harness';
 
 const h = vi.hoisted(() => {
   const store = {
@@ -71,6 +71,25 @@ beforeEach(() => {
 });
 
 describe('edition and type filters', () => {
+  const typeFilter = () => $('[data-testid="cm-type-filter"]');
+
+  it('lists common types once, followed by the remaining library types in order', async () => {
+    h.api.content.status.mockResolvedValueOnce({
+      elementCount: 9,
+      elementTypes: { Feat: 3, Class: 1, Spell: 2, Background: 2, Item: 1 },
+    });
+    h.api.content.elements.mockResolvedValueOnce({
+      items: [], total: 4, typeCounts: { Spell: 2, Feat: 1, Class: 1 },
+    });
+    await mount(createElement(ContentManager));
+    await settle();
+    expect($('[aria-label="Quick filters"]')).toBeNull();
+    await click(typeFilter());
+    expect($$('[role="option"]').map((row) => row.textContent)).toEqual([
+      'All types (4)', 'Spell (2)', 'Item (0)', 'Feat (1)', 'Background (0)', 'Class (1)',
+    ]);
+  });
+
   it('starts with every type, counts matches by edition and clears the filters together', async () => {
     const { elements } = h.api.content;
     await mount(createElement(ContentManager));
@@ -80,25 +99,30 @@ describe('edition and type filters', () => {
     await click($('input[name="library-edition"][value="2024"]'));
     await settle();
     expect(elements.mock.calls.at(-1)[0]).toMatchObject({ ruleset: '2024' });
-    expect($('.fcb-quick-types strong').textContent).toBe('1');
-    await click($('.fcb-quick-types button'));
+    await click(typeFilter());
+    expect(option('All types (1)').getAttribute('aria-selected')).toBe('true');
+    await click(option('Feat (1)'));
     await settle();
     expect(elements.mock.calls.at(-1)[0]).toMatchObject({ type: 'Feat', ruleset: '2024' });
+    expect(typeFilter().textContent).toContain('Feat');
     await click($('button[aria-label="Clear filters"]'));
     await settle();
     expect(elements.mock.calls.at(-1)[0]).toEqual({ skip: 0, take: 25 });
-    expect($('.fcb-quick-types button').getAttribute('aria-pressed')).toBe('false');
+    expect(typeFilter().textContent).toContain('All types');
   });
 
   it('ignores a late response after the library is replaced', async () => {
     let finish;
-    h.api.content.elements.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    h.api.content.elements
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce({ items: [], total: 2, typeCounts: { Feat: 2 } });
     const { root } = await mount(createElement(ContentManager, { libraryRevision: 0 }));
     await settle();
     await act(async () => root.render(createElement(ContentManager, { libraryRevision: 1 })));
     await settle();
     await act(async () => finish({ items: [], total: 1, typeCounts: { Feat: 1 } }));
-    expect($('.fcb-quick-types strong').textContent).toBe('3');
+    await click(typeFilter());
+    expect(option('Feat').textContent).toBe('Feat (2)');
   });
 });
 

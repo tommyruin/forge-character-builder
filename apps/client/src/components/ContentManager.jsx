@@ -48,11 +48,9 @@ const ACTIVE_IMPORT_STATUSES = new Set(['queued', 'running']);
 // Type-filter sentinel: browse every element type at once. The engine already
 // treats an omitted `type` as unfiltered, so this never reaches the wire.
 export const ALL_TYPES = '*';
-const QUICK_TYPES = [
-  ['Spell', 'Spells', 'spell'],
-  ['Item', 'Items', 'item'],
-  ['Feat', 'Feats', 'feat'],
-];
+// Keep common filters in reach even in a library with dozens of imported types.
+const TYPE_PRIORITY = new Map([['Spell', 0], ['Item', 1], ['Feat', 2]]);
+const typePriority = (type) => TYPE_PRIORITY.get(type) ?? TYPE_PRIORITY.size;
 const PAGE_SIZE = 25;
 
 export function contentSourceOption(source) {
@@ -1333,12 +1331,12 @@ export default function ContentManager({
 
   // The dropdown always lists every library type (so the current pick can't
   // vanish under a narrow source), but the counts follow the active scope.
-  const elementTypes = Object.entries(status?.elementTypes ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(
-    ([type, count]) => [
+  const elementTypes = Object.entries(status?.elementTypes ?? {})
+    .sort(([a], [b]) => typePriority(a) - typePriority(b) || a.localeCompare(b))
+    .map(([type, count]) => [
       type,
       scopedTypeCounts ? (scopedTypeCounts[type] ?? 0) : count,
-    ],
-  );
+    ]);
   const totalElementCount = elementTypes.reduce((sum, [, count]) => sum + count, 0).toLocaleString();
 
   return (
@@ -1432,27 +1430,6 @@ export default function ContentManager({
               </label>
             </div>
 
-            <div className="fcb-quick-types" role="group" aria-label="Quick filters">
-              {QUICK_TYPES.map(([type, label, icon]) => {
-                if (!Object.hasOwn(status?.elementTypes ?? {}, type)) return null;
-                const selected = effectiveBrowseType === type;
-                const count = page?.typeCounts?.[type] ?? 0;
-                return (
-                  <button
-                    key={type}
-                    data-kind={type}
-                    type="button"
-                    className="fcb-button"
-                    aria-pressed={selected}
-                    onClick={() => changeFilter(setBrowseType, selected ? ALL_TYPES : type)}
-                  >
-                    <Icon name={icon} />
-                    {label}
-                    <strong>{page?.typeCounts ? count.toLocaleString() : '…'}</strong>
-                  </button>
-                );
-              })}
-            </div>
             <div className="fcb-content-summary" ref={resultsRef} tabIndex={-1}>
               <span role="status">
                 {browseError ?? (page ? (

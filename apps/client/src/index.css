@@ -151,7 +151,7 @@
   --fcb-section-gap: var(--dmf-space-16);
   --fcb-mobile-nav-h: 72px;
   --fcb-play-rollbar-h: 3.25rem;
-  /* Height of a tab-local sub-tab bar (Equipment | Inventory, MANAGE sections). 0 by
+  /* Height of a tab-local sub-tab bar (e.g. Magic sections). 0 by
      default; .fcb-has-subtabs raises it so every sticky offset below the bar shifts
      down by the stuck bar's height. */
   --fcb-subtab-h: 0px;
@@ -1032,7 +1032,6 @@ button:disabled {
 }
 
 .fcb-mobile-workspace-nav,
-.fcb-mobile-category-select,
 .fcb-stat-pill-label--compact,
 .fcb-tab-label--compact {
   display: none;
@@ -1645,8 +1644,7 @@ button:disabled {
 }
 
 /* The sub-tab strip joins the sticky navigation stack: it rides right below the
-   workspace subbar (which itself sticks below the topbar), so Equipment | Inventory
-   stay reachable while scrolling. Its density and gutter match Build's section strip. */
+   workspace subbar (which itself sticks below the topbar). Its density and gutter match Build's section strip. */
 .fcb-subtab-bar {
   position: sticky;
   top: calc(var(--fcb-sticky-base) - 1px);
@@ -1950,7 +1948,7 @@ button:disabled {
     margin-top: 0;
   }
 
-  .fcb-equipment-search .fcb-add-action {
+  .fcb-equipment-header .fcb-add-action {
     min-height: 42px;
   }
 
@@ -2102,8 +2100,6 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-/* Magic's view body under the sub-tab bar; gains the builder-layout rail
-   whenever the active view has sections to navigate. */
 .fcb-manage-content > .fcb-manage-single-primary.fcb-manage-sources-primary {
   display: flex;
   min-height: 0;
@@ -4276,55 +4272,6 @@ button:disabled {
 .fcb-content-grid [data-kind="Item"] { --kind-ink: var(--fcb-item-ink); }
 .fcb-content-grid [data-kind="Feat"] { --kind-ink: var(--fcb-feat-ink); }
 
-.fcb-quick-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.fcb-quick-types .fcb-button {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-inline: 6px;
-  gap: 6px;
-  font-weight: 650;
-  color: var(--kind-ink);
-  background: color-mix(in srgb, var(--kind-ink) 10%, var(--fcb-well));
-  border-color: color-mix(in srgb, var(--kind-ink) 48%, var(--fcb-well));
-}
-
-.fcb-quick-types .fcb-button:hover,
-.fcb-quick-types .fcb-button[aria-pressed="true"] {
-  border-color: var(--kind-ink);
-  box-shadow: inset 0 -3px var(--kind-ink);
-  background: color-mix(in srgb, var(--kind-ink) 22%, var(--fcb-well));
-}
-
-.fcb-quick-types strong {
-  font-variant-numeric: tabular-nums;
-  font-size: 1.08em;
-  color: var(--fcb-text);
-}
-
-@container fcb-pane (max-width: 440px) {
-  .fcb-quick-types {
-    gap: 6px;
-  }
-
-  .fcb-quick-types .fcb-button {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 2px 4px;
-    padding: 5px 2px;
-    font-size: 0.8rem;
-  }
-
-  .fcb-quick-types strong {
-    grid-column: 1 / -1;
-  }
-}
-
 .fcb-content-summary {
   display: flex;
   min-height: 36px;
@@ -4880,33 +4827,6 @@ button:disabled {
      height, the items must keep their content size instead of distributing. */
   align-content: start;
   gap: 8px;
-}
-
-@container fcb-pane (min-width: 1081px) {
-  .fcb-equipment-category-nav {
-    min-height: 0;
-    max-height: calc(var(--fcb-sticky-avail) - 40px);
-    padding-right: 4px;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scrollbar-color: var(--fcb-border) transparent;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-  }
-}
-
-/* The Additional features rail shares the Manage primary column with the
-   sub-tab rail and the details pane, so its categories wrap as a chip strip
-   instead of claiming a column of their own. */
-.fcb-feature-category-nav {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.fcb-feature-category-nav .fcb-nav-item {
-  width: auto;
-  padding: 6px 10px;
 }
 
 .fcb-nav-item {
@@ -6328,8 +6248,7 @@ button:disabled {
 
   /* One edge under the whole stack rather than one per band — two hairlines
      put a line between the sub-tab bar and the rail, which reads as a gap.
-     A general sibling, not an adjacent one: Equipment carries its hidden
-     narrow-viewport category select between the two. */
+     The rail can follow status messages within the same stack. */
   .fcb-subtab-bar:has(~ .fcb-left-nav) {
     border-bottom-color: transparent;
   }
@@ -6451,6 +6370,17 @@ button:disabled {
   }
 }
 
+/* Compact spell rows replace the two metadata columns with one line.
+   Let long sources wrap so the edition at the end stays visible. */
+.fcb-spell-mobile-meta {
+  display: none;
+  flex-basis: 100%;
+  color: var(--fcb-text-muted);
+  font-size: var(--dmf-type-caption, 0.75rem);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* Split View can leave the Magic primary column narrower than the browser viewport.
    Reuse the mobile spell-row layout at that actual column width so the Prepared action
    stays inside the panel instead of being clipped by its overflow boundary. */
@@ -6512,6 +6442,10 @@ button:disabled {
     color: var(--fcb-text-faint);
     content: attr(data-label) ": ";
     font-weight: 700;
+  }
+
+  .fcb-spell-mobile-meta {
+    display: block;
   }
 
   [data-testid="spell-browser"]
@@ -7479,34 +7413,6 @@ button:disabled {
     text-transform: none;
   }
 
-  /* One row, not a stacked label over a field. Stacked, this stand-in was
-     taller than the pill strip it replaces, which would have spent vertical
-     room to solve a horizontal problem. */
-  .fcb-mobile-category-select {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: var(--fcb-band-gap);
-    color: var(--fcb-text-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-
-  .fcb-mobile-category-select > span {
-    flex: 0 0 auto;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .fcb-mobile-category-select > .fcb-select {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .fcb-mobile-category-select + .fcb-left-nav {
-    display: none;
-  }
-
   .fcb-rule-list {
     gap: var(--dmf-space-8);
   }
@@ -7658,6 +7564,10 @@ button:disabled {
     font-weight: 700;
   }
 
+  .fcb-spell-mobile-meta {
+    display: block;
+  }
+
   [data-testid="spell-browser"]
     .fcb-mobile-list-table
     td[data-label="School"],
@@ -7665,17 +7575,6 @@ button:disabled {
     .fcb-mobile-list-table
     td[data-label="Source"] {
     display: none;
-  }
-
-  .fcb-spell-mobile-meta {
-    display: block;
-    flex-basis: 100%;
-    overflow: hidden;
-    color: var(--fcb-text-faint);
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .fcb-magic-stack > * + * {
@@ -8756,23 +8655,10 @@ button:disabled {
 
 /* ---------- MAGIC tab: spell-level tabs, grey-out states, companion stat block ---------- */
 
-/* The level pills and, when there are no spell facts to sit opposite, the
-   pick count — one row rather than the count floating on its own above. */
-.fcb-spell-level-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .fcb-spell-level-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 12px;
-}
-
-/* The pills already carry the row's bottom margin. */
-.fcb-spell-level-row > .fcb-spell-browser-status {
   margin-bottom: 12px;
 }
 
@@ -8965,10 +8851,6 @@ button:disabled {
 
 .fcb-caster-summary > .fcb-stat-pill {
   flex: 0 0 auto;
-}
-
-.fcb-spell-mobile-meta {
-  display: none;
 }
 
 .fcb-spell-level-heading {
@@ -9215,23 +9097,118 @@ button:disabled {
   opacity: 0.6;
 }
 
-/* Desktop workspace overrides live last so the older document-layout rules above cannot
-   reintroduce sticky or nested vertical scroll owners. */
-/* The search band: the search box takes the width, the Custom item button sits beside it. */
-.fcb-equipment-search {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+/* Switching lists stays in the equipment panel. Filtering never adds a
+   section rail or takes another row from the description pane. */
+.fcb-equipment-catalog {
+  container-type: inline-size;
 }
 
-.fcb-equipment-search > .fcb-library-search {
-  flex: 1 1 auto;
+.fcb-equipment-header,
+.fcb-equipment-views {
+  display: flex;
+  align-items: stretch;
   min-width: 0;
 }
 
-.fcb-equipment-custom-button {
-  flex: 0 0 auto;
+.fcb-equipment-header {
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--dmf-space-8);
+  background: var(--fcb-heading-bg);
+  border-bottom: 1px solid var(--fcb-border-soft);
+}
+
+.fcb-equipment-views .fcb-tab {
+  min-height: 46px;
+  padding: 0 var(--fcb-panel-pad);
+  font: 600 1rem/1.2 var(--dmf-font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcb-equipment-views .fcb-tab.is-active {
+  background: linear-gradient(0deg, var(--fcb-selected-fill), transparent);
+}
+
+.fcb-equipment-header > .fcb-toolbar {
+  padding: var(--dmf-space-4) var(--fcb-panel-pad);
+}
+
+.fcb-equipment-header .fcb-equipment-custom-button {
+  margin-right: var(--dmf-space-8);
+  padding-inline: var(--dmf-space-8);
   white-space: nowrap;
+  color: var(--fcb-highlight);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+@container (max-width: 420px) {
+  .fcb-equipment-views .fcb-tab {
+    padding-inline: var(--dmf-space-8);
+    font-size: 0.875rem;
+  }
+
+  .fcb-equipment-header .fcb-equipment-custom-button {
+    font-size: 0.8125rem;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+
+.fcb-scoped-search,
+.fcb-scope-row {
+  display: flex;
+  align-items: center;
+  gap: var(--dmf-space-8);
+  margin-bottom: var(--dmf-space-8);
+}
+.fcb-scoped-search > .fcb-library-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fcb-list-scope {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.fcb-scoped-search > .fcb-list-scope {
+  flex: 0 0 min(52%, 14rem);
+  width: 0;
+  padding-inline: var(--dmf-space-8) var(--dmf-space-4);
+}
+
+@container (max-width: 350px) {
+  .fcb-equipment-header {
+    column-gap: var(--dmf-space-4);
+  }
+
+  .fcb-equipment-views .fcb-tab {
+    font-size: 0.8125rem;
+  }
+
+  .fcb-custom-item-suffix {
+    display: none;
+  }
+}
+
+.fcb-scope-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.fcb-scope-row .fcb-list-scope {
+  flex: 1 1 12rem;
+}
+.fcb-single-scope {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fcb-panel-header .fcb-list-scope {
+  flex: 0 1 12rem;
 }
 
 /* The quick "Add a simple item" line above the inventory table. */
@@ -9400,13 +9377,13 @@ button:disabled {
     padding-inline: 7px;
   }
 
-  .fcb-equipment-search .fcb-add-action {
+  .fcb-equipment-header .fcb-add-action {
     gap: 3px;
     padding: 4px;
     border-color: transparent;
   }
 
-  .fcb-equipment-search input.fcb-input,
+  .fcb-scoped-search input.fcb-input,
   .fcb-inventory-tools input.fcb-input {
     font-size: var(--dmf-type-control, 14px);
     padding-right: 4px;
@@ -10325,17 +10302,14 @@ button:disabled {
   }
 
   .fcb-build-tab .fcb-builder-layout,
-  .fcb-equipment-tab .fcb-builder-layout,
   .fcb-build-tab .fcb-builder-grid,
-  .fcb-equipment-tab .fcb-builder-grid,
   .fcb-magic-layout .fcb-two-panel-grid,
   .fcb-manage-layout .fcb-two-panel-grid {
     height: 100%;
     align-items: stretch;
   }
 
-  .fcb-build-tab .fcb-builder-grid > .fcb-panel,
-  .fcb-equipment-tab .fcb-builder-grid > .fcb-editor-primary {
+  .fcb-build-tab .fcb-builder-grid > .fcb-panel {
     min-height: 0;
   }
 
@@ -10406,7 +10380,7 @@ button:disabled {
   /* Additional features follows the inventory model: the Manage wrapper stops
      scrolling and clips, the grid takes its height, the panel clips to its
      radius, and only the feature list inside the body scrolls — so the search
-     and the category tabs stay at the top while the list moves under them. */
+     and the category filter stay at the top while the list moves under them. */
   .fcb-manage-content > .fcb-manage-single-primary.fcb-manage-features-primary {
     display: flex;
     min-height: 0;
@@ -10478,10 +10452,6 @@ button:disabled {
   .fcb-equipment-search {
     position: static;
     flex: 0 0 auto;
-    margin: -16px -16px 12px;
-    padding: 16px;
-    border-bottom: 1px solid var(--fcb-border-soft);
-    background: var(--fcb-surface);
   }
 
   .fcb-equipment-search .fcb-input {
@@ -10504,11 +10474,6 @@ button:disabled {
     top: 0;
   }
 
-  .fcb-equipment-category-nav {
-    position: static;
-    top: auto;
-    overflow-x: visible;
-  }
 
   /* The rail, in every tab that has one. This was a list of three tab names,
      which is why adding a fourth rail meant remembering to extend it. */
@@ -10526,23 +10491,8 @@ button:disabled {
     overflow-y: hidden;
   }
 
-  /* A rail is a column of entries the content decides the length of, so any
-     of them can outgrow the pane: Equipment publishes seventeen categories
-     from the SRD alone, and a full caster's Magic rail reaches ten. Left to
-     grow, the rail spills past the pane, which clips it — and neither the
-     rail nor the pane scrolls, so those entries cannot be reached at all.
-     Capping it at the row and scrolling is stated for the rail in general,
-     not for the one tab that hit it first, which is the same reason the rule
-     above no longer names tabs. `overflow-y: auto` shows nothing until there
-     is something to scroll, so a rail that fits is unchanged; `min-height: 0`
-     is what lets the rail take the row's height instead of its content's.
-     Only in a wide pane: collapsed, the rail is a horizontal strip that
-     scrolls on the other axis, which the block below owns.
-
-     No `scrollbar-gutter: stable` here, unlike the pane scrollers: a gutter is
-     reserved whenever the box can scroll, and most rails never do, so on a
-     platform with classic scrollbars every rail would give up the width
-     permanently for a scrollbar only Equipment shows. */
+  /* Long section lists scroll within the sidebar. Narrow panes use
+     horizontal strips instead, without a reserved scrollbar gutter. */
   @container fcb-pane (min-width: 1081px) {
     .fcb-builder-layout > .fcb-left-nav {
       min-height: 0;
@@ -10629,13 +10579,11 @@ button:disabled {
       margin-bottom: 0;
     }
 
-    /* I3: every content region a tab can put under its band stack, including
-       the two-panel grid Equipment/Inventory hangs directly off the tab root
-       — the case that had no offset at all. */
+    /* Tabs without a band already take this gap as shell padding. */
     .fcb-builder-layout > .fcb-builder-grid,
     .fcb-builder-layout > .fcb-two-panel-grid,
     .fcb-builder-layout > .fcb-manage-content,
-    .fcb-workspace-tab > .fcb-two-panel-grid {
+    .fcb-workspace-tab.fcb-has-subtabs > .fcb-two-panel-grid {
       margin-top: var(--fcb-band-gap);
     }
 
@@ -10750,8 +10698,9 @@ button:disabled {
     display: block;
   }
 
+  /* Let the document scroll while clipping the header to the panel corners. */
   .fcb-equipment-catalog {
-    overflow: visible;
+    overflow: clip;
   }
 
   .fcb-equipment-search {
@@ -10834,14 +10783,6 @@ html.fcb-busy-cursor * {
 
 .fcb-success-note {
   color: var(--fcb-success-text);
-}
-
-/* Pushes the pick count to the far end of the spell browser's facts row. */
-.fcb-spell-browser-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
 }
 
 /* A one-pixel, non-interactive status anchor for automated browser checks. */

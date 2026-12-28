@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ADJUSTMENT_CATEGORIES } from '@forge-cb/engine';
 import {
   ACTIVE_KEY,
+  ALL_FEATURES_KEY,
   FeatureList,
   UploadedFeaturesHint,
   featureCategories,
@@ -102,15 +103,24 @@ describe('Additional features sub-tab', () => {
 });
 
 describe('feature categories', () => {
-  it('lists Active first, then each category present with its count', () => {
+  it('starts with all features and includes active and category counts', () => {
     expect(featureCategories(ROWS).map((entry) => entry.key)).toEqual([
+      ALL_FEATURES_KEY,
       ACTIVE_KEY,
       'Supernatural Gifts',
       'Additional Feature',
       'Additional Proficiency',
     ]);
-    expect(featureCategories(ROWS)[0].label).toBe('Active (2)');
-    expect(featureCategories(ROWS)[1].label).toBe('Supernatural Gifts (1)');
+    expect(featureCategories(ROWS)[0].label).toBe('All features (3)');
+    expect(featureCategories(ROWS)[1].label).toBe('Active (2)');
+    expect(featureCategories(ROWS)[2].label).toBe('Supernatural Gifts (1)');
+  });
+
+  it('opens on available features without an empty Active filter or a duplicate category', () => {
+    const choices = featureCategories([OFFERED]);
+    expect(choices).toHaveLength(1);
+    expect(filterFeatures([OFFERED], choices[0].key, '')).toEqual([OFFERED]);
+    expect(filterFeatures(ROWS, ALL_FEATURES_KEY, 'silver')).toEqual([OFFERED]);
   });
 });
 
@@ -162,9 +172,9 @@ describe('feature cards', () => {
   it('shows the empty copy the caller supplies when nothing matches', () => {
     const markup = renderList({
       features: [],
-      emptyCopy: 'Nothing active yet.',
+      emptyCopy: 'No features available.',
     });
-    expect(markup).toContain('Nothing active yet.');
+    expect(markup).toContain('No features available.');
   });
 });
 
@@ -200,13 +210,13 @@ describe('which uploaded items show here', () => {
     ).not.toContain(route);
   });
 
-  it('shows the hint under the empty Active view, and only there', () => {
+  it('explains imports when there are no features, and hides the hint for filtered results', () => {
     const hint = createElement(UploadedFeaturesHint, {
       offersCustomFeature: true,
     });
     const empty = renderList({
       features: [],
-      emptyCopy: 'Nothing active yet.',
+      emptyCopy: 'No features available.',
       emptyHint: hint,
     });
     expect(empty).toContain('data-testid="additional-features-hint"');
@@ -214,7 +224,7 @@ describe('which uploaded items show here', () => {
       'additional-features-hint',
     );
     expect(panelSource).toMatch(
-      /nothingActive \? \(\s*<UploadedFeaturesHint/,
+      /rows\.length === 0 \? \(\s*<UploadedFeaturesHint/,
     );
   });
 });

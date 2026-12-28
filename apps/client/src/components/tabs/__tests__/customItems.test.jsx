@@ -182,7 +182,7 @@ describe("the catalog", () => {
     expect(content.elements.mock.lastCall[0].skip).toBe(50);
     expect(byLabel("Add Test staff")).not.toBeNull();
     await act(async () => byText("Inventory (0)").click());
-    await act(async () => byText("Equipment").click());
+    await act(async () => byText("Browse").click());
     expect(byLabel("Search all equipment").value).toBe("Test");
     expect(byLabel("Add Test staff")).not.toBeNull();
     await act(async () => byText("Filters").click());
@@ -193,6 +193,36 @@ describe("the catalog", () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     expect(byLabel("Search all equipment").value).toBe("");
     expect(byLabel("Add Test wand")).not.toBeNull();
+  });
+
+  it("keeps the category beside search across inventory visits and clears it with the other filters", async () => {
+    characters.inventory.mockResolvedValue(inventoryWith([]));
+    content.elements.mockResolvedValue({ items: [{ id: "bow", name: "Shortbow" }], total: 51 });
+    await render();
+    expect(byLabel("Equipment categories")).toBeNull();
+    expect(byText("Browse").getAttribute("aria-current")).toBe("page");
+    await act(async () => byText("Next").click());
+    const picker = byLabel("Equipment category");
+    expect([...picker.options].map((item) => item.textContent)).toEqual(["All categories", "Weapons"]);
+    expect(picker.closest(".fcb-equipment-search").contains(byLabel("Search all equipment"))).toBe(true);
+    await act(async () => {
+      picker.value = "weapons";
+      picker.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+    expect(content.elements.mock.lastCall[0]).toMatchObject({ type: "Weapon", skip: 0 });
+    expect(byLabel("Search Weapons")).not.toBeNull();
+    await act(async () => byText("Inventory (0)").click());
+    expect(byText("Inventory (0)").getAttribute("aria-current")).toBe("page");
+    expect(document.activeElement).toBe(byText("Inventory (0)"));
+    expect(byLabel("Equipment category")).toBeNull();
+    await act(async () => byText("Browse").click());
+    expect(document.activeElement).toBe(byText("Browse"));
+    expect(byLabel("Equipment category").value).toBe("weapons");
+    expect(content.elements.mock.lastCall[0].type).toBe("Weapon");
+    await act(async () => byLabel("Clear filters").click());
+    expect(byLabel("Equipment category").value).toBe("all-equipment");
+    expect(content.elements.mock.lastCall[0]).toMatchObject({ equipmentOnly: true, skip: 0 });
+    expect(content.elements.mock.lastCall[0].type).toBeUndefined();
   });
 
   it("ignores a late page and can retry the current request after an error", async () => {
@@ -210,10 +240,10 @@ describe("the catalog", () => {
     expect(byLabel("Add Old item")).toBeNull();
   });
 
-  it("has a Custom item button in the search band that opens the custom item dialog", async () => {
+  it("opens the custom item dialog from the catalog header", async () => {
     await render();
-    const band = document.querySelector(".fcb-equipment-search");
-    const button = [...band.querySelectorAll("button")].find((entry) => entry.textContent.includes("Custom item"));
+    const header = document.querySelector(".fcb-equipment-header");
+    const button = [...header.querySelectorAll("button")].find((entry) => entry.textContent.includes("Custom item"));
     expect(button).toBeDefined();
     await act(async () => button.click());
     expect(document.querySelector('[role="dialog"]').getAttribute("aria-label")).toBe("Custom item");

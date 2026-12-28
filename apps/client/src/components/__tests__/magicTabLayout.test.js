@@ -58,8 +58,7 @@ describe('MagicTab compact layout', () => {
       "caster.requiresPreparation ? 'Prepare' : 'Known'",
     );
     expect(chooseView).toContain('data-testid="choose-spells-view"');
-    // The rail selects the rule and the panel renders its browser directly —
-    // no accordion card, no group nesting.
+    // The selected rule opens its browser directly in the same panel.
     expect(chooseView).toContain('ruleGroups.find');
     expect(chooseView).toContain('<SpellBrowser');
     expect(source).not.toContain('fcb-rule-trigger');
@@ -69,14 +68,9 @@ describe('MagicTab compact layout', () => {
     expect(casterView).toContain("'Prepared spells'");
     expect(casterView).toContain("'Known spells'");
     expect(casterView).not.toContain('<SpellBrowser');
-    // The rail names the choice and the level it unlocks at, so the panel
-    // repeats neither; only the pick count and the grant action sit above the
-    // spells they apply to.
-    expect(source).toContain('`level ${rule.requiredLevel}`');
+    expect(chooseView).toContain('label="Spell choice"');
     expect(chooseView).not.toContain('fcb-panel-header');
-    // The pick count rides the browser's own facts row instead.
-    expect(chooseView).toContain('status={');
-    expect(browserSource).toContain('fcb-spell-browser-status');
+    expect(casterView).toContain('label="Spell level"');
     expect(source).not.toContain('activeCasterRules');
     expect(source).not.toContain("activeTab === 'other'");
     expect(source).not.toContain('aria-controls={`magic-panel-${t.key}`}');
@@ -86,10 +80,9 @@ describe('MagicTab compact layout', () => {
     const summaryStart = source.indexOf('className="fcb-caster-summary"');
     const summaryEnd = source.indexOf('</div>', summaryStart);
     const summary = source.slice(summaryStart, summaryEnd);
-    const chooseBrowser = source.indexOf('<SpellBrowser');
     const chooseHeader = source.slice(
-      chooseBrowser,
-      source.indexOf('/>', chooseBrowser),
+      source.indexOf('data-testid="choose-spells-view"'),
+      source.indexOf('<SpellBrowser'),
     );
     const casterHeading = source.indexOf("'Prepared spells'");
     const casterHeaderStart = source.lastIndexOf('<header', casterHeading);
@@ -112,62 +105,23 @@ describe('MagicTab compact layout', () => {
     const summaryUsage = source.indexOf(
       '<CasterSummary caster={summaryCaster} />',
     );
-    const barStart = source.indexOf('fcb-subtab-bar fcb-magic-subbar');
+    const barStart = source.indexOf('<WorkspaceBand className="fcb-magic-subbar"');
+    expect(barStart).toBeGreaterThan(-1);
     expect(summaryUsage).toBeGreaterThan(barStart);
     expect(summary).not.toContain('addSpellAction');
     expect(summary).not.toContain('Add a spell');
     expect(chooseHeader).toContain(
-      'liveCasters.length === 0 ? addSpellAction() : null',
+      'liveCasters.length === 0 && addSpellAction()',
     );
     expect(casterHeader).toContain('addSpellAction()');
     expect(emptyHeader).toContain('addSpellAction()');
   });
 
-  it('navigates Magic through top view tabs and the shared section rail', () => {
-    // Equipment's hybrid: views as a segmented top bar, in-view sections
-    // (spell choices, spell levels) on the shared builder-layout rail.
-    expect(source).toContain(
-      'fcb-secondary-tabs fcb-segmented-tabs fcb-magic-tabs',
-    );
-    expect(source).toContain('<SectionNav');
-    // The rail goes through the shell's slot, which derives the layout class;
-    // a private wrapper around the rail is what would make rules written
-    // against the tab root skip Magic.
-    expect(source).toContain('<WorkspaceTabLayout');
-    // The rail slot holds both forms of the rail, in this order: the
-    // phone-width select first, then the strip it replaces. The CSS that hides
-    // the strip keys on the two being adjacent siblings, so the order is load
-    // bearing, not cosmetic.
-    expect(source).toMatch(
-      /rail=\{[\s\S]{0,400}fcb-mobile-category-select[\s\S]{0,600}<SectionNav/,
-    );
-    expect(source).not.toContain('fcb-magic-content');
-    expect(source).not.toContain('fcb-builder-layout');
-    // Spell levels moved from their own pill row onto the shared rail.
-    expect(source).not.toContain('fcb-caster-level-tabs');
-    expect(cssSource).not.toMatch(/\.fcb-caster-level-tabs/);
-  });
-
-  it('never leaves the pick count alone on a row of its own', () => {
-    // The count sits opposite the spell facts when there are any (the max
-    // spell level pill). With none, that row holds nothing but the count, so
-    // it would float above the level pills instead of beside them.
-    expect(browserSource).toContain('hasSpellFacts');
-    expect(browserSource).toMatch(
-      /hasSpellFacts\s*&&[\s\S]{0,400}fcb-spell-browser-status/,
-    );
-    // Window widened past the pills' own markup, which now also carries the
-    // locked-level count that stands in for the locked pills on a phone. The
-    // assertion is still that the status rides this row rather than its own.
-    expect(browserSource).toMatch(
-      /fcb-spell-level-row[\s\S]{0,600}fcb-spell-level-tabs[\s\S]{0,1200}!hasSpellFacts\s*&&[\s\S]{0,200}fcb-spell-browser-status/,
-    );
-    expect(cssSource).toMatch(
-      /\.fcb-spell-level-row\s*\{[^}]*display:\s*flex;/s,
-    );
-  });
-
-  it('renders one spell-pick count in the rule header', () => {
+  it('keeps spell choice progress in the picker or beside a single choice', () => {
+    expect(source).toContain('`${used} of ${rule.selectionCount}`');
+    expect(source).toContain('`level ${rule.requiredLevel}`');
+    expect(source).toContain('ruleGroups.length > 1 ? group.label : null');
+    expect(source).toMatch(/chooseNavItems\.length === 1 && \([\s\S]{0,250}spell-picks-available/);
     expect(source).toContain('data-testid="spell-picks-available"');
     expect(source).toContain('{used} of {rule.selectionCount} selected');
     expect(source).not.toContain('to pick');

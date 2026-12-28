@@ -17,7 +17,7 @@ const desktop = css.slice(
 );
 
 // Manage › Additional features follows the item pane: on a wide window the
-// header, the search and the category tabs stay put and only the feature list
+// header, the search and the category picker stay put and only the feature list
 // scrolls, inside a panel that keeps clipping to its rounded corners. A narrow
 // window keeps the ordinary page scroll, so none of this leaves the desktop
 // block.
@@ -73,11 +73,13 @@ describe('additional features scrolling', () => {
     );
   });
 
-  it('keeps the search and the tabs outside the scroll region, with the list inside it', () => {
+  it('keeps search and the category picker outside the scroll region, with the list inside it', () => {
     const scrollAt = panel.indexOf('className="fcb-additional-features-scroll');
     expect(scrollAt).toBeGreaterThan(-1);
-    expect(panel.indexOf('type="search"')).toBeLessThan(scrollAt);
-    expect(panel.indexOf('className="fcb-feature-category-nav"')).toBeLessThan(scrollAt);
+    for (const control of ['type="search"', 'label="Feature category"']) {
+      expect(panel.indexOf(control)).toBeGreaterThan(-1);
+      expect(panel.indexOf(control)).toBeLessThan(scrollAt);
+    }
     expect(panel.indexOf('<FeatureList', scrollAt)).toBeGreaterThan(scrollAt);
     expect(panel.indexOf('Loading features…', scrollAt)).toBeGreaterThan(scrollAt);
   });

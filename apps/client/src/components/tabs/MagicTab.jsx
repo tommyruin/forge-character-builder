@@ -3,7 +3,7 @@ import { api, MAGIC_RULE_TYPES } from '../../api';
 import { useWorkspace } from '../WorkspaceContext';
 import DescriptionPanel from '../DescriptionPanel';
 import Modal from '../Modal';
-import SectionNav from '../SectionNav';
+import ListScope from '../ListScope';
 import WorkspaceTabLayout, { WorkspaceBand } from '../WorkspaceTabLayout';
 import Icon from '../Icon';
 import useMobileDescriptionNavigation from '../../hooks/useMobileDescriptionNavigation';
@@ -212,8 +212,7 @@ export default function MagicTab() {
       ? 'choose'
       : null;
   });
-  // undefined = auto-open the default rule; null = user closed them all.
-  const [openRule, setOpenRule] = useState(undefined);
+  const [openRule, setOpenRule] = useState();
   const [preparePopup, setPreparePopup] = useState(null); // { caster, spell, kind }
   const [addSpellOpen, setAddSpellOpen] = useState(false);
   // The spell form (null when closed): `entry` edits a saved spell, `initialDraft` starts a new
@@ -221,7 +220,7 @@ export default function MagicTab() {
   const [spellDialog, setSpellDialog] = useState(null);
   const [aliasDialog, setAliasDialog] = useState(null);
   const [missingSpells, setMissingSpells] = useState([]);
-  const [spellLevelTab, setSpellLevelTab] = useState(null); // active spell-level tab in the caster list
+  const [spellLevelTab, setSpellLevelTab] = useState(null);
   const [libraryRefreshing, setLibraryRefreshing] = useState(false);
   const [libraryRefreshError, setLibraryRefreshError] = useState(null);
   const [libraryRefreshAttempt, setLibraryRefreshAttempt] = useState(0);
@@ -471,12 +470,9 @@ export default function MagicTab() {
     spellRules.find(
       (r) => r.selectedElementIds.filter(Boolean).length < r.selectionCount,
     ) ?? spellRules[0];
-  const activeRule =
-    openRule === null
-      ? null
-      : openRule && spellRules.some((r) => r.identifier === openRule)
-        ? openRule
-        : defaultRule?.identifier;
+  const activeRule = spellRules.some((rule) => rule.identifier === openRule)
+    ? openRule
+    : defaultRule?.identifier;
 
   const togglePrepared = async (caster, spell) => {
     if (spell.level === 0) {
@@ -566,22 +562,25 @@ export default function MagicTab() {
       </button>
     ) : null;
 
-  const casterLevels = (caster) =>
-    [...new Set(caster.knownSpells.map((s) => s.level))].sort((a, b) => a - b);
+  // Count each level once. Switching casters keeps the chosen level if
+  // available, and otherwise opens the lowest level with spells.
+  const levelCounts = new Map();
+  for (const spell of activeCaster?.knownSpells ?? []) {
+    levelCounts.set(spell.level, (levelCounts.get(spell.level) ?? 0) + 1);
+  }
+  const levels = [...levelCounts.keys()].sort((a, b) => a - b);
+  const activeSpellLevel = levelCounts.has(spellLevelTab) ? spellLevelTab : levels[0];
+  const levelOptions = levels.map((level) => {
+    const count = levelCounts.get(level);
+    return {
+      key: `level-${level}`,
+      label: spellLevelLabel(level),
+      detail: `${count} ${count === 1 ? 'spell' : 'spells'}`,
+    };
+  });
 
-  // Active spell-level tab for a caster's spell list: the user's pick when that level still
-  // exists for this caster, else the lowest level present (so switching casters never lands
-  // on an empty tab).
-  const activeSpellLevel = (caster) => {
-    const levels = casterLevels(caster);
-    return spellLevelTab != null && levels.includes(spellLevelTab)
-      ? spellLevelTab
-      : (levels[0] ?? 0);
-  };
-
-  // The left rail navigates within the active view, mirroring Equipment's
-  // category rail: spell-choice rules on Choose spells, spell levels on a
-  // caster's list. Views without rail entries render a single column.
+  // Imported rules often share a name. Keep progress, level and source in
+  // the option so a player can distinguish them at every pane width.
   const chooseNavItems =
     activeTab === 'choose'
       ? ruleGroups.flatMap((group) =>
@@ -598,114 +597,58 @@ export default function MagicTab() {
               key: rule.identifier,
               label: rule.name || 'Spell choice',
               detail,
-              badge: !rule.isOptional && used < rule.selectionCount && (
-                <span className="fcb-tab-dot" />
-              ),
             };
           }),
         )
       : [];
-  const casterNavItems = activeCaster
-    ? casterLevels(activeCaster).map((level) => ({
-        key: `level-${level}`,
-        label: spellLevelLabel(level),
-        detail: `${
-          activeCaster.knownSpells.filter((s) => s.level === level).length
-        } spells`,
-      }))
-    : [];
-  const sectionItems =
-    activeTab === 'choose' ? chooseNavItems : casterNavItems;
-  const selectSection = (key) => {
-    if (activeTab === 'choose') {
-      setOpenRule(key);
-      resetPrimaryScroll();
-      return;
-    }
+  const chooseRule = (key) => {
+    setOpenRule(key);
+    dismissMobileDescription();
+    resetPrimaryScroll();
+  };
+  const chooseLevel = (key) => {
     const level = Number(key.slice('level-'.length));
     setSpellLevelTab(level);
   };
-  const sectionLabel = activeTab === 'choose' ? 'Spell choice' : 'Spell level';
-  // The collapsed rail hides each item's detail line, and a caster's spell
-  // rules are all named for the class --- eight entries reading "Spellbook
-  // (Wizard)" with nothing to tell them apart. The phone-width select keeps
-  // the detail, which is where the level lives.
-  const sectionOptionLabel = (item) =>
-    item.detail ? `${item.label} — ${item.detail}` : item.label;
   const summaryCaster = activeCaster ?? liveCasters[0];
-  const sectionActiveKey =
-    activeTab === 'choose'
-      ? activeRule
-      : activeCaster
-        ? `level-${activeSpellLevel(activeCaster)}`
-        : undefined;
 
   return (
     <WorkspaceTabLayout
       className="fcb-magic-layout"
       bands={
-        tabs.length > 0 ? (
+        tabs.length > 1 || summaryCaster ? (
           <WorkspaceBand className="fcb-magic-subbar">
-            <nav
-              className="fcb-secondary-tabs fcb-segmented-tabs fcb-magic-tabs"
-              aria-label="Magic sections"
-            >
-              {tabs.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  aria-label={t.ariaLabel}
-                  aria-current={activeTab === t.key ? 'page' : undefined}
-                  className={`fcb-tab ${activeTab === t.key ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setSubTab(t.key);
-                    dismissMobileDescription();
-                    resetPrimaryScroll();
-                  }}
-                >
-                  <span className="fcb-tab-label--full">{t.label}</span>
-                  <span className="fcb-tab-label--compact" aria-hidden="true">
-                    {t.compactLabel ?? t.label}
-                  </span>
-                </button>
-              ))}
-            </nav>
+            {tabs.length > 1 && (
+              <nav
+                className="fcb-secondary-tabs fcb-segmented-tabs fcb-magic-tabs"
+                aria-label="Magic sections"
+              >
+                {tabs.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-label={t.ariaLabel}
+                    aria-current={activeTab === t.key ? 'page' : undefined}
+                    className={`fcb-tab ${activeTab === t.key ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setSubTab(t.key);
+                      dismissMobileDescription();
+                      resetPrimaryScroll();
+                    }}
+                  >
+                    <span className="fcb-tab-label--full">{t.label}</span>
+                    <span className="fcb-tab-label--compact" aria-hidden="true">
+                      {t.compactLabel ?? t.label}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            )}
             {/* The caster summary stays pinned top-right, directly under the
                 character stat pills in the workspace bar. Views without their
                 own caster (Choose spells) show the first caster's numbers. */}
             {summaryCaster && <CasterSummary caster={summaryCaster} />}
           </WorkspaceBand>
-        ) : null
-      }
-      rail={
-        sectionItems.length > 0 ? (
-          <>
-            {/* The rail in both its forms, as Equipment does it: the select
-                replaces the pill strip on a narrow viewport, and the rule that
-                hides the strip keys on the two being adjacent siblings. */}
-            <label className="fcb-mobile-category-select">
-              <span>{sectionLabel}</span>
-              <select
-                className="fcb-select"
-                value={sectionActiveKey ?? ''}
-                onChange={(event) => selectSection(event.target.value)}
-              >
-                {sectionItems.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {sectionOptionLabel(item)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <SectionNav
-              ariaLabel={
-                activeTab === 'choose' ? 'Spell choices' : 'Spell levels'
-              }
-              items={sectionItems}
-              activeKey={sectionActiveKey}
-              onSelect={selectSection}
-            />
-          </>
         ) : null
       }
     >
@@ -810,8 +753,6 @@ export default function MagicTab() {
           )}
 
           {activeTab === 'choose' && (() => {
-            // The rail owns rule selection, so the panel renders the active
-            // rule's browser directly — no group heading or accordion card.
             const group = ruleGroups.find((g) =>
               g.rules.some((r) => r.identifier === activeRule),
             );
@@ -826,35 +767,37 @@ export default function MagicTab() {
                 className="fcb-panel fcb-magic-choices"
                 data-testid="choose-spells-view"
               >
-                {/* No heading: the rail already names the choice and the level
-                    it unlocks at. Only the pick count and the grant action
-                    belong here, above the spells they apply to. */}
                 <div className="fcb-panel-body">
                   {rule ? (
-                    <SpellBrowser
-                      rule={rule}
-                      onInspect={inspectSpell}
-                      onSpellDetails={setInspectedSpell}
-                      onLearned={() => refresh(true)}
-                      status={
-                        <span
-                          className={`fcb-status-badge ${
-                            used >= rule.selectionCount
-                              ? 'fcb-status-complete'
-                              : 'fcb-status-needed'
-                          }`}
-                          data-testid="spell-picks-available"
-                        >
-                          <strong>
+                    <>
+                      <div className="fcb-scope-row">
+                        <ListScope
+                          label="Spell choice"
+                          items={chooseNavItems}
+                          value={activeRule}
+                          onChange={chooseRule}
+                          showSingle
+                        />
+                        {chooseNavItems.length === 1 && (
+                          <span
+                            className={`fcb-status-badge ${used >= rule.selectionCount ? 'fcb-status-complete' : 'fcb-status-needed'}`}
+                            data-testid="spell-picks-available"
+                          >
                             {used} of {rule.selectionCount} selected
-                          </strong>
-                        </span>
-                      }
-                      action={liveCasters.length === 0 ? addSpellAction() : null}
-                    />
+                          </span>
+                        )}
+                        {liveCasters.length === 0 && addSpellAction()}
+                      </div>
+                      <SpellBrowser
+                        rule={rule}
+                        onInspect={inspectSpell}
+                        onSpellDetails={setInspectedSpell}
+                        onLearned={() => refresh(true)}
+                      />
+                    </>
                   ) : (
                     <p className="fcb-empty-copy">
-                      Pick a spell choice from the list to browse its spells.
+                      No spell choices available.
                     </p>
                   )}
                 </div>
@@ -886,6 +829,13 @@ export default function MagicTab() {
                       </p>
                     )}
                   </div>
+                  <ListScope
+                    label="Spell level"
+                    items={levelOptions}
+                    value={`level-${activeSpellLevel}`}
+                    onChange={chooseLevel}
+                    showSingle
+                  />
                   {addSpellAction()}
                 </header>
                 <div className="fcb-scroll-panel fcb-mobile-list-panel">
@@ -903,7 +853,7 @@ export default function MagicTab() {
                     <tbody>
                       {activeCaster.knownSpells
                         .filter(
-                          (s) => s.level === activeSpellLevel(activeCaster),
+                          (s) => s.level === activeSpellLevel,
                         )
                         .map((spell) => {
                           // The engine marks a DM grant on the one row that
@@ -1156,7 +1106,7 @@ export default function MagicTab() {
                   {activeCaster.knownSpells.length === 0 && (
                     <p className="fcb-empty-copy p-4">
                       {spellRules.length > 0
-                        ? 'No spells yet — make a choice on the Choose spells tab.'
+                        ? 'Use Choose to learn your first spell.'
                         : 'No spells yet.'}
                     </p>
                   )}

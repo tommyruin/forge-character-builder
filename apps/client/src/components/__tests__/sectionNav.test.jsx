@@ -35,20 +35,18 @@ describe('SectionNav', () => {
 
   it('appends extra nav classes', () => {
     const markup = renderToStaticMarkup(
-      <SectionNav ariaLabel="x" className="fcb-equipment-category-nav" items={items} activeKey="race" onSelect={() => {}} />
+      <SectionNav ariaLabel="x" className="fcb-test-nav" items={items} activeKey="race" onSelect={() => {}} />
     );
 
-    expect(markup).toContain('class="fcb-left-nav fcb-equipment-category-nav"');
+    expect(markup).toContain('class="fcb-left-nav fcb-test-nav"');
   });
 });
 
 describe('SectionNav adoption', () => {
-  // The four workspace tabs must share one nav implementation; page files may
-  // not hand-roll the left-nav markup.
+  // Use a section rail only for distinct destinations.
   const adopters = [
     '../tabs/BuildTab.jsx',
-    '../tabs/EquipmentTab.jsx',
-    '../tabs/MagicTab.jsx',
+    '../tabs/PlayTab.jsx',
     '../tabs/ManageTab.jsx',
   ];
 
@@ -58,6 +56,19 @@ describe('SectionNav adoption', () => {
       expect(source).toContain('<SectionNav');
       expect(source).not.toContain('"fcb-left-nav');
       expect(source).not.toContain('fcb-nav-item ');
+    });
+  }
+
+  for (const file of [
+    '../tabs/EquipmentTab.jsx',
+    '../tabs/MagicTab.jsx',
+    '../tabs/manage/AdditionalFeaturesPanel.jsx',
+  ]) {
+    it(`${file} filters its list locally without adding another navigation rail`, () => {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(source).toContain('<ListScope');
+      expect(source).not.toContain('<SectionNav');
+      expect(source).not.toContain('fcb-left-nav');
     });
   }
 });

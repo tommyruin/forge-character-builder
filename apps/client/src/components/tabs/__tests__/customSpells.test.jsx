@@ -166,14 +166,28 @@ describe("a spell's own name", () => {
     ]);
     await render();
     const rows = [...document.querySelectorAll(".fcb-table tbody tr")];
-    // Level 1 is the first tab: the unrenamed spell.
+    // The lowest level opens first, showing the unrenamed spell.
     expect(rows[0].textContent).toContain("Shield");
     expect(rows[0].querySelector('[data-testid="spell-real-name"]')).toBeNull();
-    await act(async () => buttons().find((entry) => entry.textContent.trim().startsWith("2nd"))?.click());
+    const level = byLabel("Spell level");
+    expect(level.value).toBe("level-1");
+    expect(level.selectedOptions[0].textContent).toMatch(/— 1 spell$/);
+    await act(async () => {
+      level.value = "level-2";
+      level.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
     const renamed = document.querySelector(".fcb-table tbody tr");
     expect(renamed.textContent).toContain("Moonlit Ward");
     expect(renamed.querySelector('[data-testid="spell-real-name"]').textContent).toBe("(Barkskin)");
     expect(renamed.querySelector('[data-testid="spell-alias-note"]').textContent).toBe("Silver light, not bark.");
+  });
+
+  it("opens a lone caster and level directly, keeping the spell actions available", async () => {
+    await render();
+    expect(byLabel("Magic sections")).toBeNull();
+    expect(byLabel("Spell level")).toBeNull();
+    expect(document.querySelector(".fcb-table tbody tr").textContent).toContain("Barkskin");
+    expect(byLabel("Rename or add notes to Barkskin")).not.toBeNull();
   });
 
   it("renames a spell through the dialog and shows the new name", async () => {

@@ -528,7 +528,7 @@ export default function ManageTab({ draftState }) {
             subTab === 'sources' ? ' fcb-manage-sources-primary' : ''
           }${subTab === 'features' ? ' fcb-manage-features-primary' : ''}`}
           // Additional features registers its own list as the scroll owner:
-          // the wrapper clips there, so the search and category tabs stay put.
+          // the wrapper clips there, so the search and category filter stay put.
           ref={subTab === 'features' ? undefined : registerPrimaryScroll}
         >
           {subTab === 'optional-rules' && <OptionalRulesPanel />}

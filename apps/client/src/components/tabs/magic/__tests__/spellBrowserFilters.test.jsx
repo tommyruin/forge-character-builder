@@ -48,6 +48,23 @@ function Browser({ rule }) {
 }
 
 describe('spell browser filters', () => {
+  it('shows a level switch only while the choice offers multiple levels', async () => {
+    characters.spellBrowse.mockResolvedValueOnce(choiceA).mockResolvedValueOnce(choiceB);
+    const { root } = await mount(<Browser rule={{ identifier: 'A' }} />);
+    await settle();
+    expect(byLabel('Spell levels')).not.toBeNull();
+    await click($('[data-testid="spell-level-tab-2"]'));
+    expect(rows()).toHaveLength(2);
+
+    await act(async () => root.render(<Browser rule={{ identifier: 'B' }} />));
+    await settle();
+    expect(byLabel('Spell levels')).toBeNull();
+    expect(rows()).toHaveLength(2);
+    expect(rows().map((row) => row.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('ward'), expect.stringContaining('shield')]),
+    );
+  });
+
   it('starts a new spell choice unfiltered rather than carrying a hidden School pick over', async () => {
     characters.spellBrowse.mockImplementation(async (_id, rule) => (rule === 'A' ? choiceA : choiceB));
     const { root } = await mount(<Browser rule={{ identifier: 'A' }} />);

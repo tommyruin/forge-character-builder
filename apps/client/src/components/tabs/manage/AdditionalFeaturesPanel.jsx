@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { api } from '../../../api';
 import { useWorkspace } from '../../WorkspaceContext';
-import SectionNav from '../../SectionNav';
+import ListScope from '../../ListScope';
 import DescriptionPanel from '../../DescriptionPanel';
 import useMobileDescriptionNavigation from '../../../hooks/useMobileDescriptionNavigation';
 import {
@@ -24,7 +24,7 @@ import { sourceLabel } from '../../sourceLabel';
 // A feature of the character's own, the same capability as Build's [+] Custom feature.
 const canCustom = typeof api.characters.saveCustomDraft === 'function';
 
-/** The rail entry that gathers what is already on the character. */
+export const ALL_FEATURES_KEY = '__all';
 export const ACTIVE_KEY = '__active';
 
 /**
@@ -36,30 +36,30 @@ export function isFeatureActive(entry) {
   return entry.enabled || (entry.grantedBy ?? []).length > 0;
 }
 
-/**
- * The rail: Active, then every category the offering contains. The
- * adjustments DTO already arrives in category display order, so first
- * appearance is that order.
- */
+// Open directly on the available features, even for a new character.
+// Only offer filters that would change the list.
 export function featureCategories(entries) {
   const counts = new Map();
   for (const entry of entries) {
     counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1);
   }
   const active = entries.filter(isFeatureActive).length;
-  return [
-    { key: ACTIVE_KEY, label: `Active (${active})`, count: active },
-    ...[...counts].map(([category, count]) => ({
-      key: category,
-      label: `${category} (${count})`,
-      count,
-    })),
+  const options = [
+    { key: ALL_FEATURES_KEY, label: `All features (${entries.length})`, count: entries.length },
   ];
+  if (active && active < entries.length) {
+    options.push({ key: ACTIVE_KEY, label: `Active (${active})`, count: active });
+  }
+  if (counts.size > 1) {
+    for (const [key, count] of counts) {
+      options.push({ key, label: `${key} (${count})`, count });
+    }
+  }
+  return options;
 }
 
 /**
- * What the empty Active view says about getting something here: which uploaded items show up, and
- * the no-XML route when the Custom feature button is there.
+ * Explain imports and custom features when the library offers no adjustments.
  */
 export function UploadedFeaturesHint({ offersCustomFeature }) {
   return (
@@ -75,14 +75,12 @@ export function UploadedFeaturesHint({ offersCustomFeature }) {
   );
 }
 
-/** The offering narrowed to one rail entry and the search text. */
+/** Search all features or narrow the search to the current filter. */
 export function filterFeatures(entries, categoryKey, query) {
   const needle = query.trim().toLocaleLowerCase();
   return entries.filter((entry) => {
-    const inCategory =
-      categoryKey === ACTIVE_KEY
-        ? isFeatureActive(entry)
-        : entry.category === categoryKey;
+    const inCategory = categoryKey === ALL_FEATURES_KEY ||
+      (categoryKey === ACTIVE_KEY ? isFeatureActive(entry) : entry.category === categoryKey);
     if (!inCategory) return false;
     if (!needle) return true;
     return `${entry.name} ${entry.category} ${sourceLabel(entry.source)}`
@@ -174,7 +172,7 @@ export function FeatureList({
 
 // MANAGE / Additional features: the browsing surface for Supernatural Gifts
 // and the other character adjustments. The offering is small enough to arrive
-// whole, so the rail and the search box narrow it here rather than through the
+// whole, so the category and the search box narrow it here rather than through the
 // engine.
 export default function AdditionalFeaturesPanel() {
   const {
@@ -183,6 +181,7 @@ export default function AdditionalFeaturesPanel() {
     run,
     mutationTick,
     registerPrimaryScroll,
+    resetPrimaryScroll,
     registerDetailsScroll,
     detail,
     notify,
@@ -196,7 +195,7 @@ export default function AdditionalFeaturesPanel() {
   const [features, setFeatures] = useState(null);
   const [error, setError] = useState(null);
   const [pendingKey, setPendingKey] = useState(null);
-  const [categoryKey, setCategoryKey] = useState(ACTIVE_KEY);
+  const [categoryKey, setCategoryKey] = useState(ALL_FEATURES_KEY);
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [inspected, setInspected] = useState(null);
@@ -222,11 +221,10 @@ export default function AdditionalFeaturesPanel() {
 
   const rows = useMemo(() => features ?? [], [features]);
   const categories = useMemo(() => featureCategories(rows), [rows]);
-  // A category empties as the offering changes, so the rail falls back to
-  // Active rather than showing a selection that no longer exists.
+  // An imported category can disappear when the player changes sources.
   const selectedKey = categories.some((entry) => entry.key === categoryKey)
     ? categoryKey
-    : ACTIVE_KEY;
+    : ALL_FEATURES_KEY;
   const visible = useMemo(
     () => filterFeatures(rows, selectedKey, deferredSearch),
     [rows, selectedKey, deferredSearch],
@@ -246,18 +244,14 @@ export default function AdditionalFeaturesPanel() {
     }
   };
 
-  const nothingActive =
-    selectedKey === ACTIVE_KEY && deferredSearch.trim() === '';
-  const emptyCopy = nothingActive
-    ? 'Nothing active yet.'
-    : 'No features match this search.';
+  const emptyCopy = rows.length ? 'No features match this search.' : 'No features available.';
 
   return (
     <div className="fcb-two-panel-grid fcb-additional-features-grid">
       <div className="fcb-additional-features-primary space-y-4">
         {error && <p className="fcb-alert">{error}</p>}
         {/* The panel clips to its radius and only the list inside it scrolls,
-            so the search and the category tabs stay in reach: a scrollbar is
+            so the search and the category filter stay in reach: a scrollbar is
             painted on the border box, so a rounded panel that scrolls itself
             loses the radius down its scrollbar edge. */}
         <section className="fcb-panel fcb-additional-features-panel">
@@ -285,22 +279,30 @@ export default function AdditionalFeaturesPanel() {
             )}
           </header>
           <div className="fcb-panel-body fcb-additional-features-body space-y-3">
-            <label className="fcb-field-label">
-              Search features and adjustments
-              <input
-                type="search"
-                className="fcb-input"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-            <SectionNav
-              ariaLabel="Feature categories"
-              className="fcb-feature-category-nav"
-              items={categories}
-              activeKey={selectedKey}
-              onSelect={setCategoryKey}
-            />
+            {rows.length > 0 && (
+              <div className="fcb-scoped-search">
+                <label className="fcb-library-search">
+                  <Icon name="search" />
+                  <input
+                    type="search"
+                    className="fcb-input"
+                    aria-label="Search features and adjustments"
+                    placeholder="Search…"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
+                <ListScope
+                  label="Feature category"
+                  items={categories}
+                  value={selectedKey}
+                  onChange={(key) => {
+                    setCategoryKey(key);
+                    resetPrimaryScroll();
+                  }}
+                />
+              </div>
+            )}
             {/* The scroll region is inset by the body's padding, so its
                 scrollbar never reaches the panel's rounded corners. */}
             <div
@@ -320,7 +322,7 @@ export default function AdditionalFeaturesPanel() {
                   onToggle={setEnabled}
                   emptyCopy={emptyCopy}
                   emptyHint={
-                    nothingActive ? (
+                    rows.length === 0 ? (
                       <UploadedFeaturesHint offersCustomFeature={Boolean(customServices)} />
                     ) : null
                   }
@@ -351,6 +353,7 @@ export default function AdditionalFeaturesPanel() {
       <DescriptionPanel
         {...descriptionPanelProps}
         elementId={inspected}
+        hideEmptyOnMobile
         placeholder="Select a feature to read its description."
         returnLabel="Back to features"
         detailsLabel="Feature details"
