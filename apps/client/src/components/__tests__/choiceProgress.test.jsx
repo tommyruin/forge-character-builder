@@ -25,6 +25,13 @@ describe('grouped Build choices', () => {
     expect(requiredChoices([group], { sectionKey: 'other' }).total).toBe(0);
   });
 
+  it('does not count a pick whose content is missing', () => {
+    const missing = { ...group, selectedElementIds: ['first', 'second'], wasInvalidated: true };
+    expect(requiredChoices([missing])).toEqual({ total: 2, done: 1, firstMissing: missing });
+    const single = { hasSelection: true, selectedElementIds: ['only'], selectedElementNames: [null], wasInvalidated: true };
+    expect(requiredChoices([single])).toEqual({ total: 1, done: 0, firstMissing: single });
+  });
+
   it('discards late replies, retries failed slots and reloads choices after an edit', async () => {
     let late;
     api.characters.selectionOptions.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }))

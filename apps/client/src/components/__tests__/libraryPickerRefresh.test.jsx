@@ -149,10 +149,8 @@ describe('library-backed picker refreshes', () => {
     expect(equipmentSource).toContain('ensureLibraryRevisionReady(libraryRevision, active)');
     expect(equipmentSource).toContain('Refreshing equipment');
 
-    expect(migrationSource).toContain('libraryRevision');
-    expect(migrationSource).toContain('expanded');
-    expect(migrationSource).toContain('filter');
-    expect(migrationSource).toContain('optionRequestGeneration');
-    expect(migrationSource).toContain('Refreshing options');
+    // Mounted afresh for each revision, like the Build page's own cards.
+    expect(migrationSource).toMatch(/key=\{`[^`]*\$\{libraryRevision\}`\}/);
+    expect(migrationSource).toContain('useSelectionOptions');
   });
 });

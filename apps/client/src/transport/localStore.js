@@ -15,8 +15,8 @@ import { STORAGE_DATABASE } from '../storageNames.js';
 // v2 adds:
 //   homebrew    { id, ...draft, updatedAt }        — homebrew editor collection drafts (the
 //                 structured form model; the generated XML lives in `content` like any upload)
-//   meta        { key, value, updatedAt }          — small key/value records (e.g. a character's
-//                 pending migration snapshot, kept until the user resolves the re-picks)
+//   meta        { key, value, updatedAt }          — small key/value records (e.g. which missing
+//                 content the player dismissed for a character)
 //
 // v3 adds:
 //   fastStartSnapshots { key, manifest, body, createdAt, invalidAt?, invalidReason? }
@@ -640,7 +640,7 @@ export const localStore = {
     write(HOMEBREW, (s) => s.put({ ...record, updatedAt: Date.now() })),
   deleteHomebrew: (id) => write(HOMEBREW, (s) => s.delete(id)),
 
-  // --- Small key/value records (pending migrations etc.) ---
+  // --- Small key/value records ---
   getMeta: async (key) => (await readOne(META, key))?.value,
   putMeta: (key, value) =>
     write(META, (s) => s.put({ key, value, updatedAt: Date.now() })),

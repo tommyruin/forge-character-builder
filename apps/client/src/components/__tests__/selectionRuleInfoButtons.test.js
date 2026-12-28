@@ -1,19 +1,40 @@
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import SelectionRuleCard from '../SelectionRuleCard';
 
 const source = readFileSync(
   new URL('../SelectionRuleCard.jsx', import.meta.url),
   'utf8',
 );
 
+const collapsedCard = (picked) =>
+  renderToStaticMarkup(createElement(SelectionRuleCard, {
+    characterId: 'test-character',
+    rule: {
+      identifier: 'test-rule',
+      name: 'Test choice',
+      type: 'Background',
+      requiredLevel: 1,
+      selectionCount: 1,
+      hasSelection: true,
+      selectedElementIds: ['ID_OPTION_ONE'],
+      ...picked,
+    },
+    onSelect: () => {},
+    onInspect: () => {},
+  }));
+
 // A completed pick must be inspectable from the collapsed card itself — without
 // re-opening the option grid and re-finding the element in the selector.
 describe('SelectionRuleCard selected-element info buttons', () => {
   it('offers an inspect control beside the collapsed single-pick summary', () => {
-    expect(source).toContain('SelectedElementInfoButton');
-    expect(source).toMatch(
-      /selectedSummary[\s\S]{0,600}SelectedElementInfoButton[\s\S]{0,200}elementId=\{selectedIds\[0\]\}/,
-    );
+    expect(collapsedCard({ selectedElementNames: ['Option one'] })).toContain('aria-label="About Option one"');
+  });
+
+  it('offers none for a pick whose content is missing', () => {
+    expect(collapsedCard({ selectedElementNames: [null], wasInvalidated: true })).not.toContain('Read description');
   });
 
   it('offers an inspect control on each filled multi-pick slot', () => {

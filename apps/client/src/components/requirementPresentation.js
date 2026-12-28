@@ -9,6 +9,8 @@ const INTERNAL_CLASS_MULTICLASS_REQUIREMENT_PATTERN =
 const CATEGORY_MARKERS = [
   ['FEATURE', 'REPLACEMENT'],
   ['CLASS', 'FEATURE'],
+  ['CLASSFEATURE'],
+  ['ARCHETYPE', 'FEATURE'],
   ['BACKGROUND', 'FEATURE'],
   ['RACIAL', 'TRAIT'],
   ['RACE', 'VARIANT'],
@@ -26,6 +28,7 @@ const CATEGORY_MARKERS = [
   ['ITEM'],
   ['LEVEL'],
   ['RACE'],
+  ['CLASS'],
 ];
 
 const KNOWN_WORDS = new Map([

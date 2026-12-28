@@ -14,7 +14,7 @@ import { applyLibraryRevision } from "../libraryLifecycle.js";
 import { ToastStack, useToasts } from "./Toasts";
 import { WorkspaceContext } from "./WorkspaceContext";
 import BuildTab from "./tabs/BuildTab";
-import { useMigrationIssues } from "../hooks/useMigrationIssues";
+import { missingContentCount, useMigrationIssues } from "../hooks/useMigrationIssues";
 import { clearSheetCache } from "./sheetCache";
 import {
   createLatestRequestGate,
@@ -545,12 +545,10 @@ export default function CharacterWorkspace({
 
   const statValue = (key) => stats?.values?.[key];
 
-  // Content-update migration: persists the engine's first-load `loadIssues`
-  // (IndexedDB) until every affected choice is re-picked or dismissed, and
-  // drives the drawer + warning banner below.
   // Until the reader picks a sheet layout, it follows this character's ruleset.
   useFollowRulesetTemplate(detail);
 
+  // Picks and items whose content is not in the library: the banner and drawer below.
   const migration = useMigrationIssues({ id, detail, notify });
   const closeMigrationDrawer = migration.closeDrawer;
 
@@ -659,12 +657,7 @@ export default function CharacterWorkspace({
         createLibraryPickerRefreshController: (initialRevision) =>
           createLibraryPickerRefreshController(initialRevision),
         ensureLibraryRevisionReady,
-        // Migration surface: rules already carry `wasInvalidated` on the first
-        // load after a content change, but reloads after the engine's autosave
-        // only have the persisted set — BuildTab/SelectionRuleCard read it here.
         pendingMigration: migration.pending,
-        migrationWarning: migration.warning,
-        openMigrationDrawer: migration.openDrawer,
         registerPrimaryScroll,
         registerDetailsScroll,
         resetPrimaryScroll: () => {
@@ -787,11 +780,7 @@ export default function CharacterWorkspace({
                 className="fcb-warning-banner mx-6 mt-4 flex items-center gap-2 rounded-[var(--fcb-radius)] border px-3 py-2 text-left text-sm font-semibold"
               >
                 <span className="fcb-tab-dot shrink-0" aria-hidden="true" />
-                {migration.pending.length}{" "}
-                {migration.pending.length === 1
-                  ? "choice needs"
-                  : "choices need"}{" "}
-                attention after a content update
+                Content missing for {missingContentCount(migration.pending)}
                 <span className="ml-auto text-xs font-bold">
                   Review
                 </span>

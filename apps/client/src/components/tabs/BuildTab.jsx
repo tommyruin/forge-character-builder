@@ -8,12 +8,11 @@ import {
 } from '../../api';
 import { buildSectionRules } from '../buildSectionRules';
 import { useWorkspace } from '../WorkspaceContext';
-import { ruleNeedsRepick } from '../../hooks/useMigrationIssues';
 import SectionNav from '../SectionNav';
 import WorkspaceTabLayout from '../WorkspaceTabLayout';
 import Icon from '../Icon';
 import SelectionRuleCard from '../SelectionRuleCard';
-import { requiredChoices, suppressesIncompleteSelectionReminder } from '../selectionRulePresentation';
+import { missingPicks, requiredChoices, suppressesIncompleteSelectionReminder } from '../selectionRulePresentation';
 import AbilityEditor from '../AbilityEditor';
 import AddActions from '../AddActions';
 import DescriptionPanel from '../DescriptionPanel';
@@ -115,7 +114,6 @@ function BuildEditor({ sectionState, scoreDraft }) {
     busy,
     selectionBusy,
     run,
-    pendingMigration,
     libraryRevision,
     registerPrimaryScroll,
     registerDetailsScroll,
@@ -307,10 +305,10 @@ function BuildEditor({ sectionState, scoreDraft }) {
                 <span className="sr-only">{s.done} of {s.total} chosen</span>
               </>
             ) : null,
-            /* A rule invalidated by a content update outranks the plain
+            /* A pick whose content is missing outranks the plain
                "incomplete" dot: red instead of the standard amber. */
-            badge: s.rules.some((r) => ruleNeedsRepick(r, pendingMigration)) ? (
-              <span className="fcb-tab-dot fcb-tab-dot-repick" />
+            badge: s.rules.some((r) => missingPicks(r).length > 0) ? (
+              <span className="fcb-tab-dot fcb-tab-dot-repick"><span className="sr-only">Re-pick needed</span></span>
             ) : (
               s.firstMissing && <span className="fcb-tab-dot"><span className="sr-only">Choices remaining</span></span>
             ),

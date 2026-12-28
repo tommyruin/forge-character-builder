@@ -4,10 +4,9 @@ import {
   InformationButton,
   InspectableItemButton,
 } from './InspectableItemControls';
-import { useWorkspace } from './WorkspaceContext';
-import { isSelectionIssue, issueMatchesRule, previousLabelFor } from '../hooks/useMigrationIssues';
 import {
   getSelectionRulePresentation,
+  missingPicks,
   suppressesIncompleteSelectionReminder,
   shouldShowSelectionOptionsLoading,
 } from './selectionRulePresentation';
@@ -72,7 +71,6 @@ export default function SelectionRuleCard({
   showRuleType = true,
   initiallyOpen = false,
 }) {
-  const workspace = useWorkspace();
   const { count, isMulti, displayTitle, isPlaceholderTitle, metaParts } =
     getSelectionRulePresentation(rule, { sectionLabel, showRuleType });
   const [open, setOpen] = useState(initiallyOpen);
@@ -102,16 +100,9 @@ export default function SelectionRuleCard({
   // Whatever the card leads with is also what the icon-only controls name.
   const controlLabel = showTitle ? displayTitle : selectedSummary;
 
-  // A content update invalidated this rule's stored pick: the engine flags it as
-  // `wasInvalidated` on the first load after the change; on later loads (after the
-  // engine's autosave erased the record) the workspace's persisted migration set
-  // is the only source, matched by rule name + type. (Single-pick rules only.)
-  const pendingEntry = (workspace?.pendingMigration ?? []).find(
-    (issue) => isSelectionIssue(issue) && issueMatchesRule(issue, rule),
-  );
-  const needsRepick = !isMulti && !rule.hasSelection && (Boolean(rule.wasInvalidated) || Boolean(pendingEntry));
-  const previousLabel = rule.previousElementName ?? rule.previousElementId
-    ?? previousLabelFor(pendingEntry);
+  // Picks whose content is missing: named from their id, and asked for again.
+  const missingSlots = missingPicks(rule);
+  const needsRepick = missingSlots.length > 0;
 
   const toggle = () => {
     setOpen(!open);
@@ -270,11 +261,14 @@ export default function SelectionRuleCard({
               )}
             </div>
           )}
-          {!isMulti && selectedSummary && (
-            <div className="fcb-rule-selected flex items-center" title={selectedNames.join(', ')}>
-              <span>{selectedSummary}</span>
+          {!isMulti && (selectedSummary || needsRepick) && (
+            <div
+              className={`fcb-rule-selected flex items-center ${needsRepick ? 'fcb-warning-note' : ''}`}
+              title={selectedNames.join(', ') || undefined}
+            >
+              <span>{selectedSummary ?? `Previously: ${optionName(selectedIds[0], 0)}`}</span>
               <SelectedElementInfoButton
-                elementId={selectedIds[0]}
+                elementId={needsRepick ? null : selectedIds[0]}
                 label={selectedNames[0] ?? selectedSummary}
                 onInspect={onInspect}
               />
@@ -334,9 +328,6 @@ export default function SelectionRuleCard({
 
       {open && (
         <div className="fcb-rule-options">
-          {needsRepick && previousLabel && (
-            <p className="fcb-warning-note mb-3 text-xs">Previously: {previousLabel}</p>
-          )}
           {error && (
             <div role="alert" className="fcb-alert">
               {error} <button type="button" className="fcb-button" onClick={retry}>Retry</button>
@@ -351,6 +342,7 @@ export default function SelectionRuleCard({
               {Array.from({ length: count }, (_, i) => i + 1).map((slot) => {
                 const filledId = selectedIds[slot - 1];
                 const slotOpen = activeSlot === slot;
+                const missing = missingSlots.includes(slot);
                 return (
                   <div key={slot} className="fcb-rule-slot">
                     <button
@@ -360,12 +352,13 @@ export default function SelectionRuleCard({
                     >
                       <span className="fcb-rule-slot-label text-sm">
                         <span className="fcb-muted-copy">Pick {slot}: </span>
-                        <span className={filledId ? 'font-semibold' : 'fcb-muted-copy'}>
+                        <span className={missing ? 'fcb-warning-note' : filledId ? 'font-semibold' : 'fcb-muted-copy'}>
+                          {missing && 'Previously: '}
                           {filledId ? optionName(filledId, slot - 1) : 'Choose…'}
                         </span>
                       </span>
                       <span className="flex items-center">
-                        {filledId && (
+                        {filledId && !missing && (
                           <SelectedElementInfoButton
                             elementId={filledId}
                             label={optionName(filledId, slot - 1)}

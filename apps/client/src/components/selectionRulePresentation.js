@@ -19,8 +19,24 @@ export function suppressesIncompleteSelectionReminder(
   );
 }
 
+/**
+ * The 1-based slots whose pick is content the library does not have. The
+ * character's file keeps such a pick, so the rule reports a selection, but it
+ * has no name and does nothing until its content is imported.
+ * @param {any} rule
+ * @returns {number[]}
+ */
+export function missingPicks(rule) {
+  if (!rule.wasInvalidated) return [];
+  const names = rule.selectedElementNames ?? [];
+  return (rule.selectedElementIds ?? []).flatMap((id, index) =>
+    id && names[index] == null ? [index + 1] : [],
+  );
+}
+
 // A grouped rule's hasSelection means *any* slot is filled. Count the
-// actual picks so one of two languages never clears the reminder.
+// actual picks so one of two languages never clears the reminder, and leave
+// out the ones whose content is missing.
 export function requiredChoices(rules, options = {}) {
   let total = 0;
   let done = 0;
@@ -28,9 +44,10 @@ export function requiredChoices(rules, options = {}) {
   for (const rule of rules) {
     if (suppressesIncompleteSelectionReminder(rule, options)) continue;
     const count = Math.max(1, rule.selectionCount ?? 1);
-    const filled = count === 1
+    const made = count === 1
       ? Number(Boolean(rule.hasSelection))
       : Math.min(count, (rule.selectedElementIds ?? []).filter(Boolean).length);
+    const filled = made - missingPicks(rule).length;
     total += count;
     done += filled;
     if (filled < count) firstMissing ??= rule;

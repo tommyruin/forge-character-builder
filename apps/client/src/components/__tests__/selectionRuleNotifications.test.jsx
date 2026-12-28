@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import SelectionRuleCard from '../SelectionRuleCard';
-import { WorkspaceContext } from '../WorkspaceContext';
 
 const baseRule = {
   identifier: 'test-rule',
@@ -18,21 +17,18 @@ const baseRule = {
 
 function renderRule(
   overrides = {},
-  pendingMigration = [],
   componentProps = {},
 ) {
   return renderToStaticMarkup(
-    <WorkspaceContext.Provider value={{ pendingMigration }}>
-      <SelectionRuleCard
-        characterId="test-character"
-        rule={{ ...baseRule, ...overrides }}
-        disabled={false}
-        onSelect={vi.fn()}
-        onInspect={vi.fn()}
-        sectionLabel="Background"
-        {...componentProps}
-      />
-    </WorkspaceContext.Provider>,
+    <SelectionRuleCard
+      characterId="test-character"
+      rule={{ ...baseRule, ...overrides }}
+      disabled={false}
+      onSelect={vi.fn()}
+      onInspect={vi.fn()}
+      sectionLabel="Background"
+      {...componentProps}
+    />,
   );
 }
 
@@ -71,9 +67,7 @@ describe('SelectionRuleCard incomplete notifications', () => {
     'does not show an incomplete reminder for blank Other choice: %s',
     (name) => {
       const markup = renderRule(
-        { name, type: name },
-        [],
-        { sectionKey: 'other', sectionLabel: 'Other' },
+        { name, type: name }, { sectionKey: 'other', sectionLabel: 'Other' },
       );
 
       expect(markup).not.toContain('Optional');
@@ -91,9 +85,7 @@ describe('SelectionRuleCard incomplete notifications', () => {
 
   it('keeps a required reminder outside the Other section', () => {
     const markup = renderRule(
-      { name: 'Personality Trait', type: 'Personality Trait' },
-      [],
-      { sectionKey: 'background', sectionLabel: 'Background' },
+      { name: 'Personality Trait', type: 'Personality Trait' }, { sectionKey: 'background', sectionLabel: 'Background' },
     );
 
     expect(markup).toContain('fcb-status-needed');
@@ -118,9 +110,7 @@ describe('SelectionRuleCard incomplete notifications', () => {
         hasSelection: true,
         selectedElementIds: ['ID_OPTION_ONE'],
         selectedElementNames: ['Option one'],
-      },
-      [],
-      { onClear: vi.fn() },
+      }, { onClear: vi.fn() },
     );
 
     // Icon-only: the label lives on title/aria-label, not in the button text.
@@ -134,7 +124,7 @@ describe('SelectionRuleCard incomplete notifications', () => {
     // instruction "Choose one". Answering it makes the instruction stale —
     // the picked name is the label from then on.
     const placeholder = { name: 'Race', type: 'Race' };
-    const unanswered = renderRule(placeholder, [], {
+    const unanswered = renderRule(placeholder, {
       sectionLabel: 'Species',
       showRuleType: false,
     });
@@ -146,9 +136,7 @@ describe('SelectionRuleCard incomplete notifications', () => {
         hasSelection: true,
         selectedElementIds: ['bard'],
         selectedElementNames: ['Bard'],
-      },
-      [],
-      { sectionLabel: 'Species', showRuleType: false, onClear: vi.fn() },
+      }, { sectionLabel: 'Species', showRuleType: false, onClear: vi.fn() },
     );
     expect(answered).not.toContain('>Choose one<');
     expect(answered).toContain('Bard');
@@ -168,14 +156,46 @@ describe('SelectionRuleCard incomplete notifications', () => {
     expect(markup).toContain('Acolyte');
   });
 
-  it('keeps repair warnings for invalidated optional saved choices', () => {
+  // The engine keeps a pick whose content is missing: it has an id and no name.
+  it('names a pick whose content is missing and asks for another, optional or not', () => {
     const markup = renderRule({
       isOptional: true,
+      hasSelection: true,
+      selectedElementIds: ['ID_X_BACKGROUND_OLD_OPTION'],
       wasInvalidated: true,
-      previousElementName: 'Old option',
+    }, { onClear: vi.fn() });
+
+    expect(markup).toContain('Re-pick needed');
+    expect(markup).toContain('Previously: Old Option');
+    expect(markup).toContain('aria-label="Clear Test choice"');
+    expect(markup).not.toContain('aria-label="Selected"');
+    expect(markup).not.toContain('Read description');
+  });
+
+  it('marks the missing pick among several', () => {
+    const markup = renderRule({
+      selectionCount: 2,
+      hasSelection: true,
+      selectedElementIds: ['ID_X_FEAT_HERE', 'ID_X_FEAT_NOT_HERE'],
+      selectedElementNames: ['Here', null],
+      wasInvalidated: true,
+    }, { initiallyOpen: true });
+
+    expect(markup).toContain('Re-pick needed');
+    expect(markup).toContain('Previously: Not Here');
+    expect(markup).not.toContain('Previously: Here');
+    expect(markup.match(/title="Read description"/g)).toHaveLength(1);
+  });
+
+  it('leaves a pick alone that is in the library but not allowed any more', () => {
+    const markup = renderRule({
+      hasSelection: true,
+      selectedElementIds: ['sturdy'],
+      selectedElementNames: ['Sturdy'],
+      wasInvalidated: true,
     });
 
-    expect(markup).toContain('data-testid="repick-badge"');
-    expect(markup).toContain('Re-pick needed');
+    expect(markup).toContain('aria-label="Selected"');
+    expect(markup).not.toContain('Re-pick needed');
   });
 });

@@ -1,146 +1,101 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { localStore } from '../transport/localStore';
 
-// Graceful content-update migration state.
+// The notice about content a character uses and this library does not have.
 //
-// When uploaded content changes (edited/removed) and a character is opened, the
-// engine reports stored choices it could not restore via `detail.loadIssues`.
-// The engine re-saves the character shortly after load, which permanently erases
-// the lost picks from the stored XML — so the loadIssues from the FIRST load
-// after a content change are the only record. This hook persists them in
-// IndexedDB (localStore meta, key `migration:{characterId}`) until the user
-// re-picks every affected choice or explicitly dismisses the set.
+// The character's file keeps such a pick or item, and the engine reports it in
+// `detail.loadIssues` every time, until its content is imported or the player
+// picks something else. So the detail in hand is always the whole list. Only
+// what the player dismissed is remembered, on this device (IndexedDB,
+// localStore meta, key `migration:{characterId}`).
 
-// Issue kinds that correspond to a selection rule the user can simply re-pick.
-export const SELECTION_ISSUE_KINDS = ['selectionInvalidated', 'selectionRuleMissing'];
-
-export const isSelectionIssue = (issue) => SELECTION_ISSUE_KINDS.includes(issue?.kind);
-
-// Issues carry no rule identifier (the rule may have been rebuilt), so they are
-// matched to live selection rules by name + type.
-export const issueMatchesRule = (issue, rule) =>
-  issue?.ruleName != null && issue.ruleName === rule?.name && issue.ruleType === rule?.type;
-
-// A rule needs a re-pick when the engine flagged it on this load (wasInvalidated)
-// OR a persisted pending issue matches it (reloads after the engine's autosave
-// report empty loadIssues, so the persisted set is the only source then).
-export const ruleNeedsRepick = (rule, pendingIssues) =>
-  !rule.hasSelection && (
-    Boolean(rule.wasInvalidated) ||
-    (pendingIssues ?? []).some((issue) => isSelectionIssue(issue) && issueMatchesRule(issue, rule))
-  );
-
-export const previousLabelFor = (issue) =>
-  issue?.previousElementName ?? issue?.previousElementId ?? null;
-
-// A grant can be reported missing during an intermediate engine load pass and then appear in
-// the final registered-elements DTO after reprocessing. This also repairs migration records
-// written by older builds, which may already be persisted in IndexedDB.
-export function pruneResolvedGrantIssues(issues, registeredElements) {
-  const restoredIds = new Set(
-    (registeredElements ?? [])
-      .map((element) => element?.id)
-      .filter(Boolean),
-  );
-  return (issues ?? []).filter((issue) =>
-    !(issue?.kind === 'elementMissing' && restoredIds.has(issue.previousElementId)),
-  );
-}
+const PICK = 'selectionInvalidated';
+const ITEM = 'equipmentMissing';
 
 const issueKey = (issue) =>
   [issue.kind ?? '', issue.ruleType ?? '', issue.ruleName ?? '', issue.previousElementId ?? ''].join('|');
 
 const metaKeyFor = (id) => `migration:${id}`;
 
+/**
+ * The picks and items whose content is missing, each once. The other issues
+ * are left out: a pick that has a name is still in the library and only not
+ * allowed any more, a list pick is a line of text that comes and goes with its
+ * background, and a feature follows whatever grants it.
+ */
+export function missingContent(detail) {
+  const found = new Map();
+  for (const issue of detail?.loadIssues ?? []) {
+    const missingPick = issue.kind === PICK && issue.ruleType !== 'List' && issue.previousElementName == null;
+    if (missingPick || issue.kind === ITEM) found.set(issueKey(issue), issue);
+  }
+  return [...found.values()];
+}
+
+/** The choice a missing pick was made in and its 1-based slot there. Items have none. */
+export function choiceOf(issue, rules) {
+  if (issue.kind !== PICK) return null;
+  for (const rule of rules ?? []) {
+    if (rule.type !== issue.ruleType || rule.name !== issue.ruleName) continue;
+    const index = (rule.selectedElementIds ?? []).indexOf(issue.previousElementId);
+    if (index >= 0) return { rule, slot: index + 1 };
+  }
+  return null;
+}
+
+/** "2 choices and 1 item" */
+export function missingContentCount(pending) {
+  const items = pending.filter((issue) => issue.kind === ITEM).length;
+  const count = (n, noun) => (n > 0 ? [`${n} ${noun}${n === 1 ? '' : 's'}`] : []);
+  return [...count(pending.length - items, 'choice'), ...count(items, 'item')].join(' and ');
+}
+
 export function useMigrationIssues({ id, detail, notify }) {
-  const [pending, setPending] = useState([]);
-  const [warning, setWarning] = useState(null);
+  const [dismissed, setDismissed] = useState({ id: null, keys: [] });
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Character ids whose drawer already auto-opened this session (ref, not
-  // localStorage: a fresh session should re-surface unresolved issues once).
+  // Characters whose drawer has opened by itself this session.
   const autoOpened = useRef(new Set());
-  // Issue keys dismissed this session — the engine may still report the same
-  // loadIssues on a refresh that races its autosave, and those must not
-  // resurrect a set the user explicitly dismissed.
-  const dismissedKeys = useRef(new Set());
+  const listed = useRef({ id: null, count: 0 });
 
   useEffect(() => {
-    if (!id || !detail) return undefined;
+    if (!id) return undefined;
     let alive = true;
-    const rules = detail.selectionRules ?? [];
-    const freshIssues = detail.loadIssues ?? [];
-    const loadWarning = detail.loadWarning ?? null;
-
-    (async () => {
-      const stored = await localStore.getMeta(metaKeyFor(id)).catch(() => null);
-      if (!alive) return;
-
-      // Merge = union keyed by kind|ruleType|ruleName|previousElementId,
-      // persisted entries first so first-seen records win. Later loads (after
-      // the engine autosave) report EMPTY issues, which must NOT wipe the set.
-      const byKey = new Map();
-      for (const issue of stored?.issues ?? []) byKey.set(issueKey(issue), issue);
-      for (const issue of freshIssues) {
-        const key = issueKey(issue);
-        if (!byKey.has(key) && !dismissedKeys.current.has(key)) byKey.set(key, issue);
-      }
-
-      const restoredIssuesPruned = pruneResolvedGrantIssues(
-        [...byKey.values()],
-        detail.registeredElements,
-      );
-
-      // Prune selection-type entries whose matching rule was re-picked.
-      const merged = restoredIssuesPruned.filter((issue) => {
-        if (!isSelectionIssue(issue)) return true;
-        const rule = rules.find((r) => issueMatchesRule(issue, r));
-        return !(rule && rule.hasSelection);
-      });
-
-      const hadStored = (stored?.issues?.length ?? 0) > 0;
-      const nextWarning = loadWarning ?? stored?.warning ?? null;
-
-      if (merged.length > 0) {
-        await localStore.putMeta(metaKeyFor(id), {
-          issues: merged,
-          warning: nextWarning,
-          detectedAt: stored?.detectedAt ?? Date.now(),
-        }).catch(() => {});
-        if (!alive) return;
-        setPending(merged);
-        setWarning(nextWarning);
-        if (!autoOpened.current.has(id)) {
-          autoOpened.current.add(id);
-          setDrawerOpen(true);
-        }
-      } else {
-        if (hadStored) {
-          await localStore.deleteMeta(metaKeyFor(id)).catch(() => {});
-          if (!alive) return;
-          notify?.('All content changes resolved');
-          setDrawerOpen(false);
-        }
-        if (!alive) return;
-        setPending((current) => (current.length > 0 ? [] : current));
-        setWarning(null);
-      }
-    })();
-
+    localStore.getMeta(metaKeyFor(id)).catch(() => null).then((stored) => {
+      if (alive) setDismissed({ id, keys: stored?.dismissed ?? [] });
+    });
     return () => { alive = false; };
-  }, [id, detail, notify]);
+  }, [id]);
+
+  const ready = Boolean(detail) && dismissed.id === id;
+  const pending = useMemo(
+    () => (ready ? missingContent(detail).filter((issue) => !dismissed.keys.includes(issueKey(issue))) : []),
+    [ready, detail, dismissed],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    const before = listed.current.id === id ? listed.current.count : 0;
+    listed.current = { id, count: pending.length };
+    if (pending.length > 0 && !autoOpened.current.has(id)) {
+      autoOpened.current.add(id);
+      setDrawerOpen(true);
+    } else if (pending.length === 0 && before > 0) {
+      setDrawerOpen(false);
+      notify?.('Nothing is missing any more');
+    }
+  }, [ready, id, pending, notify]);
 
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
-  // "Dismiss all": forget the persisted record (the losses stay applied — this
-  // just stops tracking them). Confirmation happens in the drawer UI.
+  // Puts the list away for good. The choices themselves still ask for a pick.
   const dismissAll = useCallback(() => {
-    for (const issue of pending) dismissedKeys.current.add(issueKey(issue));
-    setPending([]);
-    setWarning(null);
+    const keys = [...new Set([...dismissed.keys, ...pending.map(issueKey)])];
+    listed.current = { id, count: 0 };
+    setDismissed({ id, keys });
     setDrawerOpen(false);
-    return localStore.deleteMeta(metaKeyFor(id)).catch(() => {});
-  }, [id, pending]);
+    return localStore.putMeta(metaKeyFor(id), { dismissed: keys }).catch(() => {});
+  }, [id, dismissed, pending]);
 
-  return { pending, warning, drawerOpen, openDrawer, closeDrawer, dismissAll };
+  return { pending, drawerOpen, openDrawer, closeDrawer, dismissAll };
 }
