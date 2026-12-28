@@ -632,6 +632,10 @@ export function replaceLibraryFiles(
       for (const rule of append.rules) appendedRuleFiles.set(rule, file);
       target.rules.push(...append.rules);
       target.supports.push(...append.supports);
+      // A setter is one value, not a list: what the element says itself stands,
+      // and an append only fills in what it leaves out.
+      const said = new Set(target.setters.map((setter) => setter.name));
+      target.setters.push(...append.setters.filter((setter) => !said.has(setter.name)));
     } else {
       diagnostics.push({
         kind: "append-target",

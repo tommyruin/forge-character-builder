@@ -43,6 +43,7 @@ export const EDITIONS = {
     sourceDirs: [
       { dir: join(CORPUS_ROOT, "players-handbook-2024"), prefix: "" },
       { dir: join(CORPUS_ROOT, "monster-manual-2025"), prefix: "monsters/" },
+      { dir: join(CORPUS_ROOT, "dungeon-masters-guide-2024", "items"), prefix: "items/magic/" },
     ],
     sourceLabel: "the vendored public elements corpus",
     /**
@@ -71,15 +72,25 @@ export const EDITIONS = {
       "races/race-aasimar.xml": "Aasimar is not an SRD 5.2.1 species",
       "companions.xml": "an earlier copy of the creatures in monster-manual-2025/creatures.xml, which the corpus index marks obsolete",
       "monsters/source.xml": "the publisher's product description, which is not SRD text; an authored Source element ships instead",
+      "items/magic/items-firearms-and-explosives.xml": "firearms and explosives of a later age are not SRD 5.2.1 content",
+      "items/magic/items-gifts.xml": "supernatural gifts are not SRD 5.2.1 content",
+      "items/magic/items-poison.xml": "the SRD 5.2.1 poisons are not magic items; they have not been matched to the document yet",
+      "items/magic/items-trade-goods.xml": "trade goods are not SRD 5.2.1 content",
+      "items/magic/items-treasure.xml": "gemstones and art objects are not SRD 5.2.1 content",
     },
     /** Where the document's entry prose begins, per element type; everything before it is the handbook's. */
     trims: { Class: '<div class="sidebar">', Race: "<h5>", Background: "trailing-flavor" },
-    /** Settings that carry the handbook's words, by element type: its one-line pitch for a class. */
-    droppedSettings: { Class: ["short"], Background: ["short"] },
+    /**
+     * Settings that carry the handbook's words or the contributors' own, by
+     * element type: the one-line pitch for a class, and the list of search words
+     * of a magic item, which nothing reads.
+     */
+    droppedSettings: { Class: ["short"], Background: ["short"], "Magic Item": ["keywords"] },
     chapterTypes: {
       classes: ["Class"], subclasses: ["Archetype"], backgrounds: ["Background"], species: ["Race"], feats: ["Feat"],
       metamagicOptions: ["Class Feature"], eldritchInvocations: ["Class Feature"], masteryProperties: ["Weapon Property"],
       equipment: ["Item", "Weapon", "Armor"], languages: ["Language"], spells: ["Spell"], animals: ["Companion"],
+      magicItems: ["Magic Item"],
     },
     chapterFiles: {
       metamagicOptions: /^classes\/class-sorcerer\.xml$/, eldritchInvocations: /^classes\/eldritch-invocations\.xml$/,
@@ -90,15 +101,32 @@ export const EDITIONS = {
       languages: "the standard languages ship with the 2014 core content and are shared by both editions; the corpus adds only Common Sign Language and Draconic",
     },
     unmappedChapters: {
-      magicItems: "not mapped yet: the corpus gained the 2024 Dungeon Master's Guide in 2026, and its magic items still have to be matched to the document and reviewed",
       weaponProperties: "the general weapon properties ship with the 2014 core content and are shared by both editions",
     },
     /**
      * Kept without an inventory entry of the same name: weapon proficiencies,
-     * and the stat blocks spells show, which the document prints with the spell
-     * or among its monsters (those are not inventoried).
+     * magic items the document puts under another heading, and the stat blocks
+     * spells and magic items show, which the document prints with them or among
+     * its monsters (those are not inventoried).
      */
     curatedIds: {
+      ID_WOTC_DMG24_MAGIC_ITEM_AMULET_OF_PROOF_AGAINST_DETECTION_AND_LOCATION: "SRD 5.2.1 magic item; its heading wraps onto a second line in the document, which the inventory records as \"and Location\"",
+      ID_WOTC_DMG24_MAGIC_ITEM_DWARVEN_HALF_PLATE: "SRD 5.2.1 Dwarven Plate, which the document gives to Half Plate Armor as well as Plate Armor",
+      ID_WOTC_DMG24_MAGIC_ITEM_HALF_PLATE_ARMOR_OF_ETHEREALNESS: "SRD 5.2.1 Plate Armor of Etherealness, which the document gives to Half Plate Armor as well as Plate Armor",
+      ID_WOTC_DMG24_INFORMATION_AVATAR_OF_DEATH_STATBLOCK: "stat block printed with the SRD 5.2.1 Mysterious Deck",
+      ID_WOTC_DMG24_INFORMATION_GIANT_FLY_STATBLOCK: "stat block printed with the SRD 5.2.1 Figurine of Wondrous Power",
+      ID_WOTC_MM25_INFORMATION_AIR_ELEMENTAL_STATBLOCK: "SRD 5.2.1 monster the Censer of Controlling Air Elementals and an Elemental Gem call",
+      ID_WOTC_MM25_INFORMATION_BERSERKER_STATBLOCK: "SRD 5.2.1 monster the Horns of Valhalla call",
+      ID_WOTC_MM25_INFORMATION_CLAY_GOLEM_STATBLOCK: "SRD 5.2.1 monster a Manual of Golems makes",
+      ID_WOTC_MM25_INFORMATION_EARTH_ELEMENTAL_STATBLOCK: "SRD 5.2.1 monster the Stone of Controlling Earth Elementals and an Elemental Gem call",
+      ID_WOTC_MM25_INFORMATION_FIRE_ELEMENTAL_STATBLOCK: "SRD 5.2.1 monster the Brazier of Commanding Fire Elementals and an Elemental Gem call",
+      ID_WOTC_MM25_INFORMATION_FLESH_GOLEM_STATBLOCK: "SRD 5.2.1 monster a Manual of Golems makes",
+      ID_WOTC_MM25_INFORMATION_GRIFFON_STATBLOCK: "SRD 5.2.1 monster a Figurine of Wondrous Power becomes",
+      ID_WOTC_MM25_INFORMATION_IRON_GOLEM_STATBLOCK: "SRD 5.2.1 monster a Manual of Golems makes",
+      ID_WOTC_MM25_INFORMATION_NIGHTMARE_STATBLOCK: "SRD 5.2.1 monster a Figurine of Wondrous Power becomes",
+      ID_WOTC_MM25_INFORMATION_ROC_STATBLOCK: "SRD 5.2.1 monster a Feather Token calls",
+      ID_WOTC_MM25_INFORMATION_STONE_GOLEM_STATBLOCK: "SRD 5.2.1 monster a Manual of Golems makes",
+      ID_WOTC_MM25_INFORMATION_WATER_ELEMENTAL_STATBLOCK: "SRD 5.2.1 monster the Bowl of Commanding Water Elementals and an Elemental Gem call",
       ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_MUSKET: "proficiency with the Musket, an SRD 5.2.1 martial ranged weapon",
       ID_WOTC_PHB24_PROFICIENCY_WEAPON_PROFICIENCY_PISTOL: "proficiency with the Pistol, an SRD 5.2.1 martial ranged weapon",
       ID_WOTC_PHB24_INFORMATION_ANIMATED_OBJECT: "stat block printed with the SRD 5.2.1 spell Animate Objects",
@@ -116,6 +144,15 @@ export const EDITIONS = {
       ID_WOTC_MM25_INFORMATION_ZOMBIE_STATBLOCK: "SRD 5.2.1 monster the spells Animate Dead and Finger of Death name",
     },
     generatedDeities: false,
+    /** Document entries whose family members carry the variant inside the name. */
+    familyPatterns: {
+      "ammunition of slaying": /^ammunition of \w+ slaying$/,
+      "elven chain": /^elven chain (mail|shirt)$/,
+      "manual of golems": /^manual of (clay|flesh|iron|stone) golems$/,
+      "potion of giant strength": /^potion of \w+ giant strength$/,
+      "potions of healing": /^potion of (greater |superior |supreme )?healing$/,
+      "stone of good luck (luckstone)": /^stone of good luck$/,
+    },
   },
   "5.1": {
     key: "5.1",
@@ -531,7 +568,7 @@ function magicItemFamily(name, byName) {
   const keys = [...byName.keys()];
   const bonus = /^(.*?), \+1, \+2, or \+3$/.exec(name);
   if (bonus) {
-    const members = ["+1", "+2", "+3"].flatMap((plus) => byName.get(`${bonus[1]}, ${plus}`) ?? byName.get(`${bonus[1]} ${plus}`) ?? []);
+    const members = ["+1", "+2", "+3"].flatMap((plus) => [`${bonus[1]}, ${plus}`, `${bonus[1]} ${plus}`, `${bonus[1]} (${plus})`].map((key) => byName.get(key)).find(Boolean) ?? []);
     return members.length ? members : undefined;
   }
   const patterns = edition.familyPatterns?.[name];
@@ -543,7 +580,6 @@ function magicItemFamily(name, byName) {
 async function draftMap(corpus, inventory) {
   const existing = existsSync(MAP_PATH) ? await readJson(MAP_PATH) : null;
   const renames = existing?.renames ?? {};
-  const renameTargets = new Map(Object.entries(renames).map(([from, to]) => [norm(from), to]));
   const corpusProvenance = await readJson(CORPUS_PROVENANCE);
   const entries = {};
   const curated = existing?.curated ?? {};
@@ -560,12 +596,13 @@ async function draftMap(corpus, inventory) {
     for (const element of elements) {
       if (!types.includes(element.type)) continue;
       if (fileFilter && !fileFilter.test(element.path)) continue;
-      const key = renameTargets.has(norm(element.name)) ? norm(renameTargets.get(norm(element.name))) : norm(element.name);
+      const key = norm(applyRenames(element.name, renames));
       if (!byName.has(key)) byName.set(key, []);
       byName.get(key).push(element);
       // "Ladder (10-foot)" and "Ladder" are the same item; the parenthetical
       // is a note, so the bare name is indexed too when nothing else owns it.
-      const bare = key.replace(/\s*\([^)]*\)\s*$/, "");
+      // A magic item's names one of a family, which magicItemFamily gathers.
+      const bare = chapter === "magicItems" ? key : key.replace(/\s*\([^)]*\)\s*$/, "");
       if (bare !== key && !byName.has(bare)) byName.set(bare, byName.get(key));
     }
     for (const name of inventoryNames(inventory, chapter)) {
@@ -586,7 +623,7 @@ async function draftMap(corpus, inventory) {
     if (element.type === "Companion" && MONSTER_COMPANION_FORMS.map(norm).includes(norm(element.name))) {
       curated[element.id] ??= "Find Familiar / Pact of the Chain form; an SRD 5.2.1 monster stat block";
     }
-    if (element.type === "Rule") curated[element.id] ??= "SRD 5.2.1 Rules Glossary hazard";
+    if (element.type === "Rule" && element.path === "rules.xml") curated[element.id] ??= "SRD 5.2.1 Rules Glossary hazard";
     if (element.id === "ID_WOTC_PHB24_WEAPON_GROUP_POLEARMS" || element.id === "ID_WOTC_PHB24_PROFICIENCY_WEAPON_POLEARMS") {
       curated[element.id] ??= "weapon group referenced by the Polearm-style feats and the SRD polearm weapons";
     }
@@ -728,18 +765,25 @@ export function withDescription(source, element, text) {
   return `${source.slice(0, open)}\n${text.map((line) => `\t\t\t${line}\n`).join("")}\t\t${source.slice(close)}`;
 }
 
-/** Adds reviewed settings to an element that has a list of them or none. */
+/** Gives an element reviewed settings: in place of its own of the same name, or after the ones it has. */
 export function withSettings(source, element, settings) {
-  const lines = settings.map(({ name, value, ...attributes }) =>
-    `\t\t\t<set name="${name}"${Object.entries(attributes).map(([key, entry]) => ` ${key}="${escapeXml(entry)}"`).join("")}>${escapeXml(value)}</set>\n`).join("");
+  const lines = [];
+  for (const { name, value, ...attributes } of settings) {
+    const line = `<set name="${name}"${Object.entries(attributes).map(([key, entry]) => ` ${key}="${escapeXml(entry)}"`).join("")}>${escapeXml(value)}</set>`;
+    const own = [...source.matchAll(/<set\b[^>]*\bname="([^"]*)"[^>]*>[^<]*<\/set>/g)].filter((match) => match[1] === name);
+    if (own.length > 1) throw new Error(`${element.path}: ${element.id} says "${name}" ${own.length} times`);
+    if (own.length === 1) source = `${source.slice(0, own[0].index)}${line}${source.slice(own[0].index + own[0][0].length)}`;
+    else lines.push(`\t\t\t${line}\n`);
+  }
+  if (lines.length === 0) return source;
   const close = source.indexOf("</setters>");
   if (close !== -1) {
     const indent = /[ \t]*$/.exec(source.slice(0, close))[0];
-    return `${source.slice(0, close - indent.length)}${lines}${indent}${source.slice(close)}`;
+    return `${source.slice(0, close - indent.length)}${lines.join("")}${indent}${source.slice(close)}`;
   }
   const rules = source.indexOf("<rules>");
   if (rules === -1) throw new Error(`${element.path}: ${element.id} has no place for settings`);
-  return `${source.slice(0, rules)}<setters>\n${lines}\t\t</setters>\n\t\t${source.slice(rules)}`;
+  return `${source.slice(0, rules)}<setters>\n${lines.join("")}\t\t</setters>\n\t\t${source.slice(rules)}`;
 }
 
 /**
@@ -839,7 +883,7 @@ async function shippedElements() {
     if (name.startsWith(generatedPrefix) && !edition.authored.test(name.slice(generatedPrefix.length))) continue;
     sources.push(join(CONTENT_DIR, name));
   }
-  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) sources.push(join(SYSTEM_DIR, name));
+  for (const name of ["system-item-riders.xml", "system-proxies.xml", "system-unarmed-riders.xml"]) sources.push(join(SYSTEM_DIR, name));
   for (const full of sources) {
     if (!existsSync(full)) continue;
     const text = await readFile(full, "utf8");
@@ -1016,7 +1060,7 @@ async function buildOutputs(corpus, map) {
 
   // The names were reviewed one by one in the map; the words are compared.
   for (const id of [...descriptions.keys(), ...Object.keys(map.settings ?? {})]) {
-    if (!retained.has(id)) report.replaced.push(`${id}: the map words or sizes an element that is not retained`);
+    if (!retained.has(id)) report.replaced.push(`${id}: the map corrects an element that is not retained`);
   }
   report.wording = missingWording(outputs);
 
@@ -1044,8 +1088,9 @@ async function buildOutputs(corpus, map) {
   for (const spellId of Object.keys(map.spellRolls ?? {})) {
     if (byId.get(spellId)?.type !== "Spell" || !retained.has(spellId)) report.spellRolls.push(`spellRolls ${spellId}: the spell is not retained`);
   }
-  const retainedElements = elements.filter((element) => retained.has(element.id));
-  for (const element of retainedElements) {
+  // Read from the finished files, since the map may have put an id right.
+  const published = [...outputs].flatMap(([path, text]) => scanFile(text, path).nodes.filter((node) => node.kind === "element"));
+  for (const element of published) {
     for (const grantId of element.grants) if (!known.has(grantId)) report.unresolvedGrants.push(`${element.path}: ${element.id} grants ${grantId}`);
     for (const namedId of element.settingIds) if (!known.has(namedId)) report.deadSettings.push(`${element.path}: ${element.id} names ${namedId}`);
     for (const referencedId of referencesOf(element)) {

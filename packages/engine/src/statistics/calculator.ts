@@ -317,6 +317,17 @@ export function classLevelLookup(state: CharacterState, library: ElementLibrary)
   return (name) => levels.get(name.toLowerCase()) ?? 0;
 }
 
+/**
+ * The registered ids a requirement finds: those whose chain in the tree
+ * resolves, and the items whose benefits are active. An item that carries
+ * only numbers registers as a sum entry with no node, so a rule that asks for
+ * it (a hammer that adds to a giant's belt) would never find it in the tree.
+ */
+function presentElementIds(state: CharacterState, library: ElementLibrary, valid: ReadonlySet<string>): Set<string> {
+  const active = new Set(state.items.flatMap((item) => (itemBenefitsActive(library, item) ? [item.itemId, ...item.adorners] : [])));
+  return new Set(state.sum.elements.map((entry) => entry.id).filter((id) => valid.has(id) || active.has(id)));
+}
+
 /** The requirement context for stat rules: registered ids + ability scores. */
 function requirementContext(
   state: CharacterState,
@@ -362,8 +373,7 @@ export function elementRequirementContext(
   library: ElementLibrary,
   values: StatisticsValues,
 ): RequirementContext {
-  const valid = validTreeIds(state, library);
-  const validRegistered = new Set(state.sum.elements.map((e) => e.id).filter((id) => valid.has(id)));
+  const validRegistered = presentElementIds(state, library, validTreeIds(state, library));
   const scores: Record<string, number> = {};
   for (const ability of Object.values(ABILITY_KEY)) {
     scores[ability] = values[`${ability}:score`] ?? state.abilities[ability as keyof CharacterState["abilities"]];
@@ -613,7 +623,7 @@ function ruleSources(
   const valid = validTreeIds(state, library);
   // Element-level requirements re-evaluate against the valid registered set.
   const registered = new Set(state.sum.elements.map((e) => e.id));
-  const validRegistered = new Set([...registered].filter((id) => valid.has(id)));
+  const validRegistered = presentElementIds(state, library, valid);
   const allowsDuplicate = (element: ParsedElement | undefined, id: string): boolean =>
     id in BAKED_ASI || (element?.setters.some((setter) => setter.name === "allow duplicate") ?? false);
 

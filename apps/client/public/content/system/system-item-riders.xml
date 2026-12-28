@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Authored rule appends for magic items.
+
+  The upstream corpus describes a lasting benefit of these items in their text
+  and leaves it out of their rules or settings, so no number on the character
+  follows. Each append below adds what the System Reference Document states; no
+  descriptive text is reproduced here. Damage that depends on the target, a
+  charge or a choice stays in the text alone.
+
+  <append> blocks are applied after all elements are known, so an item keeps its
+  benefit whether it is the bundled one or the same item from an import. A
+  setting is only filled in where the item itself has none of that name. See
+  system-unarmed-riders.xml, which does this for unarmed strikes.
+-->
+<elements>
+
+	<!-- 2024 rules -->
+
+	<!-- Cloak of Invisibility: 3 charges. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_CLOAK_OF_INVISIBILITY">
+		<setters>
+			<set name="charges">3</set>
+		</setters>
+	</append>
+
+	<!-- Demon Armor: Abyssal; unarmed strikes roll a d8, with +1 to attack and damage. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_DEMON_ARMOR">
+		<rules>
+			<grant type="Language" id="ID_LANGUAGE_ABYSSAL" />
+			<stat name="unarmed strike:dice" value="8" bonus="unarmed strike" />
+			<stat name="unarmed strike:attack" value="1" />
+			<stat name="unarmed strike:damage" value="1" />
+		</rules>
+	</append>
+
+	<!-- Dwarven Thrower: thrown; its range is upstream. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_DWARVEN_THROWER">
+		<setters>
+			<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_THROWN, ID_INTERNAL_WEAPON_PROPERTY_VERSATILE</set>
+		</setters>
+	</append>
+
+	<!-- Energy Bow: force damage, whichever bow it is. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_ENERGY_BOW">
+		<setters>
+			<set name="damage" type="force" />
+		</setters>
+	</append>
+
+	<!-- Frost Brand: 1d6 cold on every hit. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_FROST_BRAND">
+		<setters>
+			<set name="extra damage" type="cold">1d6</set>
+		</setters>
+	</append>
+
+	<!-- Gloves of Swimming and Climbing: climb and swim speeds equal to Speed. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_GLOVES_OF_SWIMMING_AND_CLIMBING">
+		<rules>
+			<stat name="speed:climb" value="speed" bonus="base" />
+			<stat name="speed:swim" value="speed" bonus="base" />
+		</rules>
+	</append>
+
+	<!-- Luck Blade: +1 to saving throws. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_LUCK_BLADE">
+		<rules>
+			<stat name="strength:save:misc" value="1" />
+			<stat name="dexterity:save:misc" value="1" />
+			<stat name="constitution:save:misc" value="1" />
+			<stat name="intelligence:save:misc" value="1" />
+			<stat name="wisdom:save:misc" value="1" />
+			<stat name="charisma:save:misc" value="1" />
+		</rules>
+	</append>
+
+	<!-- Mace of Smiting: +1 to attack and damage. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_MACE_OF_SMITING">
+		<setters>
+			<set name="enhancement">1</set>
+		</setters>
+	</append>
+
+	<!-- Quarterstaff of the Acrobat: thrown; its range is upstream. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_QUARTERSTAFF_OF_THE_ACROBAT">
+		<setters>
+			<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_THROWN, ID_INTERNAL_WEAPON_PROPERTY_VERSATILE</set>
+		</setters>
+	</append>
+
+	<!-- Shield of the Cavalier: +2 to AC, on top of the shield's own. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_SHIELD_OF_THE_CAVALIER">
+		<rules>
+			<stat name="ac:shield" value="2" bonus="enhancement" />
+		</rules>
+	</append>
+
+	<!-- Sun Blade: radiant damage, and finesse. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_SUN_BLADE">
+		<setters>
+			<set name="damage" type="radiant" />
+			<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_FINESSE, ID_INTERNAL_WEAPON_PROPERTY_VERSATILE</set>
+		</setters>
+	</append>
+
+	<!-- Sword of Wounding: 2d6 necrotic on every hit. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_SWORD_OF_WOUNDING">
+		<setters>
+			<set name="extra damage" type="necrotic">2d6</set>
+		</setters>
+	</append>
+
+	<!-- Thunderous Greatclub: 1d8 thunder on every hit. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_THUNDEROUS_GREATCLUB">
+		<setters>
+			<set name="extra damage" type="thunder">1d8</set>
+		</setters>
+	</append>
+
+	<!-- Vicious Weapon: 2d6 of the weapon's own type on every hit. -->
+	<append id="ID_WOTC_DMG24_MAGIC_ITEM_VICIOUS_WEAPON">
+		<setters>
+			<set name="extra damage">2d6</set>
+		</setters>
+	</append>
+
+	<!-- 2014 rules -->
+
+	<!-- Demon Armor: as above. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_DEMON_ARMOR">
+		<rules>
+			<grant type="Language" id="ID_LANGUAGE_ABYSSAL" />
+			<stat name="unarmed strike:dice" value="8" bonus="unarmed strike" />
+			<stat name="unarmed strike:attack" value="1" />
+			<stat name="unarmed strike:damage" value="1" />
+		</rules>
+	</append>
+
+	<!-- Dwarven Thrower: thrown, 20/60. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_DWARVEN_THROWER">
+		<setters>
+			<set name="range">20/60</set>
+			<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_THROWN, ID_INTERNAL_WEAPON_PROPERTY_VERSATILE</set>
+		</setters>
+	</append>
+
+	<!-- Frost Brand: 1d6 cold on every hit, and resistance to fire. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_FROST_BRAND">
+		<setters>
+			<set name="extra damage" type="cold">1d6</set>
+		</setters>
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE" />
+		</rules>
+	</append>
+
+	<!-- Staff of Fire: resistance to fire. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_STAFF_OF_FIRE">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_FIRE" />
+		</rules>
+	</append>
+
+	<!-- Staff of Frost: resistance to cold. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_STAFF_OF_FROST">
+		<rules>
+			<grant type="Condition" id="ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_COLD" />
+		</rules>
+	</append>
+
+	<!-- Luck Blade: +1 to saving throws. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_LUCK_BLADE">
+		<rules>
+			<stat name="strength:save:misc" value="1" />
+			<stat name="dexterity:save:misc" value="1" />
+			<stat name="constitution:save:misc" value="1" />
+			<stat name="intelligence:save:misc" value="1" />
+			<stat name="wisdom:save:misc" value="1" />
+			<stat name="charisma:save:misc" value="1" />
+		</rules>
+	</append>
+
+	<!-- Rod of Alertness: advantage on initiative. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_ROD_OF_ALERTNESS">
+		<rules>
+			<grant type="Grants" id="ID_INTERNAL_GRANTS_INITIATIVE_ADVANTAGE" />
+		</rules>
+	</append>
+
+	<!-- Sun Blade: radiant damage, and finesse. -->
+	<append id="ID_WOTC_DMG_MAGIC_ITEM_SUN_BLADE">
+		<setters>
+			<set name="damage" type="radiant" />
+			<set name="weapon properties">ID_INTERNAL_WEAPON_PROPERTY_FINESSE, ID_INTERNAL_WEAPON_PROPERTY_VERSATILE</set>
+		</setters>
+	</append>
+
+</elements>

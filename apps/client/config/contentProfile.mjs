@@ -220,6 +220,15 @@ const SRD_2024_PATHS = [
   "srd-5.2.1/items/items-packs.xml",
   "srd-5.2.1/items/items-tools.xml",
   "srd-5.2.1/items/items-weapons.xml",
+  "srd-5.2.1/items/magic/items-armor.xml",
+  "srd-5.2.1/items/magic/items-potions.xml",
+  "srd-5.2.1/items/magic/items-rings.xml",
+  "srd-5.2.1/items/magic/items-rods.xml",
+  "srd-5.2.1/items/magic/items-scrolls.xml",
+  "srd-5.2.1/items/magic/items-staffs.xml",
+  "srd-5.2.1/items/magic/items-wands.xml",
+  "srd-5.2.1/items/magic/items-weapons.xml",
+  "srd-5.2.1/items/magic/items-wondrous.xml",
   "srd-5.2.1/misc/languages.xml",
   "srd-5.2.1/misc/proficiencies.xml",
   "srd-5.2.1/misc/weapon-mastery-properties.xml",
@@ -249,6 +258,7 @@ export const CONTENT_PROFILES = Object.freeze({
     sourceCategories: LIVE_RELEASE_SOURCE_CATEGORIES,
     includes(relativePath) {
       return (
+        relativePath === "system/system-item-riders.xml" ||
         relativePath === "system/system-proxies.xml" ||
         relativePath === "system/system-unarmed-riders.xml" ||
         PUBLIC_BASE_PATHS.has(relativePath)
@@ -268,6 +278,7 @@ export const CONTENT_PROFILES = Object.freeze({
     includes(relativePath) {
       return (
         (relativePath === "system/system-elements.xml" ||
+          relativePath === "system/system-item-riders.xml" ||
           relativePath === "system/system-proxies.xml" ||
           relativePath === "system/system-unarmed-riders.xml") ||
         REVIEWED_TEST_PATHS.has(relativePath)

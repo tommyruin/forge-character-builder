@@ -67,6 +67,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - 2024 characters can choose every standard and rare language, the Blessed
   Warrior and Druidic Warrior fighting styles, and musket and pistol
   proficiencies.
+- 2024 characters can find, equip and attune the magic items of the free rules.
+  Their bonuses, extra damage, resistances and senses reach the character and
+  the printed sheet.
 - The 2024 familiars show their traits and actions. Find Steed, Summon Dragon,
   Giant Insect, Animate Objects and Phantom Steed show their stat blocks.
 - The result of an import lists what is wrong with the files first, grouped,
@@ -179,6 +182,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - A homebrew pack that changes a book's entry loads without an error message.
 - A homebrew feature that depends on a switch still follows it after a reload.
 - Printed sheets keep every page for characters saved with older item ids.
+- The 2014 Frost Brand, Sun Blade, Luck Blade, Dwarven Thrower, Demon Armor, Rod
+  of Alertness and Staffs of Fire and Frost give every lasting benefit in their
+  text.
+- Adamantine and Mithral Armor offer every armor they can be made from, so they
+  can be worn.
 - Spelling mistakes in the built-in rules text are corrected.
 - The 2024 Criminal's first equipment choice holds 16 GP, and the giant wasp
   companion has no swimming speed.

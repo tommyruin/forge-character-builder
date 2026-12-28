@@ -17,6 +17,7 @@ import {
   filtersOnNothing,
   grantsOfNothing,
   hiddenFrom2024,
+  itemsWithoutABase,
   mistakenEditions,
   optionsLeftOut,
   requirementsOnNothing,
@@ -265,6 +266,10 @@ describe.each(LIBRARIES.map(([name, load], index) => ({ name, load, index })))("
     const library = await load();
     expect(settingsNamingNothing(library)).toEqual([]);
     expect(unexpected(descriptionsShowingNothing(library), DESCRIPTIONS_SHOWING_NOTHING[index]!)).toEqual(NOTHING_UNEXPECTED);
+  });
+
+  it("every magic weapon and armour can be laid over one of its own edition", async () => {
+    expect(itemsWithoutABase(await load())).toEqual([]);
   });
 
   it("every book gives its feats, spells and proficiencies an item, and its edition is recognised", async () => {

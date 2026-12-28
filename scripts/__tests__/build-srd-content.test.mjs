@@ -64,6 +64,14 @@ describe("an element on its way into the content", () => {
       .toContain("<setters>\n\t\t\t<set name=\"height\" modifier=\"2d4\">4'0&quot;</set>\n\t\t</setters>\n\t\t<rules>");
     expect(() => withSettings("<element />", { id: "ID_X", path: FILE }, [height])).toThrow(/ID_X has no place for settings/);
   });
+
+  it("takes a setting it already has in place of its own, unless it says it more than once", () => {
+    const weight = { name: "weight", lb: "3", value: "3 lb." };
+    expect(withSettings(LANTERN, { id: "ID_TEST_LANTERN", path: FILE }, [weight]))
+      .toBe(LANTERN.replace('<set name="weight">2 lb.</set>', '<set name="weight" lb="3">3 lb.</set>'));
+    const twice = LANTERN.replace('<set name="weight">2 lb.</set>', '<set name="weight">2 lb.</set><set name="weight">1 lb.</set>');
+    expect(() => withSettings(twice, { id: "ID_TEST_LANTERN", path: FILE }, [weight])).toThrow(/gear\.xml: ID_TEST_LANTERN says "weight" 2 times/);
+  });
 });
 
 describe("missingWording", () => {

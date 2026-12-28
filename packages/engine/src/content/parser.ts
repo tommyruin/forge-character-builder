@@ -705,11 +705,12 @@ export function parseElementsFile(source: string, declaredBy: string, onUnread?:
   return elements;
 }
 
-/** One top-level <append id="..."> block (merges rules/supports into a target element). */
+/** One top-level <append id="..."> block (merges rules, supports and missing setters into a target element). */
 export interface AppendBlock {
   id: string;
   rules: Rule[];
   supports: string[];
+  setters: Setter[];
 }
 
 /** Parse all top-level <append> blocks from one corpus file. */
@@ -722,10 +723,15 @@ export function parseAppendsFile(source: string, _declaredBy: string, onUnread?:
     if (id === "") continue;
     const rules: Rule[] = [];
     const supports: string[] = [];
+    const setters: Setter[] = [];
     for (const child of childElements(node)) {
       switch (child.name) {
         case "rules":
           rules.push(...parseRules(child, onUnread, { id, name: id, type: "", source: "" }));
+          break;
+        case "setters":
+        case "setter":
+          setters.push(...parseSetters(child));
           break;
         case "supports": {
           const childTags = childElements(child);
@@ -746,7 +752,7 @@ export function parseAppendsFile(source: string, _declaredBy: string, onUnread?:
           break;
       }
     }
-    appends.push({ id, rules, supports });
+    appends.push({ id, rules, supports, setters });
   }
   return appends;
 }

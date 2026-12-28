@@ -21,7 +21,7 @@ export const SYSTEM_ROOT = join(CONTENT_ROOT, "system");
  * content/system-elements.test.ts and the sheet counts in
  * content/sheet-grammar.test.ts.
  */
-export const CORPUS_COUNTS = { elements: 26930, sources: 138, files: 792 } as const;
+export const CORPUS_COUNTS = { elements: 26930, sources: 138, files: 793 } as const;
 
 /**
  * Every corpus file `includePath` admits, on top of the levels, conditions,

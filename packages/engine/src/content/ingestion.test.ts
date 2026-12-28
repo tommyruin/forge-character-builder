@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyLibrary } from "./library.js";
+import { createEmptyLibrary, replaceLibraryFiles } from "./library.js";
 import { contentStatus, ingestContentFiles, removeContentFiles } from "./ingestion.js";
 import { encodeBase64 } from "../platform.js";
 
@@ -94,5 +94,35 @@ describe("browser content ingestion", () => {
     await ingestContentFiles(library, [{ path: "bundle.zip", base64: encodeBase64(body) }]);
     expect(library.byId.get("ID_ZIP")?.identity.name).toBe("Zipped");
     expect(library.fileOrder).toEqual(["nested/content.xml"]);
+  });
+});
+
+describe("an append with settings", () => {
+  const append = (settings: string): string => `<elements><append id="ID_TEST_BLADE"><setters>${settings}</setters></append></elements>`;
+  const blade = `<elements>
+    <element name="Hoarblade" type="Magic Item" source="Sample" id="ID_TEST_BLADE">
+      <setters><set name="weapon">Longsword</set><set name="enhancement">2</set></setters>
+    </element>
+  </elements>`;
+  const settings = (...files: Array<[string, string]>): string[] => {
+    const library = createEmptyLibrary();
+    replaceLibraryFiles(library, files);
+    return library.byId.get("ID_TEST_BLADE")!.setters.map(({ name, value, attrs }) => [name, value, attrs?.type].filter(Boolean).join(" "));
+  };
+
+  it("fills in what the element leaves out, every entry of a name, and leaves its own word standing", () => {
+    const riders = append('<set name="enhancement">1</set><set name="extra damage" type="cold">1d6</set><set name="extra damage" type="fire">1d4</set>');
+    const both = ["weapon Longsword", "enhancement 2", "extra damage 1d6 cold", "extra damage 1d4 fire"];
+    expect(settings(["system/riders.xml", riders], ["srd/blade.xml", blade])).toEqual(both);
+    // The element an import brings is filled in the same way.
+    expect(settings(["system/riders.xml", riders], ["srd/blade.xml", blade], ["imports/blade.xml", blade])).toEqual(both);
+  });
+
+  it("is taken from the first file that gives the setting", () => {
+    expect(settings(
+      ["system/one.xml", append('<set name="extra damage" type="cold">1d6</set>')],
+      ["system/two.xml", append('<set name="extra damage" type="cold">1d12</set><set name="charges">3</set>')],
+      ["srd/blade.xml", blade],
+    )).toEqual(["weapon Longsword", "enhancement 2", "extra damage 1d6 cold", "charges 3"]);
   });
 });

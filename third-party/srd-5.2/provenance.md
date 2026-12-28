@@ -1,11 +1,11 @@
 # System Reference Document 5.2.1 — provenance
 
-Everything under `third-party/srd-5.2/` is the derivation record for the 2024 rules
-content the browser ships. The content itself is sliced from the vendored
-AuroraLegacy/elements corpus (`players-handbook-2024/` and
-`monster-manual-2025/` under `../elements/testdata/core/`), not from this
-document; this directory decides which of those elements the System Reference
-Document covers.
+Everything under `third-party/srd-5.2/` is the derivation record for the 2024
+rules content the browser ships. The content itself is sliced from the vendored
+AuroraLegacy/elements corpus (`players-handbook-2024/`, `monster-manual-2025/`
+and `dungeon-masters-guide-2024/items/` under `../elements/testdata/core/`), not
+from this document; this directory decides which of those elements the System
+Reference Document covers.
 
 ## Source
 
@@ -31,10 +31,11 @@ Document covers.
   element ids that implement it (`entries`), lists corpus elements kept on
   review that the inventory cannot name (`curated`, each with a reason), lists
   every named corpus element that is not published (`excluded`, each with a
-  reason), records the spell rename table (`renames`), the reviewed prose edits
-  (`edits`), whole descriptions taken from the document where the corpus has the
-  handbook's (`descriptions`), the save and damage of spells whose text the engine
-  cannot read (`spellRolls`), and the inventory entries the corpus has nothing for
+  reason), records the spell and item rename table (`renames`), the reviewed
+  prose edits (`edits`), whole descriptions taken from the document where the
+  corpus has the handbook's (`descriptions`), settings stated from the document
+  (`settings`), the save and damage of spells whose text the engine cannot read
+  (`spellRolls`), and the inventory entries the corpus has nothing for
   (`unmappedChapters`, `unmatchedInventory`). The map carries the sha256 of the
   inventory it was reviewed against; the build refuses a stale map.
 - `ip-denylist.json` — names the document does not carry. The build fails on
@@ -48,18 +49,19 @@ Document covers.
 3. `scripts/build-srd-content.mjs build` copies the mapped elements from
    the corpus byte-for-byte, keeps everything they grant or select, drops the
    rest, trims the handbook's introductory prose and one-line pitches from
-   classes, species and backgrounds (the document prints none), applies the
-   rename table, the recorded edits and the document's descriptions, and writes
-   `apps/client/public/content/srd-5.2.1/**.xml` with a generator header. It
-   stops at a sentence that is in neither System Reference Document nor in the
+   classes, species and backgrounds (the document prints none), leaves out the
+   search words the contributors gave magic items (nothing reads them), applies
+   the rename table, the recorded edits and the document's descriptions, and
+   writes `apps/client/public/content/srd-5.2.1/**.xml` with a generator header.
+   It stops at a sentence that is in neither System Reference Document nor in the
    reviewed list, `../srd-wording.json`. `check` (run by `npm run verify`)
    rebuilds in memory and fails on any drift from the committed files.
 
 ## What is not included
 
-- Magic items: the corpus has carried the 2024 Dungeon Master's Guide since the
-  commit pinned in December 2026, but its magic items have not been matched to
-  the document yet.
+- Poisons: the corpus defines them in `dungeon-masters-guide-2024/items/`, but
+  they have not been matched to the document yet. Every magic item there is
+  either mapped to the document or listed under `excluded` with its reason.
 - Most monsters. `../elements/testdata/core/monster-manual-2025/creatures.xml`
   gives the familiars and companions (mapped by the Animals appendix) and the
   stat blocks that mounts and spells show; `curated` names each creature that

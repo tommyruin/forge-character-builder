@@ -331,6 +331,8 @@ interface DamageTerm {
  *    weapon's own damage ("1d8+3 slashing + 1d6 cold");
  *  - `attack ability`: the ability its attack and damage rolls use by default;
  *  - `damage` (`type` attribute), `versatile` and `range`: replace the base's;
+ *    a `damage` with a type and no dice changes the type alone, for an item
+ *    that may be laid over weapons with different dice;
  *  - `weapon properties`: a comma-separated list of weapon property ids that
  *    replaces the base's own (finesse, light, thrown ...).
  * A plain Weapon element is its own base, so a homebrew weapon may use the same
@@ -361,12 +363,13 @@ export function itemWeaponSetters(element: ParsedElement | undefined): ItemWeapo
     .map((setter) => ({ dice: setter.value.trim(), type: setter.attrs?.type?.trim() ?? "" }));
   const abilityName = setterValue(element, "attack ability")?.trim().toLowerCase();
   const ability = abilityName === undefined ? undefined : ABILITY_NAMES.find((entry) => entry.name.toLowerCase() === abilityName);
-  const damage = setterValue(element, "damage")?.trim();
+  const dice = setterValue(element, "damage")?.trim() ?? "";
+  const damageType = setterType(element, "damage") ?? "";
   const properties = setterValue(element, "weapon properties");
   return {
     extraDamage,
     ability: ability?.name ?? null,
-    damage: damage === undefined || damage === "" ? null : { dice: damage, type: setterType(element, "damage") ?? "" },
+    damage: dice === "" && damageType === "" ? null : { dice, type: damageType },
     versatile: setterValue(element, "versatile")?.trim() || null,
     range: setterValue(element, "range")?.trim() || null,
     properties: properties === undefined
@@ -721,7 +724,7 @@ function resolveWeaponRow(
   // A versatile weapon wielded in both hands deals its versatile die. The
   // state carries the document's display location ("Two-Handed").
   const versatileDice = item.location === "Two-Handed" ? (own.versatile ?? setterValue(base, "versatile")) : undefined;
-  const dice = versatileDice ?? own.damage?.dice ?? setterValue(base, "damage") ?? "";
+  const dice = versatileDice ?? (own.damage?.dice || setterValue(base, "damage")) ?? "";
   const type = own.damage?.type ?? setterType(base, "damage") ?? "";
   const damageTotal = modifier + enhancement + categoryDamage + (statistics[`${statisticName}:damage`] ?? 0);
   const damageText = `${weaponDamageString(dice, damageTotal, type)}${extraDamageText(own.extraDamage)}`;

@@ -17,6 +17,7 @@ const RAPIER = "ID_WOTC_PHB_WEAPON_RAPIER";
 const RIMEBLADE = "ID_TEST_MAGIC_RIMEBLADE";
 const SPELLBLADE = "ID_TEST_MAGIC_SPELLBLADE";
 const EMBERBRAND = "ID_TEST_MAGIC_EMBERBRAND";
+const GLOWBLADE = "ID_TEST_MAGIC_GLOWBLADE";
 const COLD_RESISTANCE = "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_COLD";
 const RAY_OF_FROST = "ID_PHB_SPELL_RAY_OF_FROST";
 
@@ -71,6 +72,16 @@ const PACK = `<?xml version="1.0" encoding="utf-8"?>
 \t\t\t<set name="extra damage" type="radiant">1d4</set>
 \t\t</setters>
 \t</element>
+\t<element name="Glowblade" type="Magic Item" source="Weapon Setter Test" id="${GLOWBLADE}">
+\t\t<description><p>Light where the edge should be, on whatever sword it was made from.</p></description>
+\t\t<setters>
+\t\t\t<set name="category">Magic Weapons</set>
+\t\t\t<set name="type" addition="Any Sword">Weapon</set>
+\t\t\t<set name="rarity">Rare</set>
+\t\t\t<set name="weapon">${LONGSWORD}||${RAPIER}</set>
+\t\t\t<set name="damage" type="radiant" />
+\t\t</setters>
+\t</element>
 </elements>
 `;
 
@@ -120,6 +131,16 @@ describe("extra damage dice", () => {
   it("is written into the stored row, not only the live view", () => {
     const { service, id } = wield(RIMEBLADE, LONGSWORD, true);
     expect(service.exportCharacterXml(id)).toMatch(/damage="1d8\+3 slashing \+ 1d6 cold"/);
+  });
+});
+
+describe("a damage type without dice", () => {
+  it("changes the type and keeps the dice of the weapon it is laid over", () => {
+    const { row, service, id, record } = wield(GLOWBLADE, LONGSWORD, false);
+    expect(row().damage).toBe("1d8+2 radiant");
+    service.equipItem(id, record.identifier, "primary-twohanded");
+    expect(row().damage).toBe("1d10+2 radiant");
+    expect(wield(GLOWBLADE, RAPIER, false).row().damage).toBe("1d8+2 radiant");
   });
 });
 

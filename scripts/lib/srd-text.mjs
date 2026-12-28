@@ -170,7 +170,7 @@ export class Wording {
 /** Tags that only style the words inside a sentence; every other tag ends a passage. */
 const INLINE = new Set(["a", "b", "em", "i", "span", "strong", "sub", "sup", "u"]);
 /** Settings and tags that hold ids, filters and search words rather than wording. */
-const NOT_WORDING = new Set(["keywords", "requirements", "slot", "supports"]);
+const NOT_WORDING = new Set(["armor", "keywords", "requirements", "slot", "supports", "weapon"]);
 /** The attributes a player reads. The rest are ids, types, books, levels and styles. */
 const VISIBLE = new Set(["action", "alt", "name", "usage"]);
 const isWording = (text) => /[A-Za-z]{2}/.test(text) && !/\bID_[A-Z0-9]/.test(text);

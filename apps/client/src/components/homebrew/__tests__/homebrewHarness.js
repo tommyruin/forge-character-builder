@@ -17,7 +17,7 @@ export async function baselineFiles() {
   if (baseFiles) return baseFiles;
   const files = new Map();
   for (const name of PUBLIC_BASE_PATHS) files.set(name, await readFile(join(PUBLIC_ROOT, name), 'utf8'));
-  for (const name of ['system-proxies.xml', 'system-unarmed-riders.xml']) {
+  for (const name of ['system-item-riders.xml', 'system-proxies.xml', 'system-unarmed-riders.xml']) {
     files.set(`system/${name}`, await readFile(join(PUBLIC_ROOT, 'system', name), 'utf8'));
   }
   baseFiles = files;

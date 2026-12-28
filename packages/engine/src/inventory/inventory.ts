@@ -25,7 +25,7 @@ import { registrationCount } from "../character/registration-count.js";
 import { randomUuid } from "../platform.js";
 import { getAttr, childElements, type Dnd5eDocument, type Dnd5eNode } from "../dnd5e/document.js";
 import { engineError } from "../errors.js";
-import { escapeXml } from "../selection/selection.js";
+import { escapeXml, evaluateSupportsExpression } from "../selection/selection.js";
 import { elementById, type ElementLibrary } from "../content/library.js";
 import { isContentAllowedForCharacter } from "../content/access.js";
 import type { ExtractEntry, PackExtras, ParsedElement, Rule, Setter } from "../content/parser.js";
@@ -577,14 +577,7 @@ export function itemBaseOptions(library: ElementLibrary, itemId: string, state?:
   if (!element || !setter) return { slot: null, options: [] };
   const candidates = (library.byType.get(setter.name === "weapon" ? "Weapon" : "Armor") ?? [])
     .filter((candidate) => state === undefined || isContentAllowedForCharacter(state, library, candidate));
-  const value = setter.value;
-  const matched = /[|,]/.test(value) || value.includes("ID_")
-    ? candidates.filter((candidate) => matchesBaseSupports(value, candidate))
-    : candidates.filter(
-        (candidate) =>
-          candidate.identity.id !== element.identity.id &&
-          candidate.identity.name.toLowerCase() === value.toLowerCase(),
-      );
+  const matched = candidates.filter((candidate) => isBaseNamedBy(setter.value, candidate));
   // One option per element, never per name: the 2014 and 2024 books each have a
   // Shield, and the character must be able to choose which one the item sits on.
   const seen = new Set<string>();
@@ -604,16 +597,17 @@ export function itemBaseOptions(library: ElementLibrary, itemId: string, state?:
   return { slot: setter.name, options };
 }
 
-/** Support-expression matching for base setters ("A||B" groups, "," tags). */
-function matchesBaseSupports(expression: string, candidate: ParsedElement): boolean {
-  // A tag may also be the candidate's own element id, which names exactly one
-  // base (two editions' Longswords share a name but not an id).
-  const have = new Set([...candidate.supports.map((tag) => tag.trim()), candidate.identity.id]);
-  return expression
-    .split("|")
-    .map((group) => group.trim())
-    .filter((group) => group !== "")
-    .some((group) => group.split(",").map((tag) => tag.trim()).every((tag) => have.has(tag)));
+/**
+ * Whether a base setter names this weapon or armour: by its name, or by an
+ * expression over its groups, its id (two editions' Longswords share a name
+ * but not an id) and its name. The expression is read like every other filter,
+ * so "(Medium||Heavy),!Hide" and "Swords||Glaive" mean what they say.
+ */
+function isBaseNamedBy(value: string, candidate: ParsedElement): boolean {
+  const { id, name } = candidate.identity;
+  const wanted = value.trim().toLowerCase();
+  if (wanted === name.toLowerCase()) return true;
+  return evaluateSupportsExpression(wanted, new Set([...candidate.supports, id, name].map((tag) => tag.trim().toLowerCase())));
 }
 
 // ---------------------------------------------------------------------------

@@ -66,6 +66,9 @@ describe("SRD 5.2.1 allowlist", () => {
     expect(Object.keys(map.entries).filter((key) => key.startsWith("species/"))).toHaveLength(9);
     expect(Object.keys(map.entries).filter((key) => key.startsWith("feats/"))).toHaveLength(17);
     expect(Object.keys(map.entries).filter((key) => key.startsWith("spells/"))).toHaveLength(339);
+    // The inventory's 258 lines are 257 items: one heading wraps onto a second line.
+    expect(Object.keys(map.entries).filter((key) => key.startsWith("magicItems/"))).toHaveLength(257);
+    expect(Object.keys(map.unmatchedInventory).filter((key) => key.startsWith("magicItems/"))).toEqual(["magicItems/and location"]);
   });
 
   it("resolves every mapped id and accounts for every named corpus element", async () => {
@@ -86,10 +89,10 @@ describe("SRD 5.2.1 allowlist", () => {
     expect(unaccounted).toEqual([]);
   });
 
-  it("renames every spell the document lists without its original proper noun", async () => {
+  it("renames every spell and item the document lists without its original proper noun", async () => {
     const map = JSON.parse(await readFile(join(SRD_DIR, "srd-5.2.1.map.json"), "utf8"));
     const denylist = JSON.parse(await readFile(join(SRD_DIR, "ip-denylist.json"), "utf8")).patterns.map((pattern: string) => new RegExp(pattern, "i"));
-    expect(Object.keys(map.renames)).toHaveLength(17);
+    expect(Object.keys(map.renames)).toHaveLength(26);
     for (const [from, to] of Object.entries<string>(map.renames)) {
       expect(denylist.some((pattern: RegExp) => pattern.test(from)), `${from} should be denylisted`).toBe(true);
       expect(denylist.some((pattern: RegExp) => pattern.test(to)), `${to} must not be denylisted`).toBe(false);

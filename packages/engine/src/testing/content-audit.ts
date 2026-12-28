@@ -9,6 +9,7 @@ import { missingGrantDiagnostics } from "../content/missing-grants.js";
 import type { ParsedElement, Rule, SelectRule } from "../content/parser.js";
 import { bookCodes } from "../content/proxies.js";
 import { normalizeSourceName } from "../content/sourceIdentity.js";
+import { itemBaseOptions } from "../inventory/inventory.js";
 import { spellRollRows } from "../magic/reconcile.js";
 import { spellInfo } from "../magic/spelllist.js";
 import { damageSlotScaling, parseSpellHealing } from "../play/spell-healing.js";
@@ -49,6 +50,21 @@ export function settingsNamingNothing(library: ElementLibrary): string[] {
         for (const id of idsIn(named)) if (!library.byId.has(id)) out.push(`${element.identity.id} | ${setter.name} | ${id}`);
       }
     }
+  }
+  return out;
+}
+
+/**
+ * Magic weapons and armour with nothing to be laid over: no base at all, or
+ * none a character who plays by the item's own edition may use.
+ */
+export function itemsWithoutABase(library: ElementLibrary): string[] {
+  const out: string[] = [];
+  for (const { identity: { id, name } } of library.byType.get("Magic Item") ?? []) {
+    const { slot, options } = itemBaseOptions(library, id);
+    if (slot === null) continue;
+    const other = { "2014": "2024", "2024": "2014", shared: null }[library.ruleset.get(id) ?? "shared"];
+    if (!options.some((option) => library.ruleset.get(option.id) !== other)) out.push(`${id} | ${name}`);
   }
   return out;
 }

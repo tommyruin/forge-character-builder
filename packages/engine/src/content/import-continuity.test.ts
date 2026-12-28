@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildLoadIssues } from "../character/options.js";
 import { pendingSelectionRules } from "../selection/selection.js";
-import { archetypesOf, openSaved, savedBuild, type CharacterFacts } from "../testing/build-sweep.js";
+import { archetypesOf, BUILD_ID, fillChoices, openSaved, savedBuild, startBuild, wear, type CharacterFacts } from "../testing/build-sweep.js";
 import { buildCharacter, freshService, ID } from "../testing/character-factory.js";
 import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
 import type { ElementLibrary } from "./library.js";
@@ -76,6 +76,31 @@ it("changes nothing about a saved character", () => {
     for (const change of changes(openSaved(shipped, xml), openSaved(imported, xml))) found.set(change, name);
   }
   expect([...found]).toEqual([]);
+}, 60_000);
+
+/** Magic items an import does change, and how. */
+const CHANGED_ITEMS: Readonly<Record<string, readonly string[]>> = {
+  // The repository's entry grants ordinary Darkvision where the text says 1 foot.
+  ID_WOTC_DMG24_MAGIC_ITEM_EYES_OF_MINUTE_SEEING: ["number darkvision:range: 1, then 60"],
+};
+
+it.each([
+  ["2014", "ID_WOTC_PHB_CLASS_FIGHTER"],
+  ["2024", "ID_WOTC_PHB24_CLASS_FIGHTER"],
+])("changes nothing about a saved %s character who wears a magic item", (edition, classId) => {
+  const service = startBuild(shipped, { classId, level: 5 });
+  fillChoices(service, shipped);
+  const items = shipped.byType.get("Magic Item")!.map(({ identity }) => identity.id).filter((id) => shipped.ruleset.get(id) === edition);
+  expect(items.length).toBeGreaterThan(340);
+  const found: Record<string, string[]> = {};
+  for (const id of items) {
+    const { identifier } = wear(service, id);
+    const xml = service.exportCharacterXml(BUILD_ID);
+    const changed = changes(openSaved(shipped, xml), openSaved(imported, xml));
+    if (changed.length > 0) found[id] = changed;
+    service.removeItem(BUILD_ID, identifier);
+  }
+  expect(found).toEqual(Object.fromEntries(Object.entries(CHANGED_ITEMS).filter(([id]) => items.includes(id))));
 }, 60_000);
 
 // A saved character names what it has by id.

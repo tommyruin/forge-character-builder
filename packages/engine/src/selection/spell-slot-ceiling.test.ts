@@ -51,7 +51,7 @@ async function shippedLibrary(transform?: (name: string, xml: string) => string)
     const xml = await readFile(join(PUBLIC_ROOT, name), "utf8");
     files.set(name, transform?.(name, xml) ?? xml);
   }
-  for (const name of ["system-proxies.xml", "system-unarmed-riders.xml"]) {
+  for (const name of ["system-item-riders.xml", "system-proxies.xml", "system-unarmed-riders.xml"]) {
     files.set(`system/${name}`, await readFile(join(SYSTEM_ROOT, name), "utf8"));
   }
   const library = createEmptyLibrary();

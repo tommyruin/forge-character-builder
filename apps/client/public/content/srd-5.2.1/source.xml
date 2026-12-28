@@ -2,9 +2,10 @@
 <!--
 	Authored Source elements for the shipped 2024 baseline.
 
-	The vendored corpus files (source.xml in core/players-handbook-2024 and
-	core/monster-manual-2025) carry the publisher's product descriptions,
-	which are not System Reference Document text, so they are not published.
+	The vendored corpus files (source.xml in core/players-handbook-2024,
+	core/dungeon-masters-guide-2024 and core/monster-manual-2025) carry the
+	publisher's product descriptions, which are not System Reference Document
+	text, so they are not published.
 	These elements keep the corpus's identity, name and abbreviation so that
 	every shipped 2024 element still belongs to its book, characters exported
 	from Aurora that restrict a source keep working, and a later upload of the
@@ -17,7 +18,7 @@
 	<element name="Player’s Handbook (2024)" type="Source" source="Core" id="ID_WOTC_SOURCE_PLAYERS_HANDBOOK_2024">
 		<description>
 			<p><strong>The 2024 rules for character creation: classes, subclasses, backgrounds, species, feats, equipment and spells.</strong></p>
-			<p>This source contains only the content published in System Reference Document 5.2.1, which Wizards of the Coast LLC makes available under the Creative Commons Attribution 4.0 International License. Magic items from the 2024 rules are not included. Import the full book from your own content to add the rest.</p>
+			<p>This source contains only the content published in System Reference Document 5.2.1, which Wizards of the Coast LLC makes available under the Creative Commons Attribution 4.0 International License. Import the full book from your own content to add the rest.</p>
 		</description>
 		<setters>
 			<set name="abbreviation">PHB24</set>
@@ -30,9 +31,25 @@
 			<set name="incomplete">true</set>
 		</setters>
 	</element>
+	<element name="Dungeon Master’s Guide (2024)" type="Source" source="Core" id="ID_WOTC_SOURCE_DUNGEON_MASTERS_GUIDE_2024">
+		<description>
+			<p><strong>The 2024 rules for magic items: armor, potions, rings, rods, scrolls, staffs, wands, weapons and wondrous items.</strong></p>
+			<p>This source contains only content published in System Reference Document 5.2.1, which Wizards of the Coast LLC makes available under the Creative Commons Attribution 4.0 International License. Import the full book from your own content to add the rest.</p>
+		</description>
+		<setters>
+			<set name="abbreviation">DMG24</set>
+			<set name="url">https://www.dndbeyond.com/srd</set>
+			<set name="author" abbreviation="WOTC" url="http://dnd.wizards.com">Wizards of the Coast</set>
+			<set name="information">D&amp;D 5.5e. This source contains only content published in System Reference Document 5.2.1, licensed under CC BY 4.0.</set>
+			<set name="official">true</set>
+			<set name="core">true</set>
+			<set name="release">20241112</set>
+			<set name="incomplete">true</set>
+		</setters>
+	</element>
 	<element name="Monster Manual (2025)" type="Source" source="Core" id="ID_WOTC_SOURCE_MONSTER_MANUAL_2025">
 		<description>
-			<p><strong>The 2024 rules for the creatures a character keeps or calls: familiars, mounts and what some spells create.</strong></p>
+			<p><strong>The 2024 rules for the creatures a character keeps or calls: familiars, mounts and what some spells and magic items create.</strong></p>
 			<p>This source contains only content published in System Reference Document 5.2.1, which Wizards of the Coast LLC makes available under the Creative Commons Attribution 4.0 International License. Import the full book from your own content to add the rest.</p>
 		</description>
 		<setters>

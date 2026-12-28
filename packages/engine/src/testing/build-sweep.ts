@@ -7,6 +7,7 @@
 import type { AbilityScores, RegisteredElement } from "../character/state.js";
 import type { CharacterService } from "../character/service.js";
 import type { ElementLibrary } from "../content/library.js";
+import type { InventoryItemDto } from "../inventory/inventory.js";
 import {
   pendingSelectionRules,
   selectionOptions,
@@ -17,7 +18,9 @@ import {
 import { computeStatistics } from "../statistics/calculator.js";
 import { freshService } from "./character-factory.js";
 
-const ID = "sweep";
+/** The id every character built here is kept under. */
+export const BUILD_ID = "sweep";
+const ID = BUILD_ID;
 
 const EVEN_ABILITIES: AbilityScores = {
   strength: 14, dexterity: 14, constitution: 14, intelligence: 14, wisdom: 14, charisma: 14,
@@ -182,6 +185,23 @@ export function fillChoices(
     if (!progress) unsettled = [];
   }
   return [...empty, ...new Set(unsettled), ...errors];
+}
+
+/**
+ * Adds an item, laid over the named base or the first it can have, and puts it
+ * on as far as it goes: equipped where it has a place, attuned where it can be.
+ * Returns the item as the inventory then lists it.
+ */
+export function wear(service: CharacterService, itemId: string, baseName?: string): InventoryItemDto {
+  const bases = service.getItemBaseOptions(ID, itemId).options;
+  const base = baseName === undefined ? bases[0] : bases.find((option) => option.name === baseName);
+  const had = new Set(service.getInventory(ID).items.map((item) => item.identifier));
+  const added = service
+    .addItem(ID, { itemId, amount: 1, baseElementId: base?.id ?? null })
+    .items.find((item) => !had.has(item.identifier))!;
+  if (added.isEquippable && !added.isEquipped) service.equipItem(ID, added.identifier, added.equipLocations[0]!);
+  if (added.isAttunable) service.attuneItem(ID, added.identifier, true);
+  return service.getInventory(ID).items.find((item) => item.identifier === added.identifier)!;
 }
 
 /** What the pages of a built character would show unfinished, or fail to show at all. */
