@@ -173,6 +173,11 @@ project uses [Semantic Versioning](https://semver.org/).
   file changes only once the character does.
 - Take back every level of a reopened character, also when the subclass was
   chosen after the levels or comes from the other rules version.
+- A multiclass character gets a subclass's features and spells at the levels of
+  that class, whatever order the choices are made in. A saved character loses
+  the ones that came too early at its next change.
+- An option that asks for a level, such as a 2014 invocation, counts the levels
+  in its own class.
 - Spell scrolls use the spell, book, rules and price of the character's
   edition, including scrolls saved earlier.
 - Where several imported books print a spell, its saved scroll shows the newest

@@ -385,7 +385,10 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - A level-gated `<grant>` on a feature registered at an earlier level — a
   class feature's, gated on the class level; a race's, feat's or item's, gated
   on the character level — registers when that level arrives and is removed
-  again by the delevel that takes the level away.
+  again by the delevel that takes the level away. The order of the choices makes
+  no difference: a subclass picked after the levels gives what its class has
+  reached. In a requirement, `[level:N]` counts that same level, and
+  `[character:N]` always the character's.
 - A Spell select's `$(spellcasting:slots)` token expands to every slot level the
   caster has at its current level in its own class (multiclass-variant levels
   count toward that class; a subclass caster such as the Eldritch Knight counts

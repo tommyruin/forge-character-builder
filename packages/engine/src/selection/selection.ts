@@ -142,11 +142,33 @@ const ABILITY_BY_NAME: Record<string, keyof CharacterState["abilities"]> = {
   charisma: "charisma",
 };
 
+/**
+ * The level that counts at a place in the tree, for a rule's `level` and for
+ * `[level:N]`: inside a class the levels in that class, everywhere else the
+ * character's. What a domain gives at cleric level 5 is still to come for a
+ * Cleric 3 / Fighter 5.
+ */
+export function levelAt(state: CharacterState, path: readonly number[]): number {
+  let level = state.level;
+  let nodes = state.elements;
+  for (const index of path) {
+    const node = nodes[index];
+    if (node === undefined) break;
+    if ((node.type === "Class" || node.type === "Multiclass") && (node.registered ?? "") !== "") {
+      const levels = state.levelHistory.flatMap((entry) => (entry.classId === node.registered ? [entry.classLevel] : []));
+      level = levels.length > 0 ? Math.max(...levels) : state.level;
+    }
+    nodes = node.children;
+  }
+  return level;
+}
+
 function requirementContext(
   state: CharacterState,
   library?: ElementLibrary,
   extraIds: string[] = [],
-  levelOverride?: number,
+  level = state.level,
+  characterLevel = Math.max(state.level, level),
 ): RegistrationContext {
   const registered = new Set(state.sum.elements.map((e) => e.id));
   if (library) {
@@ -190,7 +212,8 @@ function requirementContext(
       const key = ABILITY_BY_NAME[name];
       return key ? state.abilities[key] : statValue(name);
     },
-    level: levelOverride ?? state.level,
+    level,
+    characterLevel,
     classLevel: (name) => classLevels.get(name) ?? 0,
     registered,
     ids: [],
@@ -202,10 +225,10 @@ export { requirementContext as createRegistrationContext };
 /**
  * The requirement context an empty selection is judged in: the character as
  * it was when the choice was granted. A multi-level level-up (1->5) grants a
- * warlock's level-2 invocations at character level 2, so a "[level:5]"
- * invocation is not yet among them; the level-5 choices see level 5. A choice
- * under a class counts its `requiredLevel` in that class (the character level
- * when the class reached it); any other choice counts character levels.
+ * warlock's level-2 invocations at level 2, so a "[level:5]" invocation is not
+ * yet among them; the level-5 choices see level 5. A choice under a class
+ * counts its `requiredLevel` in that class, and the character's level when the
+ * class reached it; any other choice counts character levels.
  * Undefined when the choice belongs to the current level, or its grant point
  * cannot be placed. A filled choice is a swap and is judged as of now.
  */
@@ -256,7 +279,21 @@ function grantPointContext(
     const name = nameOf(entry.classId);
     if (name !== undefined) classLevels.set(name.toLowerCase(), entry.classLevel);
   }
-  return { ...requirementContext(state, library, [], grantLevel), classLevel: (name) => classLevels.get(name) ?? 0 };
+  return {
+    ...requirementContext(state, library, [], classId === undefined ? grantLevel : requiredLevel, grantLevel),
+    classLevel: (name) => classLevels.get(name) ?? 0,
+  };
+}
+
+/** The context a choice's options are judged in: as of its grant point while it is open, as of now otherwise. */
+function optionContext(
+  state: CharacterState,
+  library: ElementLibrary,
+  rule: SelectionRule,
+  ctx: RequirementContext | undefined,
+): RequirementContext {
+  return grantPointContext(state, library, rule) ??
+    { ...(ctx ?? requirementContext(state, library)), level: levelAt(state, rule.path) };
 }
 
 function isEligible(
@@ -337,7 +374,7 @@ function authoredSelectResolution(
 
   let ctx: RequirementContext | undefined;
   const isActive = (select: SelectRule): boolean =>
-    selectEligible(select, state, (ctx ??= requirementContext(state, library)));
+    selectEligible(select, state, (ctx ??= requirementContext(state, library, [], levelAt(state, parentPath))));
   const resolved = (select: SelectRule, ruleIndex: number, active = isActive(select)): AuthoredSelectResolution => ({
     hasCandidates: true,
     select,
@@ -1180,7 +1217,7 @@ export function selectionOptions(
       detail: null,
     }));
   }
-  const requirementCtx = grantPointContext(state, library, rule) ?? ctx ?? requirementContext(state, library);
+  const requirementCtx = optionContext(state, library, rule, ctx);
   const authored = authoredSelectResolution(state, library, rule);
   const supports = authored.select ? expandSelectSupports(state, library, authored.select, isFilledSlot(rule)) : undefined;
   if (authored.hasCandidates && (authored.select === undefined || !authored.active)) return [];
@@ -1221,7 +1258,7 @@ export function hasAvailableSelectionOptions(
     const select = selectRuleFor(state, library, rule);
     return (select?.items?.length ?? 0) > 0;
   }
-  const requirementCtx = grantPointContext(state, library, rule) ?? ctx ?? requirementContext(state, library);
+  const requirementCtx = optionContext(state, library, rule, ctx);
   const authored = authoredSelectResolution(state, library, rule);
   const supports = authored.select ? expandSelectSupports(state, library, authored.select, isFilledSlot(rule)) : undefined;
   if (authored.hasCandidates && (authored.select === undefined || !authored.active)) return false;
@@ -1357,13 +1394,14 @@ export function reconcilePendingGrants(
         if (element) {
           const before = ctx.ids.length;
           const children: TreeNode[] = [];
+          const at = { ...ctx, level: levelAt(state, here) };
           for (const rule of element.rules) {
             if (rule.kind !== "grant") continue;
             const target = resolveGrant(rule, library);
             if (!target) continue;
             if (ctx.registered.has(target.identity.id) || ctx.ids.includes(target.identity.id)) continue;
-            if (!grantEligible(rule, state, ctx, registeredId)) continue;
-            const registered = registerElement(target, library, state, ctx, new Set());
+            if (!grantEligible(rule, state, at, registeredId)) continue;
+            const registered = registerElement(target, library, state, at, new Set());
             if (registered !== null) {
               children.push({ kind: "element", element: target, children: registered });
             }
@@ -1685,11 +1723,13 @@ function removeInvalidGrantChildren(state: CharacterState, library: ElementLibra
   for (;;) {
     const ctx = requirementContext(state, library);
     const stale = new Set<string>();
-    const walk = (nodes: RegisteredElement[]): void => {
-      for (const node of nodes) {
+    const walk = (nodes: RegisteredElement[], path: number[]): void => {
+      nodes.forEach((node, index) => {
+        const here = [...path, index];
         const ownerId = node.id || node.registered || "";
         const owner = ownerId === "" ? undefined : library.byId.get(ownerId) ?? ENGINE_INTERNAL_ELEMENTS.get(ownerId);
         if (owner) {
+          const at = { ...ctx, level: levelAt(state, here) };
           for (const child of node.children) {
             const childId = child.id || child.registered || "";
             if (childId === "") continue;
@@ -1697,15 +1737,15 @@ function removeInvalidGrantChildren(state: CharacterState, library: ElementLibra
               (candidate): candidate is GrantRule =>
                 candidate.kind === "grant" && resolveGrant(candidate, library)?.identity.id === childId,
             );
-            if (grants.length > 0 && !grants.some((grant) => grantEligible(grant, state, ctx, ownerId))) {
+            if (grants.length > 0 && !grants.some((grant) => grantEligible(grant, state, at, ownerId))) {
               for (const id of subtreeIds([child])) stale.add(id);
             }
           }
         }
-        walk(node.children);
-      }
+        walk(node.children, here);
+      });
     };
-    walk(state.elements);
+    walk(state.elements, []);
     if (stale.size === 0) return;
 
     const prune = (nodes: RegisteredElement[]): RegisteredElement[] =>
@@ -1779,7 +1819,7 @@ export function setSelection(
     throw engineError("invalid-argument", `element '${selectionId}' is not of type '${rule.type}'`);
   }
   const base = replacing ? clearSelection(state, library, rule) : cloneState(state);
-  const ctx = requirementContext(base, library);
+  const ctx = requirementContext(base, library, [], levelAt(state, rule.path));
   // Judged as of the grant point; the element still registers at today's level.
   if (!isEligible(base, library, rule, grantPointContext(base, library, rule) ?? ctx, element)) {
     throw engineError("invalid-argument", `element '${selectionId}' is not eligible for rule '${rule.type}'`);
@@ -2085,7 +2125,7 @@ export function planSelectionEdits(
     const base = replacing ? clearSelection(state, library, rule) : cloneState(state);
     const element = library.byId.get(selectionId);
     if (!element) throw engineError("not-found", `element '${selectionId}' not found`);
-    const ctx = requirementContext(base, library);
+    const ctx = requirementContext(base, library, [], levelAt(state, rule.path));
     registerElement(element, library, base, ctx, new Set());
     reconcile = reconcilePendingGrants(base, library, ctx);
   }

@@ -17,6 +17,7 @@ import {
   attrValueRange,
   createRegistrationContext,
   escapeXml,
+  levelAt,
   nodeByPath,
   registerElement,
   renderNodes,
@@ -660,7 +661,7 @@ export function planRulesetModeEdits(
 
     if (item.newElementId !== null) {
       const alternative = library.byId.get(item.newElementId)!;
-      const ctx = createRegistrationContext(state, library);
+      const ctx = createRegistrationContext(state, library, [], levelAt(state, path));
       const nodes = registerElement(alternative, library, state, ctx, new Set());
       const children = renderNodes(nodes ?? [], pad.length + 1);
       const open = renderWrapperOpen({

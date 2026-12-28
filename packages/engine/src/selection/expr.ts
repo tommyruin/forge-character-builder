@@ -10,7 +10,9 @@
  *
  * Atoms: `ID_...` is true when the context has the element registered;
  * `[ability:min]` (e.g. `[dex:13]`) is a score comparison; `[level:N]` compares
- * character level; `[level:class:N]` compares a class level. Bracket atoms
+ * the level that counts where the element stands (a class's own inside that
+ * class, see `levelAt`), `[character:N]` always the character's and
+ * `[level:class:N]` the levels in the class it names. Bracket atoms
  * with more segments split on the last colon into a stat path and a minimum
  * (`[innate speed:climb:1]`), resolved through the context's `ability()` —
  * contexts back unknown names with the computed statistics, and a name that
@@ -25,7 +27,10 @@ export interface RequirementContext {
   /** True when a registered element has the given type (e.g. `[type:class]`). */
   hasType?(type: string): boolean;
   ability(name: string): number;
+  /** The level `[level:N]` and a rule's `level` compare with. */
   level: number;
+  /** The character's level, for `[character:N]`; left out where `level` is that. */
+  characterLevel?: number;
   /** Levels gained in the class with the given (lowercased) name (`[level:wizard:1]`). */
   classLevel?(name: string): number;
   /** Whether what is worn or held in the slot is of the given kind (`[armor:heavy]`). */
@@ -241,7 +246,8 @@ class Parser {
     if (name === "type" && parts.length === 2) return this.ctx.hasType?.(parts[1]!) ?? false;
     const minimum = Number(parts[parts.length - 1]);
     if (Number.isNaN(minimum)) return this.ctx.worn?.(name, parts[parts.length - 1]!) ?? false;
-    if (name === "level" || name === "character") return this.ctx.level >= minimum;
+    if (name === "level") return this.ctx.level >= minimum;
+    if (name === "character") return (this.ctx.characterLevel ?? this.ctx.level) >= minimum;
     if (name.startsWith("level:")) {
       const className = name.slice("level:".length).toLowerCase();
       const levels = this.ctx.classLevel?.(className) ?? 0;

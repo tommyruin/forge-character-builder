@@ -24,7 +24,8 @@
  *   to reconcile and nothing to disturb.
  * - the level planner owns level-gated grants and the class and level
  *   containers' own progression. A conditional choice nested on a feature
- *   can come and go long after that level, so the sweep owns it instead.
+ *   can come and go long after that level, so the sweep owns it instead. It
+ *   also takes away what stands there before its level.
  */
 
 import type { ElementLibrary } from "../content/library.js";
@@ -41,6 +42,7 @@ import {
   createRegistrationContext,
   grantEligible,
   hasSelectionChecksum,
+  levelAt,
   matchesSupports,
   nodeByPath,
   registerDefaultCompanion,
@@ -86,6 +88,15 @@ function reconcilable(rule: Rule, owner: ParsedElement): rule is SelectRule | Gr
 
 /** Elements whose rules the level planner applies, one level at a time. */
 const LEVEL_PLANNED = ["Level", "Class", "Multiclass"];
+
+/**
+ * True when a rule waits for a later level. Older versions gave a subclass's
+ * later features at the character's level instead of the class's.
+ */
+function tooEarly(rule: Rule, owner: ParsedElement, level: number): rule is SelectRule | GrantRule {
+  return (rule.kind === "select" || rule.kind === "grant") && (rule.level ?? 0) > level &&
+    !LEVEL_PLANNED.includes(owner.identity.type);
+}
 
 /**
  * True when opening a file adds what the rule should have put there: the
@@ -266,9 +277,7 @@ function findGrantChild(node: RegisteredElement, targetId: string): RegisteredEl
  * Ids an owner's grant rules still grant under `ctx`. Content often grants one
  * target from several rules, one per gating choice — the 2024 Draconic
  * Resistance grants fire separately for Brass, Gold and Red — so an unmet rule
- * may only take its target away when no sibling rule still holds. Level-gated
- * rules are left out: they materialise under a level node, never under the
- * owner (see the module header).
+ * may only take its target away when no sibling rule still holds.
  */
 function heldGrantTargets(
   owner: ParsedElement,
@@ -278,7 +287,7 @@ function heldGrantTargets(
 ): Set<string> {
   const held = new Set<string>();
   for (const rule of owner.rules) {
-    if (rule.kind !== "grant" || rule.level !== undefined) continue;
+    if (rule.kind !== "grant" || (rule.level ?? 0) > ctx.level) continue;
     if (!grantSwitchOpen(state, owner.identity.id, rule.condition)) continue;
     if ((rule.requirements ?? "").trim() !== "" && !evaluateRequirements(rule.requirements, ctx)) continue;
     const target = resolveGrant(rule, library);
@@ -304,27 +313,6 @@ interface Addition {
 const startsWith = (path: number[], prefix: number[]): boolean =>
   prefix.length <= path.length && prefix.every((index, position) => path[position] === index);
 
-/** Class/Multiclass container paths and the class level reached in each. */
-function classContainers(state: CharacterState): Array<{ path: number[]; level: number }> {
-  const levels = new Map<string, number>();
-  for (const entry of state.levelHistory) {
-    levels.set(entry.classId, Math.max(levels.get(entry.classId) ?? 0, entry.classLevel));
-  }
-  const out: Array<{ path: number[]; level: number }> = [];
-  const walk = (nodes: RegisteredElement[], path: number[]): void => {
-    nodes.forEach((node, index) => {
-      const here = [...path, index];
-      const registered = node.registered ?? "";
-      if ((node.type === "Class" || node.type === "Multiclass") && registered !== "") {
-        out.push({ path: here, level: levels.get(registered) ?? state.level });
-      }
-      walk(node.children, here);
-    });
-  };
-  walk(state.elements, []);
-  return out;
-}
-
 /**
  * Plans the edits that bring requirement-gated select and grant rules back in
  * line with the character's registered elements. Returns `changed: false` and
@@ -339,10 +327,8 @@ export function reconcileRegistrationRules(
 ): RuleReconcileResult {
   if (document.root.build.elements?.node === undefined) return NOTHING;
 
-  // `level=` inside a class container means that class's level, everywhere else
-  // the character's — the same split the leveling planner makes. Requirement
-  // atoms like [level:3] read ctx.level, so the context follows the walk.
-  const containers = classContainers(state);
+  // Requirement atoms like [level:3] read ctx.level, so the context follows
+  // the walk (see levelAt).
   const contexts = new Map<number, ReturnType<typeof createRegistrationContext>>();
   const contextFor = (level: number): ReturnType<typeof createRegistrationContext> => {
     let ctx = contexts.get(level);
@@ -351,17 +337,6 @@ export function reconcileRegistrationRules(
       contexts.set(level, ctx);
     }
     return ctx;
-  };
-  const levelAt = (path: number[]): number => {
-    let level = state.level;
-    let depth = 0;
-    for (const container of containers) {
-      if (container.path.length > depth && startsWith(path, container.path)) {
-        level = container.level;
-        depth = container.path.length;
-      }
-    }
-    return level;
   };
 
   const removals: Removal[] = [];
@@ -376,9 +351,9 @@ export function reconcileRegistrationRules(
       const here = [...path, index];
       const owner = ownerElement(library, node);
       if (owner !== undefined) {
-        const ctx = contextFor(levelAt(here));
+        const ctx = contextFor(levelAt(state, here));
         const leaving = new Set(
-          owner.rules.filter((rule) => reconcilable(rule, owner)).filter((rule) => {
+          owner.rules.filter((rule) => reconcilable(rule, owner) || tooEarly(rule, owner, ctx.level)).filter((rule) => {
             if (ruleEligible(rule, owner, state, ctx)) return false;
             if (rule.level !== undefined) return true;
             return removable(rule, ctx, rule.kind !== "grant" || grantSwitchOpen(state, owner.identity.id, rule.condition));
@@ -450,7 +425,7 @@ export function reconcileRegistrationRules(
       if (outermost.some((removal) => startsWith(here, removal.path))) return;
       const owner = ownerElement(library, node);
       if (owner !== undefined) {
-        const ctx = contextFor(levelAt(here));
+        const ctx = contextFor(levelAt(state, here));
         const spawned: TreeNode[] = [];
         const sumIds: string[] = [];
         const flips: RuleFlip[] = [];

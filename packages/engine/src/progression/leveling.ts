@@ -458,7 +458,7 @@ function withNestedLevelRules(
       container.children,
       containerPath,
       classLevel,
-      createRegistrationContext(state, library, extraIds, classLevel),
+      createRegistrationContext(state, library, extraIds, classLevel, totalLevel),
       false,
     );
   }
