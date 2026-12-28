@@ -1,4 +1,8 @@
 import { strFromU8, unzip } from 'fflate';
+import { escapeXml } from './components/homebrew/xmlBuilder.js';
+import { importedFileName, isImportedPath, safeContentSourceId } from './transport/contentStorage.js';
+
+export const MAX_IMPORT_ROWS = 100;
 
 export const CONTENT_IMPORT_LIMITS = Object.freeze({
   maxFiles: 2000,
@@ -1236,34 +1240,93 @@ async function fetchBranchHead(owner, repo, branch, fetchImpl) {
   }
 }
 
-// Summarise only the files the resolver already read. The engine handles validation,
-// duplicate IDs and append rules at install time, so these are input counts.
-export async function summariseRulesImport(files, signal) {
+// All files in a source share an imports/<source>/ prefix. The engine
+// compares the remaining path one segment at a time, with the last id winning.
+function compareFiles(left, right) {
+  const a = left.relativePath.split('/');
+  const b = right.relativePath.split('/');
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const order = a[i].localeCompare(b[i]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
+// Check the distinct ids in one worker call, without asking it to send the
+// entire library (including every description and rule) to the page.
+async function countReplacements(entries, sourceId, checkPack) {
+  if (!checkPack || !entries.size) return 0;
+  const ids = Array.from(entries.keys(), (id) => `<element id="${escapeXml(id)}"/>`);
+  const findings = await checkPack({ path: '', xml: `<elements>${ids.join('')}</elements>` });
+  const source = safeContentSourceId(sourceId);
+  let replaced = 0;
+  for (const { kind, elementId, otherFile } of findings) {
+    if (kind !== 'duplicate-id' || !otherFile) continue;
+    if (isImportedPath(otherFile) && otherFile.split('/')[1].localeCompare(source) > 0) {
+      entries.get(elementId).used = `${importedFileName(otherFile)}, already in your library`;
+    } else {
+      replaced++;
+    }
+  }
+  return replaced;
+}
+
+export async function summariseRulesImport(files, signal, sourceId, checkPack) {
   const parser = new DOMParser();
   const counts = new Map();
   const unreadable = new Set();
+  const entries = new Map();
+  const conflicts = [];
+  let duplicates = 0;
   let total = 0;
   let lastYield = performance.now();
-  for (const file of files) {
+  for (const file of [...files].sort(compareFiles).reverse()) {
     if (performance.now() - lastYield > 16) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       lastYield = performance.now();
     }
     throwIfAborted(signal);
+    const { relativePath } = file;
+    if (extensionOf(relativePath) === '.index') continue;
     const text = strFromU8(file.bytes);
-    if (contentKind(file.relativePath, text) === 'index') continue;
     const xml = parser.parseFromString(text, 'application/xml');
     if (xml.documentElement?.localName !== 'elements' || xml.querySelector('parsererror')) {
-      unreadable.add(file.relativePath);
+      unreadable.add(relativePath);
       continue;
     }
-    for (const element of Array.from(xml.documentElement.children)) {
+    const inFile = new Set();
+    for (const element of Array.from(xml.documentElement.children).reverse()) {
       if (element.localName !== 'element') continue;
       const type = element.getAttribute('type')?.trim();
-      if (!type) continue;
-      counts.set(type, (counts.get(type) ?? 0) + 1);
-      total += 1;
+      if (type) {
+        counts.set(type, (counts.get(type) ?? 0) + 1);
+        total += 1;
+      }
+      const id = element.getAttribute('id');
+      if (!id || inFile.has(id)) continue;
+      inFile.add(id);
+      const winner = entries.get(id);
+      const definition = element.outerHTML;
+      if (!winner) {
+        entries.set(id, { id, type, name: element.getAttribute('name') || id, definition, relativePath, used: relativePath });
+      } else if (winner.definition === definition || winner.others?.has(definition)) {
+        duplicates++;
+      } else {
+        if (!winner.others) {
+          winner.others = new Map();
+          conflicts.push(winner);
+        }
+        winner.others.set(definition, relativePath);
+      }
     }
   }
-  return { counts: [...counts].sort((a, b) => b[1] - a[1]), total, unreadable };
+  const replaced = await countReplacements(entries, sourceId, checkPack);
+  throwIfAborted(signal);
+  return {
+    counts: [...counts].sort((a, b) => b[1] - a[1]), total, unreadable, duplicates, replaced,
+    conflictCount: conflicts.length,
+    conflicts: conflicts.sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_IMPORT_ROWS).map(({ id, type, name, relativePath, others, used }) => ({
+      id, type, name, files: [relativePath, ...others.values()], used,
+    })),
+  };
 }

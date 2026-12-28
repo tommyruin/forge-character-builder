@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { api } from '../api';
 import {
+  MAX_IMPORT_ROWS,
   findGitHubUpdates,
   resolveFilesSource,
   resolveFolderSource,
@@ -77,8 +78,6 @@ export function ContentSourceOption({ source }) {
 
 // What the engine found in the files just imported. "Accepted" only says that a file was stored;
 // what is wrong inside it, down to a file with nothing in it, shows up here alone.
-const MAX_ROWS_PER_GROUP = 100;
-
 export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature, convertingKey = null }) {
   const { groups, replaced } = importReport(diagnostics);
   if (groups.length === 0 && replaced === 0) return null;
@@ -94,7 +93,7 @@ export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature
                   {title} · {findings.length.toLocaleString()}
                 </h4>
                 <ul className="fcb-upload-list">
-                  {findings.slice(0, MAX_ROWS_PER_GROUP).map((diag, index) => (
+                  {findings.slice(0, MAX_IMPORT_ROWS).map((diag, index) => (
                     <li key={index}>
                       {findingText(diag)}
                       {diag.file && <span className="fcb-upload-finding-file">{importedFileName(diag.file)}</span>}
@@ -127,9 +126,9 @@ export function UploadDiagnostics({ diagnostics, onCreateSpell, onConvertFeature
                     </li>
                   ))}
                 </ul>
-                {findings.length > MAX_ROWS_PER_GROUP && (
+                {findings.length > MAX_IMPORT_ROWS && (
                   <p className="fcb-import-help">
-                    {(findings.length - MAX_ROWS_PER_GROUP).toLocaleString()} more are not listed.
+                    {(findings.length - MAX_IMPORT_ROWS).toLocaleString()} more are not listed.
                   </p>
                 )}
               </section>
@@ -989,7 +988,7 @@ export default function ContentManager({
         onProgress: setImportProgress,
       });
       setImportProgress({ stage: 'preview', message: 'Checking rules…' });
-      const summary = await summariseRulesImport(resolved.files, controller.signal);
+      const summary = await summariseRulesImport(resolved.files, controller.signal, resolved.source.id, api.content.checkPack);
       if (!controller.signal.aborted) {
         setPendingReview({
           resolved,

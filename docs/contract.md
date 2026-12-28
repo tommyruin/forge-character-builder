@@ -147,7 +147,12 @@ upload/patch/remove, ruleset/source controls, migration, and sheet journeys.
 Character restore waits for both bundled and persisted content. Uploaded-content
 mutations reconcile the live worker to the exact persisted path-and-byte set:
 removed/replaced paths call `removeUploaded`, changed paths are re-ingested, and
-a failed persistence step restores the prior live set. `contentElement` includes
+a failed persistence step restores the prior live set. Before installation the
+review compares direct definitions by id. It counts exact copies separately,
+lists up to 100 conflicts and counts distinct entries the import would replace
+in the library. Later files win in the engine's path order, comparing one path
+segment at a time, with imported files after bundled ones.
+`contentElement` includes
 the public description plus equipment `rarity` and
 `attunement: {required, addition}` metadata when applicable.
 

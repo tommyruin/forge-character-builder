@@ -10,6 +10,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Review a character, its copy name and bundled files before importing it. Confirm homebrew pack replacements explicitly.
 - Inspect the file list and counts by rule type before installing or replacing a source.
+- See which file supplies each conflicting rule, how many copies match and how many library entries an import replaces.
 - See the next required Build section and open the checklist on a phone.
 - Use a standard die, custom expression or recent roll in Play.
 - Open the active character directly in Play with the #play link.

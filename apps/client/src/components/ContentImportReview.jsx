@@ -18,7 +18,7 @@ export default function ContentImportReview({ review, onInstall, onCancel }) {
   useEffect(() => { title.current?.focus(); }, []);
   const { resolved, replacing, summary } = review;
   const { source, files, skippedCount } = resolved;
-  const { counts, total, unreadable } = summary;
+  const { counts, total, unreadable, duplicates, replaced, conflicts, conflictCount } = summary;
   return (
     <section
       className="fcb-file-manager-section text-sm"
@@ -44,6 +44,12 @@ export default function ContentImportReview({ review, onInstall, onCancel }) {
             <summary>Other rule types ({counts.length - TOP_TYPES})</summary>
             <DefinitionCounts counts={counts.slice(TOP_TYPES)} />
           </details>
+        )}
+        {duplicates > 0 && (
+          <p>{duplicates.toLocaleString()} exact {duplicates === 1 ? 'duplicate' : 'duplicates'}.</p>
+        )}
+        {replaced > 0 && (
+          <p>Replaces {replaced.toLocaleString()} {replaced === 1 ? 'entry' : 'entries'} in your library.</p>
         )}
         {skippedCount > 0 && (
           <p>{skippedCount} {skippedCount === 1 ? 'file' : 'files'} skipped.</p>
@@ -71,6 +77,23 @@ export default function ContentImportReview({ review, onInstall, onCancel }) {
         </button>
         <button type="button" className="fcb-button" onClick={onCancel}>Cancel</button>
       </div>
+      {conflictCount > 0 && (
+        <details>
+          <summary>Rule conflicts ({conflictCount.toLocaleString()})</summary>
+          <ul className="fcb-upload-list" tabIndex={0} aria-label="Rule conflicts">
+            {conflicts.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.name}</strong> · {entry.type}
+                <div>{entry.files.join(', ')}</div>
+                <div>Uses {entry.used}</div>
+              </li>
+            ))}
+          </ul>
+          {conflictCount > conflicts.length && (
+            <p className="fcb-import-help">{(conflictCount - conflicts.length).toLocaleString()} more not shown.</p>
+          )}
+        </details>
+      )}
     </section>
   );
 }
