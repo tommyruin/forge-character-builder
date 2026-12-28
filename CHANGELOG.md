@@ -171,6 +171,10 @@ project uses [Semantic Versioning](https://semver.org/).
   file changes only once the character does.
 - Take back every level of a reopened character, also when the subclass was
   chosen after the levels or comes from the other rules version.
+- Spell scrolls use the spell, book, rules and price of the character's
+  edition, including scrolls saved earlier.
+- Where several imported books print a spell, its saved scroll shows the newest
+  printing, and a playtest version only when no book has the spell.
 - The 2014 Hammer of Thunderbolts adds 4 to Strength set by a belt or
   gauntlets, and the hammer of either edition stops at 30.
 - The 2014 Armor of Vulnerability asks which damage type it resists, and

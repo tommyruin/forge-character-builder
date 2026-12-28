@@ -26,8 +26,9 @@
  */
 
 import type { ParsedElement } from "./parser.js";
-import type { ElementLibrary } from "./library.js";
-import { normalizeSourceName } from "./sourceIdentity.js";
+import type { ElementLibrary, RulesetTag } from "./library.js";
+import { ordinal } from "../magic/structured-spell.js";
+import { isRequiredSource, normalizeSourceName } from "./sourceIdentity.js";
 
 /** The granted types that generate proxies, with their id type tokens. */
 const PROXY_TYPES: Array<{ type: string; token: string }> = [
@@ -80,32 +81,32 @@ const PROXY_DESCRIPTION =
   "<p><em>You can equip this item to \u201cenable\u201d it. It remains hidden from the inventory on your character sheet.</em></p>" +
   '<div class="reference">\n\t\t\t\t<div element="';
 
-/**
- * Per-spell-level scroll metadata, mirroring the corpus's authored Spell
- * Scroll templates (rarity/cost setters and the DC/attack tiers of their
- * Spell Scroll table). Index = spell level, 0 for cantrips.
- */
-const SCROLL_LEVELS: readonly { rarity: string; cost: string; dc: number; attack: number }[] = [
-  { rarity: "Common", cost: "15", dc: 13, attack: 5 },
-  { rarity: "Common", cost: "25", dc: 13, attack: 5 },
-  { rarity: "Uncommon", cost: "250", dc: 13, attack: 5 },
-  { rarity: "Uncommon", cost: "500", dc: 15, attack: 7 },
-  { rarity: "Rare", cost: "2500", dc: 15, attack: 7 },
-  { rarity: "Rare", cost: "5000", dc: 17, attack: 9 },
-  { rarity: "Very Rare", cost: "15000", dc: 17, attack: 9 },
-  { rarity: "Very Rare", cost: "25000", dc: 18, attack: 10 },
-  { rarity: "Very Rare", cost: "50000", dc: 18, attack: 10 },
-  { rarity: "Legendary", cost: "250000", dc: 19, attack: 11 },
-];
+/** The desktop program's id of a spell's scroll. It names the spell but no book or edition. */
+export const SCROLL = "ID_INTERNAL_MAGIC_ITEM_SPELL_SCROLL_";
+/** The older copy of a spell a 2024 character can buy in both versions. */
+export const SCROLL_2014 = "ID_INTERNAL_MAGIC_ITEM_SPELL_SCROLL14_";
+export const SCROLL_2024 = "ID_INTERNAL_MAGIC_ITEM_SPELL_SCROLL24_";
 
-/** The System Reference Document's text of a spell scroll, with the level's DC, attack bonus and rarity put in. */
-function scrollDescription(level: { rarity: string; dc: number; attack: number }): string {
-  return (
-    "<p>A <em>spell scroll</em> bears the words of a single spell, written in a mystical cipher. If the spell is on your class\u2019s spell list, you can read the scroll and cast its spell without providing any material components. Otherwise, the scroll is unintelligible. Casting the spell by reading the scroll requires the spell\u2019s normal casting time. Once the spell is cast, the words on the scroll fade, and it crumbles to dust. If the casting is interrupted, the scroll is not lost.</p>" +
-    '<p class="indent">If the spell is on your class\u2019s spell list but of a higher level than you can normally cast, you must make an ability check using your spellcasting ability to determine whether you cast it successfully. The DC equals 10 + the spell\u2019s level. On a failed check, the spell disappears from the scroll with no other effect.</p>' +
-    `<p class="indent">The level of the spell on the scroll determines the spell\u2019s saving throw DC (${level.dc}) and attack bonus (+${level.attack}), as well as the scroll\u2019s rarity (${level.rarity}).</p>` +
-    '<div class="reference"><div element="'
-  );
+/** The copy the desktop id means here: the 2024 one for a 2024 character, else the older one. */
+export function displayItemId(library: ElementLibrary, mode: string, id: string): string {
+  if (!id.startsWith(SCROLL)) return id;
+  const editions = mode === "2024" ? [SCROLL_2024, SCROLL] : [SCROLL, SCROLL_2014, SCROLL_2024];
+  return editions.map((edition) => edition + id.slice(SCROLL.length)).find((copy) => library.byId.has(copy)) ?? id;
+}
+
+/** A scroll is saved under the desktop id wherever that id leads back to the same copy. */
+export function savedItemId(library: ElementLibrary, mode: string, id: string): string {
+  const edition = [SCROLL_2014, SCROLL_2024].find((prefix) => id.startsWith(prefix));
+  const desktop = edition === undefined ? id : SCROLL + id.slice(edition.length);
+  return displayItemId(library, mode, desktop) === id ? desktop : id;
+}
+
+/** The older templates give a table for all ten levels. Print just this scroll's figures. */
+function scrollDescription(xml: string, level: number): string {
+  const row = [...xml.matchAll(/<tr><td>[^<]+<\/td><td>([^<]+)<\/td><td>(\d+)<\/td><td>(\+\d+)<\/td><\/tr>/g)][level];
+  if (!row) return xml;
+  return xml.replace(/<p[^>]*>[^<]*<\/p>\s*<table>.*?<\/table>/s,
+    `<p class="indent">The level of the spell on the scroll determines the spell\u2019s saving throw DC (${row[2]}) and attack bonus (${row[3]}), as well as the scroll\u2019s rarity (${row[1]}).</p>`);
 }
 
 /** The per-spell spell-scroll slug: the spell id minus source/type tokens. */
@@ -207,10 +208,10 @@ function bookProxy(id: string, label: string, element: ParsedElement): ParsedEle
 }
 
 /** Builds the ingest-generated proxy items for a library. */
-export function generateItemProxies(library: {
-  byType: ElementLibrary["byType"];
-  sources: ElementLibrary["sources"];
-}): ParsedElement[] {
+export function generateItemProxies(
+  library: Pick<ElementLibrary, "byId" | "byType" | "sources">,
+  ruleset: (spell: ParsedElement) => RulesetTag,
+): ParsedElement[] {
   const out: ParsedElement[] = [];
   /** The base book's items under its other code. */
   const recoded: ParsedElement[] = [];
@@ -256,27 +257,47 @@ export function generateItemProxies(library: {
   // Where both books have an item of their own under an id, that one stands.
   const made = new Set(out.map((item) => item.identity.id));
   for (const item of recoded) if (!made.has(item.identity.id)) out.push(item);
-  for (const spell of library.byType.get("Spell") ?? []) {
+  // Several books can print one spell. The core book's copy comes first, then the
+  // newest printing, and a playtest version last, whatever order the files load in.
+  const printing = new Map([...library.sources.values()].map((source) => {
+    const set = (name: string): string => source.setters.find((setter) => setter.name === name)?.value.trim() ?? "";
+    const standing = isRequiredSource(source) || source.overridesBundledCore ? 2 : set("playtest") === "true" ? 0 : 1;
+    return [normalizeSourceName(source.identity.name), `${standing}${set("release")}`];
+  }));
+  const spells = (library.byType.get("Spell") ?? []).map((spell) => ({
+    spell, tag: ruleset(spell), id: spell.identity.id, printing: printing.get(normalizeSourceName(spell.identity.source)) ?? "",
+  }));
+  const order = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+  spells.sort((a, b) => order(a.tag, b.tag) || order(b.printing, a.printing) || order(a.id, b.id));
+  for (const { spell, tag } of spells) {
     const slug = spellScrollSlug(spell.identity.id);
     if (slug === "") continue;
-    const spellLevel = Number.parseInt(spell.setters.find((s) => s.name === "level")?.value ?? "0", 10);
-    const level = SCROLL_LEVELS[Math.min(Math.max(Number.isFinite(spellLevel) ? spellLevel : 0, 0), 9)]!;
+    const revised = tag === "2024";
+    // Books of no edition sell to both, so beside a 2024 copy they need an id of their own.
+    const older = tag === "shared" && made.has(SCROLL_2024 + slug) ? SCROLL_2014 : SCROLL;
+    let id = (revised ? SCROLL_2024 : older) + slug;
+    if (made.has(id)) id = `ID_INTERNAL_MAGIC_ITEM_SCROLL_${spell.identity.id}`;
+    made.add(id);
+    const level = Math.min(9, Math.max(0, parseInt(spell.setters.find((s) => s.name === "level")?.value ?? "0", 10) || 0));
+    const tier = level === 0 ? "CANTRIP" : revised ? `LEVEL_${level}` : `${ordinal(level).toUpperCase()}_LEVEL`;
+    const template = library.byId.get(`ID_WOTC_DMG${revised ? "24" : ""}_MAGIC_ITEM_SPELL_SCROLL_${tier}`);
+    const setters: ParsedElement["setters"] = template ? [...template.setters] : [
+      { name: "category", value: "Scrolls" },
+      { name: "type", value: "Scroll" },
+      { name: "stackable", value: "true" },
+    ];
+    if (!setters.some((setter) => setter.name === "weight")) {
+      setters.push({ name: "weight", value: "0 lb.", attrs: { lb: "0" } });
+    }
     out.push({
       identity: {
-        id: `ID_INTERNAL_MAGIC_ITEM_SPELL_SCROLL_${slug}`,
+        id,
         name: `Spell Scroll, ${spell.identity.name}`,
         type: "Magic Item",
         source: spell.identity.source,
       },
-      descriptionXml: `${scrollDescription(level)}${spell.identity.id}" /></div>`,
-      setters: [
-        { name: "category", value: "Scrolls" },
-        { name: "cost", value: level.cost, attrs: { currency: "gp" } },
-        { name: "weight", value: "0 lb.", attrs: { lb: "0" } },
-        { name: "type", value: "Scroll" },
-        { name: "rarity", value: level.rarity },
-        { name: "stackable", value: "true" },
-      ],
+      descriptionXml: `${scrollDescription(template?.descriptionXml ?? "", level)}<div class="reference"><div element="${spell.identity.id}" /></div>`,
+      setters: [{ name: "ruleset", value: tag }, ...setters],
       rules: [],
       supports: [],
       compendiumHidden: false,

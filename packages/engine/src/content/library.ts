@@ -17,7 +17,7 @@ import {
   type UnreadContent,
 } from "./parser.js";
 import { slipCorrector } from "./corrections.js";
-import { generateItemProxies } from "./proxies.js";
+import { generateItemProxies, SCROLL, SCROLL_2014, SCROLL_2024 } from "./proxies.js";
 import { normalizeSourceName } from "./sourceIdentity.js";
 import { reapplyCharacterPacks } from "./character-packs.js";
 import { inheritedSpellRoll } from "../magic/structured-spell.js";
@@ -677,7 +677,8 @@ export function replaceLibraryFiles(
   normalizeImprovementOptions(byId, byType);
   normalizeAdjustmentProxyMetadata(byId);
   const corpusIds = new Set(byId.keys());
-  for (const proxy of generateItemProxies({ byType, sources })) {
+  const sourcesForRuleset = rulesetSourcesByName(byId.values());
+  for (const proxy of generateItemProxies({ byId, byType, sources }, (spell) => classifyRuleset(spell, sourcesForRuleset))) {
     if (corpusIds.has(proxy.identity.id)) {
       corpusIds.delete(proxy.identity.id);
       continue;
@@ -691,7 +692,6 @@ export function replaceLibraryFiles(
   for (const [type, list] of byType) typeCounts[type] = list.length;
   const ruleset = new Map<string, RulesetTag>();
   const rulesetCounts: RulesetCounts = { rules2014Count: 0, rules2024Count: 0, sharedCount: 0 };
-  const sourcesForRuleset = rulesetSourcesByName(byId.values());
   for (const element of byId.values()) {
     const tag = classifyRuleset(element, sourcesForRuleset);
     ruleset.set(element.identity.id, tag);
@@ -714,15 +714,16 @@ export function replaceLibraryFiles(
   reapplyCharacterPacks(library);
 }
 
-/** The ruleset tag of an element id (shared for unknown ids). */
 /**
- * Legacy item/weapon id prefixes from old exports, migrated on lookup: the
- * legacy id resolves to its PHB successor only when the legacy id itself is
- * absent from the library.
+ * Old exports and the desktop program use these prefixes. A scroll whose
+ * catalogue id names an edition still resolves under the desktop id, the
+ * older copy first.
  */
 const LEGACY_ID_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["ID_WOTC_ITEM_", "ID_WOTC_PHB_ITEM_"],
   ["ID_WOTC_WEAPON_", "ID_WOTC_PHB_WEAPON_"],
+  [SCROLL, SCROLL_2014],
+  [SCROLL, SCROLL_2024],
 ];
 
 /** An element by id, falling back through the legacy id migration table. */
@@ -730,7 +731,8 @@ export function elementById(library: ElementLibrary, id: string): ParsedElement 
   const direct = library.byId.get(id);
   if (direct !== undefined) return direct;
   for (const [legacy, current] of LEGACY_ID_PREFIXES) {
-    if (id.startsWith(legacy)) return library.byId.get(current + id.slice(legacy.length));
+    const element = id.startsWith(legacy) ? library.byId.get(current + id.slice(legacy.length)) : undefined;
+    if (element !== undefined) return element;
   }
   return undefined;
 }

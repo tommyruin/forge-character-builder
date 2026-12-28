@@ -27,6 +27,7 @@ import { getAttr, childElements, type Dnd5eDocument, type Dnd5eNode } from "../d
 import { engineError } from "../errors.js";
 import { escapeXml, evaluateSupportsExpression } from "../selection/selection.js";
 import { elementById, type ElementLibrary } from "../content/library.js";
+import { displayItemId, savedItemId } from "../content/proxies.js";
 import { isContentAllowedForCharacter } from "../content/access.js";
 import type { ExtractEntry, PackExtras, ParsedElement, Rule, Setter } from "../content/parser.js";
 import type { CharacterState, Coinage, InventoryItemState } from "../character/state.js";
@@ -517,13 +518,20 @@ function sumEntryType(library: ElementLibrary, id: string): string {
 // DTO
 // ---------------------------------------------------------------------------
 
+/** The record as this character sees it: the desktop scroll id reads as the character's own edition. */
+export function displayItem(library: ElementLibrary, mode: string, item: InventoryItemState): InventoryItemState {
+  const itemId = displayItemId(library, mode, item.itemId);
+  return itemId === item.itemId ? item : { ...item, itemId };
+}
+
 /** The inventory DTO (pinned shape). */
 export function buildInventoryDto(
   state: CharacterState,
   library: ElementLibrary,
   maxAttunedItemCount = 3,
 ): InventoryDto {
-  const items = state.items.map((item) => {
+  const items = state.items.map((record) => {
+    const item = displayItem(library, state.rulesetMode, record);
     const base = baseElementOf(library, item);
     const element = effectiveElement(library, item);
     const displayElement = element ?? base;
@@ -535,7 +543,7 @@ export function buildInventoryDto(
     const equipped = item.equipped;
     return {
       identifier: item.identifier,
-      itemId: item.itemId,
+      itemId: record.itemId,
       displayElementId: displayElement?.identity.id ?? item.itemId,
       notes: item.notes ?? "",
       customName: customNameOf(item),
@@ -1019,7 +1027,7 @@ export function planAddItemEdits(
   library: ElementLibrary,
   options: AddItemOptions,
 ): AddItemPlan {
-  const element = elementById(library, options.itemId);
+  const element = elementById(library, displayItemId(library, state.rulesetMode, options.itemId));
   if (!element) throw engineError("not-found", `item '${options.itemId}' not found`);
   const cardPolicy = resolveItemCardPolicy(options.cardPolicy);
   const amount = options.amount ?? 1;
@@ -1050,16 +1058,17 @@ export function planAddItemEdits(
   const locations = equipLocationsFor(base);
   const equippedKey = autoEquipLocation(state, locations);
   const equippedLocation = equippedKey === null ? null : LOCATION_DISPLAY[equippedKey]!;
+  const baseId = savedItemId(library, state.rulesetMode, base.identity.id);
   // A carried copy joins an identical carried stack; a copy that auto-equips
   // stays its own row because the equipped state -- and the attack row that
   // follows it -- belongs to that record alone.
   if (equippedLocation === null && adornerId === null) {
-    const target = mergeTargetFor(state, library, base.identity.id, null, null);
+    const target = mergeTargetFor(state, library, baseId, null, null);
     if (target) {
       return {
         edits: planSetItemAmountEdits(document, target.identifier, target.amount + amount),
         identifier: target.identifier,
-        baseId: base.identity.id,
+        baseId,
         adornerId: null,
         equippedLocation: null,
         amount: target.amount + amount,
@@ -1072,7 +1081,7 @@ export function planAddItemEdits(
   const node = renderItemNode({
     identifier,
     name: base.identity.name,
-    id: base.identity.id,
+    id: baseId,
     amount,
     equippedLocation,
     attuned: false,
@@ -1090,7 +1099,7 @@ export function planAddItemEdits(
     edits.push(...planTreeAppendEdits(document, state, library, base));
     edits.push(...planRegisteredCountEdit(document, state, countDeltaOf(adornerId === null ? [] : [adornerId])));
   }
-  return { edits, identifier, baseId: base.identity.id, adornerId, equippedLocation, amount, registers, merged: false };
+  return { edits, identifier, baseId, adornerId, equippedLocation, amount, registers, merged: false };
 }
 
 /**
@@ -1695,7 +1704,7 @@ function planSplitStorageEdits(
   if (target) {
     edits.push(...planSetItemAmountEdits(document, target.identifier, target.amount + moveAmount));
   } else {
-    const base = baseElementOf(library, item);
+    const base = baseElementOf(library, displayItem(library, state.rulesetMode, item));
     const adornerId = item.adorners[0] ?? null;
     const adorner = adornerId !== null ? elementById(library, adornerId) : undefined;
     const node = renderItemNode({

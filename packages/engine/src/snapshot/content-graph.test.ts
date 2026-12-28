@@ -163,17 +163,20 @@ describe("content library graph codec (vendored corpus)", () => {
   });
 
   it("preserves duplicate-id overridden entries within a byType list", () => {
-    const scrollId = "ID_INTERNAL_MAGIC_ITEM_SPELL_SCROLL_ACID_SPLASH";
-    const rawList = library.byType.get("Magic Item")!.filter((e) => e.identity.id === scrollId);
-    expect(rawList.length).toBe(2);
-    expect(rawList[0]).not.toBe(rawList[1]);
-    const hydrated = roundTripped(serializeContentLibrary(library));
-    const hydratedList = hydrated.byType.get("Magic Item")!.filter((e) => e.identity.id === scrollId);
+    const synthetic = createEmptyLibrary();
+    const id = "ID_TEST_GEAR";
+    replaceLibraryFiles(synthetic, [["gear.xml", `<elements><element id="${id}" name="Ink" type="Item" source="Test" /></elements>`]]);
+    const winner = synthetic.byId.get(id)!;
+    const previous = { ...winner, identity: { ...winner.identity, name: "Blue Ink" } };
+    synthetic.byType.get("Item")!.unshift(previous);
+    synthetic.typeCounts["Item"] = 2;
+    const hydrated = roundTripped(serializeContentLibrary(synthetic));
+    const hydratedList = hydrated.byType.get("Item")!;
     expect(hydratedList.length).toBe(2);
-    expect(hydratedList[1]).toBe(hydrated.byId.get(scrollId));
-    expect(hydratedList[0]).not.toBe(hydrated.byId.get(scrollId));
-    expect(hydratedList[0]).toEqual(rawList[0]);
-    expect(hydrated.byId.get(scrollId)).toEqual(library.byId.get(scrollId));
+    expect(hydratedList[1]).toBe(hydrated.byId.get(id));
+    expect(hydratedList[0]).not.toBe(hydrated.byId.get(id));
+    expect(hydratedList[0]).toEqual(previous);
+    expect(hydrated.byId.get(id)).toEqual(winner);
   });
 
   it("serializes deterministically", () => {

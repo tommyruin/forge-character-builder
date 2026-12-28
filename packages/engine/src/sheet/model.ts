@@ -28,13 +28,13 @@ import {
 } from "../statistics/calculator.js";
 import { fillPlaceholders } from "../statistics/placeholders.js";
 import { buildAttacksDto, type AttackDto } from "../attacks/attacks.js";
-import { activeItemIds, buildInventoryDto, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
+import { activeItemIds, buildInventoryDto, displayItem, itemBenefitsActive, itemWeightPounds, type InventoryItemDto } from "../inventory/inventory.js";
 import { isPhysicalEquipment, MOUNTS_AND_VEHICLES, normalizeItemCategory } from "../content/equipment/categories.js";
 import { inventoryItemSignificance } from "../content/equipment/significance.js";
 import { descriptionToText, expandDescriptionReferences } from "../content/description.js";
 import { CUSTOM_OTHER_TYPE } from "../custom/schema.js";
 import { escapeHtml, itemNote } from "./item-summary.js";
-import { customNameOf, recordDisplayName, ruleName } from "../inventory/names.js";
+import { customNameOf, recordDisplayName } from "../inventory/names.js";
 import { createRegistrationContext } from "../selection/selection.js";
 import { evaluateRequirements } from "../selection/expr.js";
 import {
@@ -712,10 +712,7 @@ function buildFormValues(
   const equipment = inventory.items
     .map((item, index) => ({ item, record: state.items[index]! }))
     .filter(({ record }) => !isHiddenInventoryItem(record, library))
-    .map(({ item, record }) => {
-      const renamed = customNameOf(record) !== "";
-      return `${item.name}${renamed ? ` (${ruleName(library, record)})` : ""}${item.amount > 1 ? ` x${item.amount}` : ""}`;
-    })
+    .map(({ item }) => `${item.name}${item.customName ? ` (${item.defaultName})` : ""}${item.amount > 1 ? ` x${item.amount}` : ""}`)
     .join("\n");
   set("Equipment", [state.equipmentNote, equipment].filter((text) => text.trim() !== "").join("\n"));
   const equippedArmor = state.items.find((item) => item.equipped && (item.location ?? "").toLowerCase() === "armor");
@@ -2509,7 +2506,7 @@ function equipmentTables(
     // A stowed item prints with its container's cargo below (its rows, or the
     // notes column for a container without rows), not in these tables too.
     if ((record.storage ?? "") !== "") return;
-    const displayName = itemDisplayName(record, library);
+    const displayName = item.customName || item.defaultName;
     const pounds = stackPounds(library, [record]);
     const row: EquipmentRow = {
       name: item.isEquipped ? `[${displayName}]` : displayName,
@@ -2547,7 +2544,7 @@ function equipmentTables(
     const rows = stowed.get(container) ?? [];
     const pounds = stackPounds(library, [record]);
     rows.push({
-      name: itemDisplayName(record, library),
+      name: itemDisplayName(displayItem(library, state.rulesetMode, record), library),
       count: record.amount,
       weight: stackWeightCell(pounds),
       pounds,
@@ -2670,7 +2667,8 @@ export function inventoryColumnEntries(
     if (element === undefined || text === "") return null;
     return { title: itemDisplayName(item, library), html: element.descriptionXml ?? "", text };
   };
-  const visible = state.items.filter((item) => !isHiddenInventoryItem(item, library));
+  const visible = state.items.map((item) => displayItem(library, state.rulesetMode, item))
+    .filter((item) => !isHiddenInventoryItem(item, library));
   for (const item of visible) {
     if (!item.sidebar && !item.attuned) continue;
     const entry = full(item);
@@ -2762,8 +2760,7 @@ function itemRow(
   { item, records }: { item: InventoryItemDto; records: ReadonlyArray<CharacterState["items"][number]> },
   library: ElementLibrary,
 ): SheetRow {
-  const stateItem = records[0];
-  const name = stateItem === undefined ? item.name : recordDisplayName(library, stateItem);
+  const name = item.customName || item.defaultName;
   const nameTokens = name.split(/\s+/).filter((token) => token !== "");
   // Equipped items bracket the first word of the name ("[Chain Mail]").
   const tokens = item.isEquipped || item.isAttuned
@@ -3462,8 +3459,9 @@ function buildItemDescriptionPage(
   bodyFace?: string,
 ): SheetPage | null {
   const items: Array<{ name: string; category: string; description: string; descriptionHtml: string; weight: string; source: string }> = [];
-  for (const item of state.items) {
-    if (!item.card || printedMounts.has(item.identifier)) continue;
+  for (const record of state.items) {
+    if (!record.card || printedMounts.has(record.identifier)) continue;
+    const item = displayItem(library, state.rulesetMode, record);
     if (isHiddenInventoryItem(item, library)) continue;
     const base = elementById(library, item.itemId);
     const element = effectiveItemElement(item, library);

@@ -12,7 +12,7 @@ import {
 } from "@forge-cb/api";
 import type { AbilityScores, CharacterState } from "./character/state.js";
 import { CharacterService, type CharacterDetails } from "./character/service.js";
-import { createEmptyLibrary, type ElementLibrary } from "./content/library.js";
+import { createEmptyLibrary, elementById, type ElementLibrary } from "./content/library.js";
 import { contentStatus as getContentStatus, ingestContentFiles, patchContentFile, removeContentFiles, replaceContentSet } from "./content/ingestion.js";
 import {
   buildEquipmentCategories,
@@ -456,7 +456,7 @@ export function createEngineMethodHandlers(
     }),
     contentSources: () => sourceRecords(library),
     contentElement: (id) => {
-      const element = library.byId.get(id);
+      const element = elementById(library, id);
       return element === undefined
         ? null
         : contentElementDto(library, element);
