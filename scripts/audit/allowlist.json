@@ -110,6 +110,16 @@
       "path": "scripts/__tests__/triage-apply.test.mjs",
       "pattern": "claude|dmforge\\.net",
       "reason": "tests that pin the triage workflows and the link allowlist"
+    },
+    {
+      "path": "apps/client/src/assets/heraldry/LICENSE.md",
+      "pattern": "game-icons\\.net",
+      "reason": "credits for the Game-icons.net emblems, whose CC BY 3.0 licence asks for a link to the source"
+    },
+    {
+      "path": "apps/client/src/App.jsx",
+      "pattern": "game-icons\\.net",
+      "reason": "the same emblem credit on the legal page"
     }
   ]
 }
