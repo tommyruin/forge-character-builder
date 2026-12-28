@@ -48,6 +48,7 @@ function harness() {
     getMeta: vi.fn(async () => []),
   };
   const live = new Map();
+  const found = (paths) => [...paths].map((file) => ({ kind: 'missing-grant', file, message: 'grants a missing element' }));
   const client = new Proxy({}, {
     get: (_target, method) => method === 'then' ? undefined : async (request) => {
       if (method === 'boot') {
@@ -55,14 +56,11 @@ function harness() {
           live.clear();
           for (const file of request.files) live.set(file.path, file.base64);
         }
-        return { elementCount: live.size, sourceCount: 1, fileCount: live.size, typeCounts: {} };
+        return { elementCount: live.size, sourceCount: 1, fileCount: live.size, typeCounts: {}, diagnostics: found(live.keys()) };
       }
       if (method === 'patchHomebrew') {
         live.set(request.path, request.base64);
-        return {
-          elementCount: live.size,
-          diagnostics: [{ kind: 'missing-grant', file: request.path, message: 'grants a missing element' }],
-        };
+        return { elementCount: live.size, diagnostics: found([request.path]) };
       }
       if (method === 'removeUploaded') {
         for (const path of request.paths) live.delete(path);
@@ -98,9 +96,10 @@ describe('saving a homebrew collection', () => {
 
   it('returns the engine warnings about the file it saved', async () => {
     const { api } = harness();
-    const { diagnostics, warnings } = await saveCollection(api, draftWithFeat());
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].kind).toBe('missing-grant');
+    await saveCollection(api, draftWithFeat('Sun Forge'));
+    const draft = draftWithFeat();
+    const { diagnostics, warnings } = await saveCollection(api, draft);
+    expect(warnings).toMatchObject([{ kind: 'missing-grant', file: collectionStoragePath(draft) }]);
     // Advice about missing content does not stop the collection loading.
     expect(diagnostics).toEqual([]);
   });

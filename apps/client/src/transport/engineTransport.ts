@@ -404,6 +404,13 @@ function needsFullContentRebuild(error: unknown): boolean {
   return /full content rebuild/i.test(message);
 }
 
+/** What a rebuild found in these files (duplicate ids, files with nothing in them and the like), out of all it installed. */
+function findingsAbout(files: ReadonlyArray<{ path: string }>, rebuilt: WireObject): unknown[] {
+  if (!Array.isArray(rebuilt.diagnostics)) return [];
+  const paths = new Set(files.map((file) => file.path));
+  return rebuilt.diagnostics.filter((finding: { file: string }) => paths.has(finding.file));
+}
+
 function uploadFileResult(record: AnyRecord, accepted = true, error?: string): AnyRecord {
   return {
     path: record.path,
@@ -1480,17 +1487,24 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     return { ...result, elementTypes: typeCounts, typeCounts };
   };
 
-  const reloadContent = async (knownStalePaths: string[] = []) => {
+  const rebuildContent = async (knownStalePaths: string[] = []): Promise<WireObject> => {
     updateContent({ active: true, phase: "waiting", error: null, message: "Reloading content…" });
     try {
       const result = await rebuildContentFromStore(await ensureContentReady(), undefined, knownStalePaths);
       updateContent({ active: false, phase: "ready", percentage: 100, message: "Content library ready", error: null });
-      return { status: "succeeded", elementCountAfterReload: result?.elementCountAfterReload ?? result?.elementCount ?? 0 };
+      return result;
     } catch (error) {
       updateContent({ active: false, phase: "error", error: error instanceof Error ? error.message : String(error), message: "Content reload failed" });
       throw error;
     }
   };
+
+  const elementCountOf = (rebuilt: WireObject) => rebuilt.elementCountAfterReload ?? rebuilt.elementCount ?? 0;
+
+  const reloadContent = async (knownStalePaths: string[] = []) => ({
+    status: "succeeded",
+    elementCountAfterReload: elementCountOf(await rebuildContent(knownStalePaths)),
+  });
 
   const uploadContent = async (inputs: unknown[], category?: string | null, uploadOptions: { sourceId?: string; allowDuplicate?: boolean } = {}) => {
     const files = await contentUploadRecords(inputs);
@@ -1513,20 +1527,15 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         ? [...priorRecords.filter((record) => record.sourceId !== sourceId), ...records]
         : mergeContentRecords(priorRecords, records);
       let previousRecords: unknown = [];
-      // Non-fatal engine findings about the uploaded files (duplicate ids,
-      // zero-element files, unresolved append targets) surface in the UI.
-      const uploadDiagnostics: unknown[] = [];
       try {
         try {
           if (method === "patchHomebrew") {
             for (const file of records) {
-              const patched = await invoke(engine, "patchHomebrew", { path: file.path, base64: file.base64 });
-              if (Array.isArray(patched?.diagnostics)) uploadDiagnostics.push(...patched.diagnostics);
+              await invoke(engine, "patchHomebrew", { path: file.path, base64: file.base64 });
               liveUploadedFiles.set(file.path, file.base64);
             }
           } else {
-            const ingested = await reconcileLiveUploadedFiles(engine, desiredRecords);
-            if (Array.isArray(ingested?.diagnostics)) uploadDiagnostics.push(...ingested.diagnostics);
+            await reconcileLiveUploadedFiles(engine, desiredRecords);
           }
         } catch (error) {
           if (!needsFullContentRebuild(error)) throw error;
@@ -1552,8 +1561,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       return {
         status: "succeeded",
         files: records.map((record) => uploadFileResult(record)),
-        elementCountAfterReload: result?.elementCountAfterReload ?? result?.elementCount ?? 0,
-        diagnostics: uploadDiagnostics,
+        elementCountAfterReload: elementCountOf(result),
+        diagnostics: findingsAbout(records, result),
       };
     } catch (error) {
       updateContent({ active: false, phase: "error", error: error instanceof Error ? error.message : String(error), message: "Content update failed" });
@@ -1708,11 +1717,9 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         ...files,
       ];
       let previousRecords: unknown;
-      const replaceDiagnostics: unknown[] = [];
       try {
         try {
-          const ingested = await reconcileLiveUploadedFiles(engine, desiredRecords);
-          if (Array.isArray(ingested?.diagnostics)) replaceDiagnostics.push(...ingested.diagnostics);
+          await reconcileLiveUploadedFiles(engine, desiredRecords);
         } catch (error) {
           if (!needsFullContentRebuild(error)) throw error;
         }
@@ -1721,8 +1728,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         await restoreLiveUploadedFiles(engine, priorRecords, files.map((file) => file.path)).catch(() => undefined);
         throw error;
       }
-      const reloaded = await reloadContent(contentRecordPaths(previousRecords));
-      return { status: "succeeded", source: descriptor, files: files.map((record) => uploadFileResult(record)), elementCountAfterReload: reloaded.elementCountAfterReload, diagnostics: replaceDiagnostics };
+      const rebuilt = await rebuildContent(contentRecordPaths(previousRecords));
+      return { status: "succeeded", source: descriptor, files: files.map((record) => uploadFileResult(record)), elementCountAfterReload: elementCountOf(rebuilt), diagnostics: findingsAbout(files, rebuilt) };
     },
     removeSource: async (sourceId: string) => {
       const removed = await store.removeContentSource(sourceId);

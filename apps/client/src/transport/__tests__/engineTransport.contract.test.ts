@@ -798,6 +798,28 @@ describe("typed FCB nested adapter", () => {
     expect([...harness.liveFiles.keys()].some((path) => path.endsWith("custom-spell.xml"))).toBe(true);
   });
 
+  it("reports what was found in the imported files, whether or not the engine started from a snapshot", async () => {
+    for (const fromSnapshot of [true, false]) {
+      const harness = statefulContentHarness();
+      const engine = harness.client as unknown as Record<string, ReturnType<typeof vi.fn>>;
+      if (fromSnapshot) {
+        engine.ingestUploaded = vi.fn(async () => {
+          throw { code: "conflict", message: "a full content rebuild is required before incremental changes" };
+        });
+      }
+      const boot = engine.boot!;
+      engine.boot = vi.fn(async (request) => ({
+        ...await boot(request),
+        diagnostics: ["core/bundled.xml", ...harness.liveFiles.keys()].map((file) => ({ kind: "empty-file", file, message: "Nothing here" })),
+      }));
+      const api = createEngineApi({ client: harness.client, store: harness.store });
+      const found = (result: { diagnostics?: unknown }) => (result.diagnostics as Array<{ file: string }>).map((finding) => finding.file.split("/").at(-1));
+
+      expect(found(await api.content.upload([contentFile("first.xml")]))).toEqual(["first.xml"]);
+      expect(found(await api.content.replaceSource([contentFile("second.xml")], { id: "folder", kind: "folder", label: "Folder" }))).toEqual(["second.xml"]);
+    }
+  });
+
   it("uses the dedicated equipment-categories method instead of content status", async () => {
     const { client, calls } = fakeClient();
     const api = createEngineApi({ client, store: fakeStore() });
