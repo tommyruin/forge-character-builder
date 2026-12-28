@@ -166,6 +166,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A saved character gains what its features, subclass and feats have come to
+  grant when it is opened, such as proficiency with weapons added since. The
+  file changes only once the character does.
+- Take back every level of a reopened character, also when the subclass was
+  chosen after the levels or comes from the other rules version.
 - The 2014 Hammer of Thunderbolts adds 4 to Strength set by a belt or
   gauntlets, and the hammer of either edition stops at 30.
 - The 2014 Armor of Vulnerability asks which damage type it resists, and

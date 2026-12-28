@@ -2,7 +2,8 @@
  * A character saved before an import is the same character after it. The
  * characters here are built on the bundled content, saved, and opened again
  * with the public elements repository imported over it: every number, every
- * element they have and every choice left open must be what it was.
+ * element they have and every choice left open must be what it was. What the
+ * repository adds to a proficiency they have is theirs too.
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -45,6 +46,15 @@ async function savedCharacters(library: ElementLibrary): Promise<Saved[]> {
   return saved;
 }
 
+/** What an import adds: its armor and weapons, to the proficiencies that cover them, and markers of its own. */
+const ADDED = [
+  /^ID_SCAG_PROFICIENCY_ARMOR_PROFICIENCY_SPIKED_ARMOR$/,
+  /^ID_WOTC_ERLW_WEAPON_PROFICIENCY_DOUBLE_BLADED_SCIMITAR$/,
+  /^ID_WOTC_DMG24_PROFICIENCY_WEAPON_PROFICIENCY_/,
+  /^ID_INTERNAL_PROFICIENCY_(?:SKILL|TOOL)_EXPERTISE_/,
+  /^ID_INTERNAL_GRANTS_ABILITY_SCORE_MAXIMUM_OVER_20$/,
+];
+
 /** Everything that differs, as "what: before, after". */
 function changes(before: CharacterFacts, after: CharacterFacts): string[] {
   const out: string[] = [];
@@ -59,7 +69,8 @@ function changes(before: CharacterFacts, after: CharacterFacts): string[] {
     return counts;
   };
   compare("number", new Map(Object.entries(before.numbers)), new Map(Object.entries(after.numbers)));
-  compare("element", counted(before.elements), counted(after.elements));
+  const added = new Set(after.elements.filter((id) => !before.elements.includes(id) && ADDED.some((known) => known.test(id))));
+  compare("element", counted(before.elements), counted(after.elements.filter((id) => !added.has(id))));
   compare("open choice", counted(before.open), counted(after.open));
   return out;
 }
@@ -84,7 +95,7 @@ it("changes nothing about a saved character", async () => {
 /** Magic items an import does change, and how. */
 const CHANGED_ITEMS: Readonly<Record<string, readonly string[]>> = {
   // The repository's entry grants ordinary Darkvision where the text says 1 foot.
-  ID_WOTC_DMG24_MAGIC_ITEM_EYES_OF_MINUTE_SEEING: ["number darkvision:range: 1, then 60"],
+  ID_WOTC_DMG24_MAGIC_ITEM_EYES_OF_MINUTE_SEEING: ["number darkvision:range: 1, then 60", "element ID_VISION_DARKVISION: none, then 1"],
 };
 
 it.each([

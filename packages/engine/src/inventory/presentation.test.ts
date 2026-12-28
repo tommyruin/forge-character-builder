@@ -69,8 +69,11 @@ const replacedAfter = (xml: string, from: number, search: string, replacement: s
   return `${xml.slice(0, at)}${replacement}${xml.slice(at + search.length)}`;
 };
 
+/** The fixture as the content of today opens it: a file from before may lack what its picks grant now. */
 const importFixture = async (name: string): Promise<{ service: CharacterService; xml: string }> => {
-  const xml = await fixture(name);
+  const opened = new CharacterService(undefined, library, { rng: seededRng(7) });
+  opened.importCharacterXml(name, await fixture(name));
+  const xml = opened.documentOf(name).raw;
   const service = new CharacterService(undefined, library, { rng: seededRng(7) });
   service.importCharacterXml(name, xml);
   expect(service.exportCharacterXml(name)).toBe(xml);

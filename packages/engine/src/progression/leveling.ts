@@ -583,23 +583,31 @@ function indexRuns(indices: number[]): number[][] {
 }
 
 /**
- * Where a contiguous block of recorded nodes sits among `actual`, preferring
- * the position it was written at. A level's nested selects are spliced in as
- * one run at a fixed index, so anything inserted ahead of them since — by the
- * requirement sweep, or by a level that has already been taken back — moves
- * the whole run rather than breaking it up.
+ * Where a level's nested nodes sit among `actual`, preferring the position they
+ * were written at. A level splices them in as one run at a fixed index, so
+ * anything inserted ahead of them since — by the requirement sweep, or by a
+ * level that has already been taken back — moves the whole run. Nodes a pick
+ * brought along instead, such as the features of a subclass chosen after the
+ * level, stand in the order of the pick's own rules and are found one by one.
  */
-function locateNodeRun(actual: RegisteredElement[], expected: TreeNode[], preferred: number): number[] | null {
-  const matchesAt = (start: number): boolean =>
-    start >= 0 &&
-    start + expected.length <= actual.length &&
-    expected.every((node, offset) => isAppliedNode(node, actual[start + offset]!));
-  const at = (start: number): number[] => expected.map((_, offset) => start + offset);
-  if (matchesAt(preferred)) return at(preferred);
-  for (let start = 0; start + expected.length <= actual.length; start++) {
-    if (matchesAt(start)) return at(start);
+function locateNested(
+  actual: RegisteredElement[],
+  expected: TreeNode[],
+  preferred: number,
+  free: (index: number) => boolean = () => true,
+): number[] | null {
+  const holds = (index: number, node: TreeNode): boolean =>
+    index >= 0 && index < actual.length && free(index) && isAppliedNode(node, actual[index]!);
+  const runAt = (start: number): boolean => expected.every((node, offset) => holds(start + offset, node));
+  const start = runAt(preferred) ? preferred : actual.findIndex((_, index) => runAt(index));
+  if (start >= 0) return expected.map((_, offset) => start + offset);
+  const indices: number[] = [];
+  for (const node of expected) {
+    const found = actual.findIndex((_, index) => !indices.includes(index) && holds(index, node));
+    if (found < 0) return null;
+    indices.push(found);
   }
-  return null;
+  return indices.sort((left, right) => left - right);
 }
 
 /** Removes the listed child positions, highest first so the rest keep theirs. */
@@ -621,7 +629,7 @@ function resolveNestedParent(
   const expected = nested.nodes as TreeNode[];
   if (expected.length === 0) return { path: nested.parentPath, indices: [] };
   const locate = (parent: RegisteredElement): number[] | null =>
-    locateNodeRun(parent.children, expected, nested.insertIndex);
+    locateNested(parent.children, expected, nested.insertIndex);
   const recorded = pathToNode(state.elements, nested.parentPath);
   const atRecorded = recorded === null ? null : locate(recorded);
   if (atRecorded !== null) return { path: nested.parentPath, indices: atRecorded };
@@ -679,8 +687,9 @@ export function reconstructLevelRegistrations(
 
   const sumIds = new Set(state.sum.elements.map((entry) => entry.id));
   const cursors = new Map<string, number>();
-  const nestedCursors = new Map<string, number>();
   const applications = new Map<number, LevelApplication>();
+  /** The tree paths of what the levels above the one at hand added. */
+  const later = new Set<string>();
   const recordsFrom = (start: number): LevelRegistrationRecord[] =>
     state.levelHistory.slice(start).map((entry, offset) => {
       const application = applications.get(start + offset)!;
@@ -735,7 +744,12 @@ export function reconstructLevelRegistrations(
       "replay",
     );
     if (!application.sumIds.every((id) => sumIds.has(id))) return reconstructedSuffix(index);
-    applications.set(index, application);
+    // What hangs off a later level's node came with it, and is gone once that
+    // level is taken back: the first features of a subclass chosen at level 3.
+    const nested = (application.nestedAddedNodes ?? []).filter(
+      ({ parentPath }) => !parentPath.some((_, depth) => later.has(parentPath.slice(0, depth + 1).join("."))),
+    );
+    applications.set(index, { ...application, nestedAddedNodes: nested.length > 0 ? nested : undefined });
 
     const container = stateContainerNode(state, entry.classId, entry.isMulticlass);
     if (!container) return reconstructedSuffix(index);
@@ -752,17 +766,16 @@ export function reconstructLevelRegistrations(
     const located = locateAppliedNodes(container.children, application.nodes, "last", reconciled, cursor);
     if (located === null) return reconstructedSuffix(index);
     cursors.set(key, located[0] ?? cursor);
-    for (const nested of application.nestedAddedNodes ?? []) {
-      const parent = pathToNode(state.elements, nested.parentPath);
-      if (!parent) return reconstructedSuffix(index);
-      const nestedKey = nested.parentPath.join(".");
-      const nestedCursor = nestedCursors.get(nestedKey) ?? nested.insertIndex;
-      const nestedLocated = locateNodeRun(parent.children, nested.nodes, nestedCursor);
-      if (nestedLocated === null || nestedLocated[nestedLocated.length - 1]! >= nestedCursor + nested.nodes.length) {
-        return reconstructedSuffix(index);
-      }
-      nestedCursors.set(nestedKey, nestedLocated[0] ?? nestedCursor);
+    const containerPath = containerPathOf(state, entry.classId, entry.isMulticlass)!;
+    const added = located.map((child) => [...containerPath, child].join("."));
+    for (const { parentPath, insertIndex, nodes } of nested) {
+      const pathOf = (child: number): string => [...parentPath, child].join(".");
+      const siblings = pathToNode(state.elements, parentPath)?.children ?? [];
+      const children = locateNested(siblings, nodes, insertIndex, (child) => !later.has(pathOf(child)));
+      if (children === null) return reconstructedSuffix(index);
+      added.push(...children.map(pathOf));
     }
+    for (const path of added) later.add(path);
   }
 
   return recordsFrom(1);

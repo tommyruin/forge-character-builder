@@ -573,13 +573,13 @@ describe("legacy flat registrations", () => {
 
     const migrated = new CharacterService(undefined, library, { rng: seededRng(7) });
     migrated.importCharacterXml("Legacy", flat);
-    const once = migrated.exportCharacterXml("Legacy");
+    const once = migrated.documentOf("Legacy").raw;
     expect(nodeSubtree(once, RING_OF_RESISTANCE_FIRE)).not.toBeNull();
     expect(sumIds(once).filter((entry) => entry === CONDITION_FIRE)).toHaveLength(1);
     expect(registeredCount(once)).toBe(registeredCount(flat));
 
     const again = new CharacterService(undefined, library, { rng: seededRng(7) });
     again.importCharacterXml("Legacy Again", once);
-    expect(again.exportCharacterXml("Legacy Again")).toBe(once);
+    expect(again.documentOf("Legacy Again").raw).toBe(once);
   });
 });

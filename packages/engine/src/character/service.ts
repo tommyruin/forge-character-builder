@@ -653,6 +653,8 @@ function rekeySelectionRuleIds(before: CharacterState, after: CharacterState): M
 export class CharacterService {
   private readonly store: CharacterStore;
   private readonly documents = new Map<string, Dnd5eDocument>();
+  /** What opening a file made of it, and the file's own text: the export of a character nobody has changed. */
+  private readonly openedFrom = new Map<string, { opened: string; text: string }>();
   private readonly library: ElementLibrary | undefined;
   private readonly rng: () => number;
   private readonly onImport: ((event: CharacterImportEvent) => void) | undefined;
@@ -936,9 +938,6 @@ export class CharacterService {
     // The character's own custom content must resolve before its tree is read.
     this.custom.syncPack(id, document);
     const state = mapToState(document, id);
-    if (this.library !== undefined) {
-      state.levelRegistrations = reconstructLevelRegistrations(state, document, this.library);
-    }
     const hydrationMs = Math.max(0, performance.now() - hydrationStart);
     this.store.set(state);
     this.documents.set(id, document);
@@ -946,8 +945,14 @@ export class CharacterService {
     this.sweepItemRegistrations(id);
     if (this.library !== undefined) {
       const current = this.require(id);
-      const choices = reconcileRegistrationRules(current.document, current.state, this.library, true);
-      if (choices.changed) this.applyPlan(id, current.state, current.document, choices.edits);
+      const owed = reconcileRegistrationRules(current.document, current.state, this.library, true);
+      if (owed.changed) {
+        const updated = parseDnd5e(applyRawEdits(current.document.raw, owed.edits));
+        this.reconcileMagicRegion(id, updated, this.remap(updated, current.state, id));
+      }
+      const opened = this.require(id);
+      opened.state.levelRegistrations = reconstructLevelRegistrations(opened.state, opened.document, this.library);
+      if (legacy === null) this.openedFrom.set(id, { opened: opened.document.raw, text: document.raw });
     }
     const imported = this.getCharacter(id);
     this.onImport?.({ mode: "xml", id, state: imported, parseMs, hydrationMs });
@@ -1147,6 +1152,7 @@ export class CharacterService {
   deleteCharacter(id: string): void {
     this.store.delete(id);
     this.documents.delete(id);
+    this.openedFrom.delete(id);
     this.custom.forget(id);
   }
 
@@ -1155,7 +1161,8 @@ export class CharacterService {
     if (document === undefined) {
       throw engineError("not-found", `character '${id}' not found`);
     }
-    return document.serialize();
+    const source = this.openedFrom.get(id);
+    return source?.opened === document.raw ? source.text : document.serialize();
   }
 
   updateDetails(id: string, details: CharacterDetails): CharacterState {

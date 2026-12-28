@@ -91,6 +91,9 @@ CRLF line endings, tab indentation, no trailing newline, preserved attribute
 order, and preserved empty-node forms (some nodes are self-closing, some are
 written as an empty pair). `importCharacterXml` followed by
 `exportCharacterXml` with no mutation in between returns the input unchanged.
+That holds although the engine's own copy may differ: opening a file adds the
+grants its content has gained since it was written, and the first mutation
+exports them.
 
 A host must not normalise these files. Round-trip identity is covered by
 `packages/engine/src/dnd5e/document.test.ts` against the authored samples in

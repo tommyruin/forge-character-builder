@@ -171,10 +171,11 @@ describe("a record whose file already carries a name and notes", () => {
   it("writes nothing when asked for what is already there, and only the notes when they change", () => {
     const service = new CharacterService(undefined, library);
     service.importCharacterXml("Imported", named);
+    const opened = service.documentOf("Imported").raw;
     const identifier = service.getInventory("Imported").items[0]!.identifier;
     service.setItemDetails("Imported", identifier, { name: "Counting Frame", notes: "Bead three sticks." });
     expect(service.exportCharacterXml("Imported")).toBe(named);
     service.setItemDetails("Imported", identifier, { notes: "Missing a bead." });
-    expect(service.exportCharacterXml("Imported")).toBe(named.replace("Bead three sticks.", "Missing a bead."));
+    expect(service.exportCharacterXml("Imported")).toBe(opened.replace("Bead three sticks.", "Missing a bead."));
   });
 });

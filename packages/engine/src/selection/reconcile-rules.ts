@@ -39,6 +39,7 @@ import { evaluateRequirements, type RequirementContext } from "./expr.js";
 import {
   ENGINE_INTERNAL_ELEMENTS,
   createRegistrationContext,
+  grantEligible,
   hasSelectionChecksum,
   matchesSupports,
   nodeByPath,
@@ -79,11 +80,26 @@ const NOTHING: RuleReconcileResult = { edits: [], changed: false, flips: [] };
  */
 function reconcilable(rule: Rule, owner: ParsedElement): rule is SelectRule | GrantRule {
   if (rule.kind !== "select" && rule.kind !== "grant") return false;
-  if (rule.level !== undefined && (rule.kind === "grant" || ["Level", "Class", "Multiclass"].includes(owner.identity.type))) return false;
+  if (rule.level !== undefined && (rule.kind === "grant" || LEVEL_PLANNED.includes(owner.identity.type))) return false;
   return (rule.requirements ?? "").trim() !== "" || (rule.kind === "grant" && (rule.condition ?? "").trim() !== "");
 }
 
-/** Whether a rule currently applies: its switch is on (grants) and its requirements hold. */
+/** Elements whose rules the level planner applies, one level at a time. */
+const LEVEL_PLANNED = ["Level", "Class", "Multiclass"];
+
+/**
+ * True when opening a file adds what the rule should have put there: the
+ * choices a feature opens at a level under a condition, which older versions
+ * left out, and the grants that always apply, which are missing when the
+ * content had no such grant as the file was written.
+ */
+function owedOnImport(rule: Rule, owner: ParsedElement): rule is SelectRule | GrantRule {
+  if (LEVEL_PLANNED.includes(owner.identity.type)) return false;
+  if (rule.kind === "select") return rule.level !== undefined && (rule.requirements ?? "").trim() !== "";
+  return rule.kind === "grant" && (rule.requirements ?? "").trim() === "" && (rule.condition ?? "").trim() === "";
+}
+
+/** Whether a rule currently applies: its level is reached, its switch is on (grants) and its requirements hold. */
 function ruleEligible(
   rule: SelectRule | GrantRule,
   owner: ParsedElement,
@@ -91,7 +107,7 @@ function ruleEligible(
   ctx: ReturnType<typeof createRegistrationContext>,
 ): boolean {
   if (rule.kind === "select") return selectEligible(rule, state, ctx);
-  return grantSwitchOpen(state, owner.identity.id, rule.condition) && evaluateRequirements(rule.requirements, ctx);
+  return grantEligible(rule, state, ctx, owner.identity.id);
 }
 
 /** `[level:5]`, `[level:barbarian:3]`, `level:5` — a level test, not an element test. */
@@ -331,7 +347,7 @@ export function reconcileRegistrationRules(
   const contextFor = (level: number): ReturnType<typeof createRegistrationContext> => {
     let ctx = contexts.get(level);
     if (ctx === undefined) {
-      ctx = createRegistrationContext(state, library, [], level);
+      ctx = createRegistrationContext(state, library, additions.flatMap(({ sumIds }) => sumIds), level);
       contexts.set(level, ctx);
     }
     return ctx;
@@ -427,6 +443,7 @@ export function reconcileRegistrationRules(
   for (const ctx of contexts.values()) {
     for (const id of staleIds) ctx.registered.delete(id);
   }
+  const due = importing ? owedOnImport : reconcilable;
   const walkAdditions = (nodes: RegisteredElement[], path: number[]): void => {
     nodes.forEach((node, index) => {
       const here = [...path, index];
@@ -439,8 +456,7 @@ export function reconcileRegistrationRules(
         const flips: RuleFlip[] = [];
         const taken = new Set(removedWrappers);
         for (const rule of owner.rules) {
-          if (!reconcilable(rule, owner)) continue;
-          if (importing && rule.level === undefined) continue;
+          if (!due(rule, owner)) continue;
           if (!ruleEligible(rule, owner, state, ctx)) continue;
           if (rule.kind === "select") {
             const count = rule.number ?? 1;
@@ -471,8 +487,10 @@ export function reconcileRegistrationRules(
           const before = ctx.ids.length;
           const registered = registerElement(target, library, state, ctx, new Set());
           if (registered === null) continue;
+          const added = ctx.ids.slice(before);
+          for (const other of contexts.values()) for (const id of added) other.registered.add(id);
           spawned.push({ kind: "element", element: target, children: registered });
-          sumIds.push(...ctx.ids.slice(before));
+          sumIds.push(...added);
           flips.push({ kind: "grant-added", ownerId: owner.identity.id, key: target.identity.id });
         }
         if (spawned.length > 0) {
@@ -502,13 +520,13 @@ export function reconcileRegistrationRules(
     );
   }
 
-  if (importing) return { edits, changed: true, flips: additions.flatMap((addition) => addition.flips) };
-
   const sum = [
     ...state.sum.elements.filter((entry) => !staleIds.has(entry.id)),
     ...additions.flatMap((addition) => addition.sumIds).map((id) => ({ type: resolveElementType(library, id), id })),
   ];
-  edits.push(...planSumReplaceEdits(document, sum));
+  if (!importing || sum.length > state.sum.elements.length) edits.push(...planSumReplaceEdits(document, sum));
+  // A file's own tally stands until the character changes.
+  if (importing) return { edits, changed: true, flips: additions.flatMap((addition) => addition.flips) };
 
   // The tally is the file format's own count of registrations, taken over the
   // tree the sweep leaves behind: an empty wrapper does not count, so only a

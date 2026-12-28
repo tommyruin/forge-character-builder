@@ -103,7 +103,7 @@ describe("a rule gated on a level and an element", () => {
     const reader = freshService(library);
     const opened = reader.importCharacterXml(id, earlier);
     expect(pendingSelectionRules(opened).filter((rule) => rule.name === "River tongues")).toHaveLength(2);
-    expect(reader.exportCharacterXml(id)).toBe(saved);
+    expect(reader.documentOf(id).raw).toBe(saved);
   });
 
   it("keeps a pair written with foreign checksums until its route changes", () => {
