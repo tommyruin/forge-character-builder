@@ -113,8 +113,7 @@ export function attackDraft(attack, options) {
     addAbilityToDamage: calculation.addAbilityToDamage ?? true,
     damageMiscBonus: calculation.damageMiscBonus || '',
     damageType: calculation.damageType ?? '',
-    casterIdentifier:
-      calculation.casterIdentifier ?? attack.source?.casterIdentifier ?? '',
+    casterIdentifier: attack.source?.casterIdentifier ?? '',
     spellId: attack.source?.spellId ?? '',
     unarmedDice: attack.unarmed?.dice ?? '',
     unarmedDiceCustom:
@@ -148,16 +147,16 @@ export default function AttackEditorModal({
     [draft.casterIdentifier, draft.spellId, options],
   );
   const calculatedPreview = useMemo(
-    () => calculateAttackPreview(draft, options, detail),
-    [detail, draft, options],
+    () => calculateAttackPreview(draft, detail),
+    [detail, draft],
   );
   const calculatedComputation = useMemo(
-    () => calculateAttackComputation(draft, options, detail),
-    [detail, draft, options],
+    () => calculateAttackComputation(draft, detail),
+    [detail, draft],
   );
   const damageAbility = useMemo(
-    () => getDamageAbilityContext(draft, options, detail),
-    [detail, draft, options],
+    () => getDamageAbilityContext(draft, detail),
+    [detail, draft],
   );
   const weaponPreview = useMemo(
     () => calculateWeaponPreview(attack, draft, detail),
@@ -180,14 +179,11 @@ export default function AttackEditorModal({
     setDraft((current) => ({ ...current, [key]: value }));
 
   const chooseMode = (mode) => {
-    const caster = options?.casters?.[0];
     const unarmed = mode === 'unarmed' ? options?.unarmed : null;
     setDraft({
       ...EMPTY,
       mode,
       abilityName: options?.abilities?.[0]?.name ?? 'Strength',
-      casterIdentifier: mode === 'calculated' ? (caster?.identifier ?? '') : '',
-      calculationSource: 'ability',
       addAbilityToDamage: mode !== 'spell',
       // Show what the row will be before it exists, so Add is not a blind
       // action. Only an edited name/range/description becomes an override.
@@ -253,7 +249,7 @@ export default function AttackEditorModal({
       setError('Attack name is required.');
       return;
     }
-    if (draft.mode === 'spell' && (!draft.spellId || !draft.casterIdentifier)) {
+    if (draft.mode === 'spell' && !attack && (!draft.spellId || !draft.casterIdentifier)) {
       setError('Choose a known spell.');
       return;
     }
@@ -262,7 +258,7 @@ export default function AttackEditorModal({
       return;
     }
     setError('');
-    await onSave(buildAttackWriteRequest(draft));
+    await onSave(buildAttackWriteRequest(draft, attack));
   };
 
   const overrideSwitch = (field, label, overridden, generatedValue) => (
@@ -360,13 +356,12 @@ export default function AttackEditorModal({
     );
   };
 
-  // An unarmed strike's bonus and damage are always derived, so they are shown
-  // rather than offered for editing.
+  const derivedValues = draft.mode === 'calculated' ? calculatedPreview : unarmedPreview;
   const derivedField = (key, label) => (
     <div className="min-w-0 rounded-lg border border-[var(--fcb-border)] bg-[var(--fcb-surface)] p-3">
       <p className="fcb-field-label">{label}</p>
       <output className="mt-2 block text-lg font-semibold normal-case text-[var(--fcb-text)]">
-        {unarmedPreview[key] || '—'}
+        {derivedValues[key] || '—'}
       </output>
     </div>
   );
@@ -378,44 +373,12 @@ export default function AttackEditorModal({
   // shown as the placeholder of an empty override box.
   const derivedUnarmedDie = leadingDamageDie(options?.unarmed?.damage);
 
-  const isWeapon = attack?.kind === 'weapon';
+  const isWeapon = attack?.kind === 'weapon' && Boolean(attack.generated);
   const isUnarmed = attack?.kind === 'unarmed' || draft.mode === 'unarmed';
   // An unarmed strike picks its ability the same way a finesse weapon does, so
   // it reuses the weapon ability selector.
   const showsAbilityChoice = isWeapon || (isUnarmed && Boolean(attack));
   const canChooseMode = !attack;
-  const calculatedResult = (field, label) => {
-    const overridden = draft.overrideFields.includes(field);
-    return (
-      <div className="min-w-0 rounded-lg border border-[var(--fcb-border)] bg-[var(--fcb-surface)] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <p className="fcb-field-label">{label}</p>
-          {overrideSwitch(
-            field,
-            label,
-            overridden,
-            calculatedPreview[field],
-          )}
-        </div>
-        {!overridden && (
-          <output className="mt-2 block text-lg font-semibold normal-case text-[var(--fcb-text)]">
-            {calculatedPreview[field] || '—'}
-          </output>
-        )}
-        {overridden && (
-          <label className="fcb-field-label mt-3">
-            Custom value
-            <input
-              className="fcb-input normal-case"
-              value={draft[field]}
-              onChange={(event) => set(field, event.target.value)}
-              disabled={busy}
-            />
-          </label>
-        )}
-      </div>
-    );
-  };
 
   return (
     <Modal
@@ -600,75 +563,30 @@ export default function AttackEditorModal({
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="fcb-field-label">
-                Source
+                Ability
                 <select
+                  aria-label="Ability"
                   className="fcb-input normal-case"
-                  value={draft.calculationSource}
-                  onChange={(event) => {
-                    const source = event.target.value;
-                    setDraft((current) => ({
-                      ...current,
-                      calculationSource: source,
-                      addAbilityToDamage:
-                        source === 'ability'
-                          ? current.addAbilityToDamage
-                          : false,
-                    }));
-                  }}
+                  value={draft.abilityName}
+                  onChange={(event) => set('abilityName', event.target.value)}
                 >
-                  <option value="ability">Ability</option>
-                  <option value="caster">Spellcasting</option>
+                  {options?.abilities?.map((ability) => (
+                    <option key={ability.name} value={ability.name}>
+                      {ability.abbreviation}
+                    </option>
+                  ))}
                 </select>
               </label>
-              {draft.calculationSource === 'ability' ? (
-                <label className="fcb-field-label">
-                  Ability
-                  <select
-                    aria-label="Ability"
-                    className="fcb-input normal-case"
-                    value={draft.abilityName}
-                    onChange={(event) => set('abilityName', event.target.value)}
-                  >
-                    {options?.abilities?.map((ability) => (
-                      <option key={ability.name} value={ability.name}>
-                        {ability.abbreviation}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <label className="fcb-field-label">
-                  Spellcasting profile
-                  <select
-                    className="fcb-input normal-case"
-                    value={draft.casterIdentifier}
-                    onChange={(event) =>
-                      set('casterIdentifier', event.target.value)
-                    }
-                  >
-                    <option value="">Choose a caster…</option>
-                    {options?.casters?.map((caster) => (
-                      <option key={caster.identifier} value={caster.identifier}>
-                        {caster.name} ({caster.ability},{' '}
-                        {caster.attackModifier >= 0 ? '+' : ''}
-                        {caster.attackModifier})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {draft.calculationSource === 'ability' && (
-                <label className="flex items-center gap-2 text-sm normal-case">
-                  <input
-                    type="checkbox"
-                    checked={draft.useProficiency}
-                    onChange={(event) =>
-                      set('useProficiency', event.target.checked)
-                    }
-                  />
-                  Proficient
-                </label>
-              )}
+              <label className="flex items-center gap-2 text-sm normal-case">
+                <input
+                  type="checkbox"
+                  checked={draft.useProficiency}
+                  onChange={(event) =>
+                    set('useProficiency', event.target.checked)
+                  }
+                />
+                Proficient
+              </label>
               <label className="fcb-field-label">
                 Attack modifier
                 <input
@@ -749,8 +667,8 @@ export default function AttackEditorModal({
             aria-label="Calculated attack values"
           >
             <div className="grid gap-3 md:grid-cols-2">
-              {calculatedResult('bonus', 'Attack bonus')}
-              {calculatedResult('damage', 'Damage')}
+              {derivedField('bonus', 'Attack bonus')}
+              {derivedField('damage', 'Damage')}
             </div>
           </section>
         ) : (

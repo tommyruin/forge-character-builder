@@ -2,14 +2,8 @@ const asNumber = (value) => Number(value) || 0;
 
 const signed = (value) => (value >= 0 ? `+${value}` : String(value));
 
-export function getDamageAbilityContext(draft, options, detail) {
-  const caster = options?.casters?.find(
-    (candidate) => candidate.identifier === draft.casterIdentifier,
-  );
-  const name =
-    draft.calculationSource === 'caster'
-      ? caster?.ability
-      : draft.abilityName;
+export function getDamageAbilityContext(draft, detail) {
+  const name = draft.abilityName;
   const ability = detail?.abilities?.find(
     (candidate) =>
       candidate.name?.toLowerCase() === name?.toLowerCase(),
@@ -23,30 +17,9 @@ export function getDamageAbilityContext(draft, options, detail) {
   };
 }
 
-function appendDamageBonus(dice, bonus, damageType) {
-  let result = dice?.trim() ?? '';
-  let inlineDamageType = '';
-  const typeSeparator = result.indexOf(' ');
-  if (typeSeparator > 0) {
-    inlineDamageType = result.slice(typeSeparator + 1).trim();
-    result = result.slice(0, typeSeparator).trim();
-  }
-  if (bonus !== 0) result += signed(bonus);
-  if (damageType?.trim()) result += ` ${damageType.trim()}`;
-  else if (inlineDamageType) result += ` ${inlineDamageType}`;
-  return result.trim();
-}
-
-export function calculateAttackPreview(draft, options, detail) {
-  const caster = options?.casters?.find(
-    (candidate) => candidate.identifier === draft.casterIdentifier,
-  );
-  const ability = getDamageAbilityContext(draft, options, detail);
-  const baseAttack =
-    draft.calculationSource === 'caster'
-      ? asNumber(caster?.attackModifier)
-      : ability.modifier +
-        (draft.useProficiency ? asNumber(detail?.proficiency) : 0);
+export function calculateAttackPreview(draft, detail) {
+  const ability = getDamageAbilityContext(draft, detail);
+  const baseAttack = ability.modifier + (draft.useProficiency ? asNumber(detail?.proficiency) : 0);
   const attackBonus = baseAttack + asNumber(draft.attackMiscBonus);
   const damageBonus =
     asNumber(draft.damageMiscBonus) +
@@ -54,37 +27,13 @@ export function calculateAttackPreview(draft, options, detail) {
 
   return {
     bonus: `${signed(attackBonus)} vs AC`,
-    damage: appendDamageBonus(
-      draft.damageDice,
-      damageBonus,
-      draft.damageType,
-    ),
+    damage: `${draft.damageDice ?? ''}${damageBonus ? signed(damageBonus) : ''}${draft.damageType ? ' ' + draft.damageType : ''}`,
   };
 }
 
-export function calculateAttackComputation(draft, options, detail) {
+export function calculateAttackComputation(draft, detail) {
   const miscellaneous = asNumber(draft.attackMiscBonus);
-  if (draft.calculationSource === 'caster') {
-    const caster = options?.casters?.find(
-      (candidate) => candidate.identifier === draft.casterIdentifier,
-    );
-    const casterComputation = caster?.computation ?? {};
-    const contributions = [
-      ...(casterComputation.attackBonusContributions ??
-        (caster
-          ? [{ label: 'Spell attack', value: asNumber(caster.attackModifier) }]
-          : [])),
-    ];
-    if (miscellaneous !== 0) {
-      contributions.push({ label: 'Miscellaneous', value: miscellaneous });
-    }
-    return {
-      ...casterComputation,
-      attackBonusContributions: contributions,
-    };
-  }
-
-  const ability = getDamageAbilityContext(draft, options, detail);
+  const ability = getDamageAbilityContext(draft, detail);
   const contributions = [{ label: ability.name, value: ability.modifier }];
   if (draft.useProficiency) {
     contributions.push({
@@ -119,7 +68,7 @@ function adjustWeaponAttackBonus(value, modifierDelta) {
 
 function adjustWeaponDamage(value, modifierDelta) {
   if (!value || modifierDelta === 0) return value ?? '';
-  const match = value.match(/^(\s*\d+d\d+)([+-]\d+)?(.*)$/i);
+  const match = value.match(/^(\s*\d+(?:d\d+)?)([+-]\d+)?(.*)$/i);
   if (!match) return value;
   const adjustedBonus = asNumber(match[2]) + modifierDelta;
   return `${match[1]}${signed(adjustedBonus)}${match[3]}`;
@@ -182,7 +131,16 @@ export function calculateUnarmedPreview(attack, draft, detail, options) {
   return { bonus: base.bonus, damage: die + base.damage.trimStart().slice(current.length) };
 }
 
-export function buildAttackWriteRequest(draft) {
+export function buildAttackWriteRequest(draft, attack) {
+  // Without the weapon definition the stored values are the only copy.
+  // Marking untouched totals as custom would freeze them on re-import.
+  if (attack?.kind === 'weapon' && !attack.generated) {
+    return Object.fromEntries(
+      ['name', 'range', 'bonus', 'damage', 'description']
+        .filter((key) => draft[key] !== attack[key])
+        .map((key) => [key, draft[key]]),
+    );
+  }
   const {
     overrideFields = [],
     ...request
@@ -198,12 +156,10 @@ export function buildAttackWriteRequest(draft) {
     damageMiscBonus: asNumber(draft.damageMiscBonus),
   };
   if (draft.mode === 'calculated') {
-    return {
-      ...normalizedRequest,
-      bonus: overrideFields.includes('bonus') ? draft.bonus : null,
-      damage: overrideFields.includes('damage') ? draft.damage : null,
-    };
+    const { bonus: _bonus, damage: _damage, casterIdentifier: _caster, ...calculated } = normalizedRequest;
+    return calculated;
   }
+  if (draft.abilityMode === 'default') delete normalizedRequest.abilityName;
   if (draft.mode === 'unarmed') {
     // The bonus and damage of an unarmed strike are always derived, so the
     // editor never sends them.

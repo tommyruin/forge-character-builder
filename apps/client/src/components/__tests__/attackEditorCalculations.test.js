@@ -17,17 +17,6 @@ const detail = {
   ],
 };
 
-const options = {
-  casters: [
-    {
-      identifier: 'cleric',
-      name: 'Cleric',
-      ability: 'Wisdom',
-      attackModifier: 6,
-    },
-  ],
-};
-
 describe('calculated attack editor', () => {
   it('builds calculation details from the current unsaved form values', () => {
     expect(
@@ -38,7 +27,6 @@ describe('calculated attack editor', () => {
           useProficiency: true,
           attackMiscBonus: 1,
         },
-        options,
         detail,
       ).attackBonusContributions,
     ).toEqual([
@@ -55,7 +43,6 @@ describe('calculated attack editor', () => {
           useProficiency: false,
           attackMiscBonus: '',
         },
-        options,
         detail,
       ).attackBonusContributions,
     ).toEqual([{ label: 'Charisma', value: 5 }]);
@@ -74,7 +61,6 @@ describe('calculated attack editor', () => {
           damageMiscBonus: -1,
           damageType: 'slashing',
         },
-        options,
         detail,
       ),
     ).toEqual({
@@ -83,31 +69,20 @@ describe('calculated attack editor', () => {
     });
   });
 
-  it('uses the complete caster modifier in the preview', () => {
-    expect(
-      calculateAttackPreview(
-        {
-          calculationSource: 'caster',
-          casterIdentifier: 'cleric',
-          attackMiscBonus: -1,
-          damageDice: '2d6',
-          addAbilityToDamage: false,
-          damageMiscBonus: 0,
-          damageType: 'radiant',
-        },
-        options,
-        detail,
-      ),
-    ).toEqual({
+  it('previews a legacy caster row using the ability and proficiency that the engine resolves', () => {
+    const draft = {
+      calculationSource: 'caster', abilityName: 'Wisdom', useProficiency: true,
+      attackMiscBonus: -1, damageDice: '2d6', addAbilityToDamage: true, damageType: 'radiant',
+    };
+    expect(calculateAttackPreview(draft, detail)).toEqual({
       bonus: '+5 vs AC',
-      damage: '2d6 radiant',
+      damage: '2d6+4 radiant',
     });
   });
 
   it('adds the selected ability modifier to damage only when enabled', () => {
     const draft = {
-      calculationSource: 'caster',
-      casterIdentifier: 'cleric',
+      abilityName: 'Wisdom',
       attackMiscBonus: 0,
       damageDice: '1d8',
       damageMiscBonus: 0,
@@ -117,14 +92,12 @@ describe('calculated attack editor', () => {
     expect(
       calculateAttackPreview(
         { ...draft, addAbilityToDamage: false },
-        options,
         detail,
       ).damage,
     ).toBe('1d8 radiant');
     expect(
       calculateAttackPreview(
         { ...draft, addAbilityToDamage: true },
-        options,
         detail,
       ).damage,
     ).toBe('1d8+4 radiant');
@@ -134,10 +107,8 @@ describe('calculated attack editor', () => {
     expect(
       getDamageAbilityContext(
         {
-          calculationSource: 'caster',
-          casterIdentifier: 'cleric',
+          abilityName: 'Wisdom',
         },
-        options,
         {
           ...detail,
           abilities: detail.abilities.map((ability) =>
@@ -185,32 +156,12 @@ describe('calculated attack editor', () => {
     });
   });
 
-  it('does not turn blank calculated result fields into overrides', () => {
-    expect(
-      buildAttackWriteRequest({
-        mode: 'calculated',
-        bonus: '',
-        damage: '',
-        overrideFields: [],
-      }),
-    ).toMatchObject({
-      bonus: null,
-      damage: null,
+  it.each([{ overrideFields: [] }, { overrideFields: ['bonus', 'damage'] }])('omits derived totals from a calculated request ($overrideFields)', ({ overrideFields }) => {
+    const request = buildAttackWriteRequest({
+      mode: 'calculated', bonus: '+9 vs AC', damage: '1d8+7 force', overrideFields,
     });
-  });
-
-  it('submits only calculated result overrides the user enabled', () => {
-    expect(
-      buildAttackWriteRequest({
-        mode: 'calculated',
-        bonus: '+9 vs AC',
-        damage: '1d8+7 force',
-        overrideFields: ['bonus'],
-      }),
-    ).toMatchObject({
-      bonus: '+9 vs AC',
-      damage: null,
-    });
+    expect(request).not.toHaveProperty('bonus');
+    expect(request).not.toHaveProperty('damage');
   });
 
   it('keeps a newly generated spell linked except for fields the user edits', () => {
@@ -464,6 +415,12 @@ describe('unarmed strike damage preview', () => {
         unarmedOptions,
       ).damage,
     ).toBe('1d6+4 bludgeoning');
+  });
+
+  it('previews an ability change on a flat unarmed strike', () => {
+    const row = { ability: 'Strength', damage: '1+3 bludgeoning' };
+    const draft = { abilityMode: 'explicit', abilityName: 'Wisdom' };
+    expect(calculateUnarmedPreview(row, draft, detail, {}).damage).toBe('1+4 bludgeoning');
   });
 
   it('handles the flat base of a character with no unarmed features', () => {

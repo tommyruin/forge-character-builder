@@ -223,9 +223,10 @@ const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
 
 const proficiencyBonus = (level: number): number => Math.floor((level + 7) / 4);
 
-const scoreFor = (state: CharacterState, abilityName: string): number => {
+/** The modifier the character has now, with everything that raises the score. */
+const modifierFor = (state: CharacterState, statistics: StatisticsValues, abilityName: string): number => {
   const key = ABILITY_KEY[abilityName.toLowerCase()];
-  return key === undefined ? 0 : state.abilities[key];
+  return key === undefined ? abilityModifier(0) : (statistics[`${key}:modifier`] ?? abilityModifier(state.abilities[key]));
 };
 
 const signed = (value: number): string => (value >= 0 ? `+${value}` : `${value}`);
@@ -633,8 +634,7 @@ function explicitWeaponOverrides(row: AttackState): WeaponExplicitOverrideField[
 }
 
 /** The computation DTO of a calculated row (pinned labels). */
-function computationOf(state: CharacterState, calculation: NonNullable<AttackState["calculation"]>): AttackComputationDto {
-  const modifier = abilityModifier(scoreFor(state, calculation.ability));
+function computationOf(state: CharacterState, calculation: NonNullable<AttackState["calculation"]>, modifier: number): AttackComputationDto {
   const proficiency = proficiencyBonus(state.level);
   const contributions: AttackBonusContribution[] = [{ label: calculation.ability, value: modifier }];
   if (calculation.useProficiency) contributions.push({ label: "Proficiency", value: proficiency });
@@ -705,10 +705,7 @@ function resolveWeaponRow(
   const own = itemActive ? declared : NO_ITEM_SETTERS;
   const defaultAbility = weaponDefaultAbility(state, base, statistics, own);
   const ability = row.abilityMode === "explicit" && row.ability !== "" ? row.ability : defaultAbility;
-  const abilityKey = ABILITY_KEY[ability.toLowerCase()];
-  const modifier = abilityKey === undefined
-    ? abilityModifier(scoreFor(state, ability))
-    : (statistics[`${abilityKey}:modifier`] ?? abilityModifier(state.abilities[abilityKey]));
+  const modifier = modifierFor(state, statistics, ability);
   const proficiency = isProficient(state, base) ? proficiencyBonus(state.level) : 0;
   const enhancement = itemActive ? enhancementOf(effective) : 0;
   const category = weaponCategory(base);
@@ -831,10 +828,7 @@ function resolveUnarmedRow(
   );
   const defaultAbility = profile.defaultAbility;
   const ability = row.abilityMode === "explicit" && row.ability !== "" ? row.ability : defaultAbility;
-  const abilityKey = ABILITY_KEY[ability.toLowerCase()];
-  const modifier = abilityKey === undefined
-    ? abilityModifier(scoreFor(state, ability))
-    : (statistics[`${abilityKey}:modifier`] ?? abilityModifier(state.abilities[abilityKey]));
+  const modifier = modifierFor(state, statistics, ability);
   const proficiency = proficiencyBonus(state.level);
   const attackTotal = modifier + proficiency + profile.attackRiders;
   const damageTotal = modifier + profile.damageRiders;
@@ -916,9 +910,9 @@ function resolveUnarmedRow(
 }
 
 /** Resolves a calculated row against the current character state. */
-function resolveCalculatedRow(state: CharacterState, row: AttackState): ResolvedRow {
+function resolveCalculatedRow(state: CharacterState, statistics: StatisticsValues, row: AttackState): ResolvedRow {
   const calculation = row.calculation!;
-  const modifier = abilityModifier(scoreFor(state, calculation.ability));
+  const modifier = modifierFor(state, statistics, calculation.ability);
   const proficiency = calculation.useProficiency ? proficiencyBonus(state.level) : 0;
   const attackTotal = modifier + proficiency + calculation.attackMiscBonus;
   const damageBonus = (calculation.addAbilityToDamage ? modifier : 0) + calculation.damageMiscBonus;
@@ -928,7 +922,7 @@ function resolveCalculatedRow(state: CharacterState, row: AttackState): Resolved
   if (row.name !== "") overriddenFields.push("name");
   if (row.range !== "") overriddenFields.push("range");
   if (row.description !== "") overriddenFields.push("description");
-  const computation = computationOf(state, calculation);
+  const computation = computationOf(state, calculation, modifier);
   return {
     name: row.name,
     range: row.range,
@@ -1067,7 +1061,7 @@ function resolveRow(
     return { resolved: resolveUnarmedRow(state, statistics, row, contributors), itemEquipped: false };
   }
   if (row.calculation !== null) {
-    return { resolved: resolveCalculatedRow(state, row), itemEquipped: false };
+    return { resolved: resolveCalculatedRow(state, statistics, row), itemEquipped: false };
   }
   return { resolved: resolveManualRow(row), itemEquipped: false };
 }

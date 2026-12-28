@@ -173,6 +173,12 @@ project uses [Semantic Versioning](https://semver.org/).
   behind a shield.
 - A character package that cannot be opened leaves the library and the homebrew
   drafts as they were, and says so.
+- A calculated attack counts everything that raises its ability, such as
+  species, feats and items. The editor shows the total the sheet will have.
+- A weapon or unarmed strike whose ability is set back to automatic follows the
+  character again.
+- A new unarmed strike keeps the name, range and description it is given.
+- An attack can be edited while its weapon or spell is missing from the library.
 - Choices that ask for a ritual spell, or for a creature's type, size or
   challenge, offer everything that fits: Pact of the Tome, Book of Ancient
   Secrets, Pact of the Chain and Find Familiar, and Ritual Caster and Ranger's

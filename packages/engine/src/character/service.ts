@@ -2793,11 +2793,10 @@ export class CharacterService {
       if (hasUnarmedStrikeRow(state)) {
         throw engineError("conflict", "You already have an Unarmed Strike attack.");
       }
-      // The name, range, bonus, and damage are all resolved from the character;
-      // the editor's display overrides arrive through updateAttack.
-      row = newUnarmedAttackRow(
-        body.damageDice === undefined || body.damageDice === null ? "" : String(body.damageDice),
-      );
+      row = newUnarmedAttackRow(String(body.damageDice ?? ""));
+      row.name = String(body.name ?? "");
+      row.range = String(body.range ?? "");
+      row.description = String(body.description ?? "");
     } else if (body.mode === "spell") {
       this.ensureMagicCasterIds(state);
       const options = buildMagicAttackOptions(

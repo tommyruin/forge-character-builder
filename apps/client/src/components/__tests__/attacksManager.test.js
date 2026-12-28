@@ -166,7 +166,7 @@ describe('custom attacks manager', () => {
     );
   });
 
-  it('replaces a calculated preview with its custom value when enabled', () => {
+  it('keeps the calculated totals read-only', () => {
     expect(editor).not.toContain('Calculated result');
     expect(editor).not.toContain('Override result');
     expect(editor).toContain('overrideSwitch(');
@@ -177,8 +177,8 @@ describe('custom attacks manager', () => {
     expect(editor).toContain('damageAbility.abbreviation');
     expect(editor).not.toMatch(/will\s+not change the damage result/);
     expect(editor).not.toContain('Calculated value:');
-    expect(editor).toContain('!overridden && (');
-    expect(editor).toContain("{calculatedPreview[field] || '—'}");
+    expect(editor).not.toContain('Custom value');
+    expect(editor).toContain("draft.mode === 'calculated' ? calculatedPreview : unarmedPreview");
   });
 
   it('places calculated attack identity before its calculation settings', () => {
@@ -189,21 +189,19 @@ describe('custom attacks manager', () => {
       "{generatedField('name', 'Name')}",
       calculatedForm,
     );
-    const calculationSource = editor.indexOf(
-      '\n                Source\n',
+    const ability = editor.indexOf(
+      '\n                Ability\n',
       calculatedForm,
     );
 
     expect(calculatedForm).toBeGreaterThanOrEqual(0);
     expect(name).toBeGreaterThanOrEqual(0);
-    expect(name).toBeLessThan(calculationSource);
+    expect(name).toBeLessThan(ability);
   });
 
   it('uses concise calculation labels and fixed damage types', () => {
-    expect(editor).toContain('<option value="ability">Ability</option>');
-    expect(editor).toContain(
-      '<option value="caster">Spellcasting</option>',
-    );
+    expect(editor).toContain('aria-label="Ability"');
+    expect(editor).not.toContain('Spellcasting profile');
     expect(editor).not.toContain('Ability + proficiency');
     expect(editor).toContain('{ability.abbreviation}');
     expect(editor).not.toContain(
