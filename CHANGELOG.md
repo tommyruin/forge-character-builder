@@ -173,6 +173,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - Fiendish Resilience asks which damage type you resist.
 - A homebrew copy of a book entry holds everything the original gives, so a
   copy with an id of its own loses nothing.
+- Imported magic weapons roll the extra damage their text gives on every hit.
 - A 2014 ranger who favors humanoids chooses two kinds at levels 1, 6 and 14. A
   saved character gets the choices when it is next opened.
 - An item keeps its attunement, and its attunement slot, when it is taken off or

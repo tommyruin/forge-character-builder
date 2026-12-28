@@ -34,6 +34,8 @@
  *    equipped weapon's automatic row.
  */
 
+import { DAMAGE_TYPES } from "@forge-cb/api";
+import { plainDescriptionText } from "../content/equipment/significance.js";
 import { randomUuid } from "../platform.js";
 import { childElements, type Dnd5eDocument, type Dnd5eNode } from "../dnd5e/document.js";
 import { engineError } from "../errors.js";
@@ -325,6 +327,31 @@ interface DamageTerm {
   type: string;
 }
 
+const WEAPON = String.raw`(?:it|(?:this|the) (?:magic )?(?!(?:spell|target|creature|wielder|attacker)\b)\w+)`;
+const HIT = `when(?:ever)? you hit(?: a (?:creature|target))? with (?:an attack(?: roll)? using )?${WEAPON}|on (?:a|each|every) hit(?: with ${WEAPON})?`;
+const ON_HIT = new RegExp(
+  `^(?:(?:${HIT}), (?:(?:the|that) (?:targets?|creature) takes|you deal|${WEAPON} deals)|a creature (?:you hit with|hit by) ${WEAPON} takes)$`,
+);
+const DEALS = new RegExp(String.raw`^(?:(?:in addition, )?${WEAPON}|this \w+ \w+ can be wielded as a magic \w+ that) deals$`);
+
+/** Require the whole hit clause. Limits can also introduce it or follow in a separate sentence. */
+function weaponDamageFromText(xml: string | undefined): DamageTerm[] {
+  const text = plainDescriptionText(xml).toLowerCase().replace(/ ([,.])/g, "$1");
+  const match = /(?:^|\. )([^.]+?) (?:an (?:extra|additional) (\d+d\d+)|(\d+d\d+) extra) (\w+) damage([^.]*)/.exec(text);
+  if (!match || !DAMAGE_TYPES.some((type) => type === match[4])) return [];
+  const before = text.slice(0, match.index);
+  const after = text.slice(match.index + match[0].length);
+  if (/\b(?:actions?|command|charges?|choose|choice|activate|until|critical|per turn|uses|next|state)\b/.test(before) ||
+      /\b(?:saving throw|save|roll a 20|only|if|once|twice|times?|minutes?|hours?|rounds?|while)\b[^.]*$/.test(before) ||
+      /^\. [^.]*\b(?:only|once|twice|per|times?|again|against|must|unless|applies|requires|lasts|save|saving throw|expend|choose|(?:this|the) (?:extra )?(?:damage|effect|benefit|property))\b/.test(after)) return [];
+  const lead = match[1]!.replace(/^you gain a \+\d+ bonus to attack and damage rolls made with this (?:magic )?weapon, and /, "");
+  const end = match[5]!.trim();
+  const direct = ON_HIT.test(lead) && (end === "" || /^and you regain hit points equal to (?:half )?the (?:amount of )?\w+ damage dealt$/.test(end));
+  const trailing = DEALS.test(lead) && /^(?:on (?:a|each|every) hit(?: when used to make a weapon attack)?|to any (?:target|creature) it hits)$/.test(end);
+  if (!direct && !trailing) return [];
+  return [{ dice: match[2] ?? match[3]!, type: match[4]! }];
+}
+
 /**
  * What a magic weapon says about its own attack row, read from the setters of
  * the element laid over the base:
@@ -359,9 +386,11 @@ const NO_ITEM_SETTERS: ItemWeaponSetters = {
 
 export function itemWeaponSetters(element: ParsedElement | undefined): ItemWeaponSetters {
   if (element === undefined) return NO_ITEM_SETTERS;
-  const extraDamage = element.setters
-    .filter((setter) => setter.name === "extra damage" && setter.value.trim() !== "")
-    .map((setter) => ({ dice: setter.value.trim(), type: setter.attrs?.type?.trim() ?? "" }));
+  const extra = element.setters.filter((setter) => setter.name === "extra damage");
+  const extraDamage = extra.length === 0 && element.identity.type === "Magic Item"
+    ? weaponDamageFromText(element.descriptionXml)
+    : extra.filter((setter) => setter.value.trim() !== "")
+        .map((setter) => ({ dice: setter.value.trim(), type: setter.attrs?.type?.trim() ?? "" }));
   const abilityName = setterValue(element, "attack ability")?.trim().toLowerCase();
   const ability = abilityName === undefined ? undefined : ABILITY_NAMES.find((entry) => entry.name.toLowerCase() === abilityName);
   const dice = setterValue(element, "damage")?.trim() ?? "";

@@ -8,6 +8,8 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
+import { parseElementsFile } from "../content/parser.js";
+import { itemWeaponSetters } from "./attacks.js";
 import { itemBaseOptions } from "../inventory/inventory.js";
 import { computeStatistics } from "../statistics/calculator.js";
 import { buildFighter3, sharedLibrary } from "../testing/character-factory.js";
@@ -18,12 +20,21 @@ const RIMEBLADE = "ID_TEST_MAGIC_RIMEBLADE";
 const SPELLBLADE = "ID_TEST_MAGIC_SPELLBLADE";
 const EMBERBRAND = "ID_TEST_MAGIC_EMBERBRAND";
 const GLOWBLADE = "ID_TEST_MAGIC_GLOWBLADE";
+const MISTBLADE = "ID_TEST_MAGIC_MISTBLADE";
 const COLD_RESISTANCE = "ID_INTERNAL_CONDITION_DAMAGE_RESISTANCE_COLD";
 const RAY_OF_FROST = "ID_PHB_SPELL_RAY_OF_FROST";
 
 // Invented items. The fighter has Strength 15, Dexterity 14, Intelligence 12 and a +2 bonus.
 const PACK = `<?xml version="1.0" encoding="utf-8"?>
 <elements>
+\t<element name="Mistblade" type="Magic Item" source="Weapon Setter Test" id="${MISTBLADE}">
+\t\t<description><p>The mistblade deals 2d4 extra psychic damage on each hit.</p></description>
+\t\t<setters>
+\t\t\t<set name="type">Weapon</set>
+\t\t\t<set name="weapon">${LONGSWORD}</set>
+\t\t\t<set name="attunement">true</set>
+\t\t</setters>
+\t</element>
 \t<element name="Rimeblade" type="Magic Item" source="Weapon Setter Test" id="${RIMEBLADE}">
 \t\t<description><p>Frost clings to the edge.</p></description>
 \t\t<setters>
@@ -104,6 +115,80 @@ function wield(itemId: string, baseId: string, attune: boolean) {
   const row = () => service.getAttacks(id).find((attack) => attack.kind === "weapon")!;
   return { ...built, record, row };
 }
+
+describe("extra damage in a magic weapon's text", () => {
+  const hit = "When you hit with this axe, the target takes an extra 2d4 Cold damage.";
+  function read(text: string, setter = "") {
+    const [weapon] = parseElementsFile(`<elements><element name="Mist" type="Magic Item" source="Test" id="ID_MIST">
+      <description><p>${text}</p></description><setters><set name="weapon">Axe</set>${setter}</setters>
+    </element></elements>`, "test.xml");
+    return itemWeaponSetters(weapon).extraDamage;
+  }
+
+  it.each([
+    hit,
+    "When you hit a creature with it, you deal an additional 2d4 cold damage.",
+    "Whenever you hit with an attack roll using this hammer, the target takes an extra 2d4 cold damage.",
+    "On a hit with this pike, the target takes an extra 2d4 cold damage.",
+    "On every hit with the mallet, that creature takes an extra 2d4 cold damage.",
+    "A creature hit by this knife takes an extra 2d4 cold damage.",
+    "A creature you hit with this wand takes an extra 2d4 cold damage.",
+    "This small spade can be wielded as a magic axe that deals an extra 2d4 cold damage on each hit.",
+    "You gain a +2 bonus to attack and damage rolls made with this weapon, and on a hit, the axe deals an extra 2d4 cold damage.",
+    hit.replace(".", " and you regain hit points equal to the cold damage dealt."),
+    "This axe deals an extra <b>2d4</b> cold damage on a hit.",
+    "The blade deals 2d4 extra cold damage to any target it hits.",
+    hit + " The axe has two charges for spells.",
+    hit + " As an action you can speak a command word to dim the lights.",
+  ])("reads an unconditional hit in %s", (text) => {
+    expect(read(text)).toEqual([{ dice: "2d4", type: "cold" }]);
+  });
+
+  it.each([
+    "When you hit a troll with it, the target takes an extra 2d4 cold damage.",
+    "On a hit, the axe deals an extra 2d4 cold damage to a beast.",
+    "On a hit, the target takes an extra 2d4 cold damage on a failed save.",
+    "On a critical hit, the mistblade deals 2d4 extra cold damage.",
+    "On a hit, you can spend a charge to deal an extra 2d4 cold damage.",
+    "Speak its command word. " + hit,
+    "You can awaken it as an action. " + hit,
+    "When lit, the axe deals an extra 2d4 cold damage on a hit.",
+    "The following applies while the blade glows. " + hit,
+    "Once per turn, " + hit,
+    hit + " You can use this benefit twice per day.",
+    hit + " It works twice.",
+    hit + " The extra damage costs a charge.",
+    hit + " This benefit ends at dawn.",
+    hit + " You must speak a command word to use this effect.",
+    hit + " This damage affects beasts.",
+    hit + " If the enemy makes its save, it avoids the cold.",
+    "On a hit, the target deals an extra 2d4 cold damage.",
+    hit + " This effect lasts one minute.",
+    "For the next round, " + hit,
+    "Choose a property. " + hit,
+    "The axe has these benefits in its bright state. " + hit + " Its extra damage increases to 3d4 in the dark.",
+    "On a hit, you deal an extra 2d4 cold damage or fire damage.",
+    "When you hit with a ranged attack using it, the target takes an extra 2d4 cold damage.",
+    "On a hit, the axe deals an extra 2d4 mist damage.",
+    "On a hit, the axe deals 2d4 cold damage.",
+  ])("leaves a limited or uncertain benefit alone in %s", (text) => {
+    expect(read(text)).toEqual([]);
+  });
+
+  it("uses the item's own setting even when it is blank", () => {
+    expect(read(hit, '<set name="extra damage" type="fire">3d6</set>')).toEqual([{ dice: "3d6", type: "fire" }]);
+    expect(read(hit, '<set name="extra damage" />')).toEqual([]);
+  });
+
+  it("follows attunement on the attack row", () => {
+    const { row, service, id, record } = wield(MISTBLADE, LONGSWORD, false);
+    expect(row().damage).toBe("1d8+2 slashing");
+    service.attuneItem(id, record.identifier, true);
+    expect(row().damage).toBe("1d8+2 slashing + 2d4 psychic");
+    service.attuneItem(id, record.identifier, false);
+    expect(row().damage).toBe("1d8+2 slashing");
+  });
+});
 
 describe("extra damage dice", () => {
   it("prints after the weapon's own damage while the item is attuned", () => {
