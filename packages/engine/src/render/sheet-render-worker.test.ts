@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { PDFDocument } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -211,6 +212,39 @@ describe("sheet render worker", () => {
       vi.stubGlobal("location", previousLocation);
     }
   }, 120_000);
+
+  it("keeps editable A4 downloads independent of cached flat previews", async () => {
+    const { scope, request } = fakeScope();
+    const files: string[] = [];
+    vi.stubGlobal("location", { origin: "https://example.test" });
+    vi.stubGlobal("fetch", async (url: string) => {
+      files.push(url);
+      return sheetTemplateResponse(url);
+    });
+    try {
+      startSheetRenderWorker(scope);
+      const options = {
+        templateBase: SHEET_BASE, model: modelFor("Søra"), templateSet: "2024-hybrid",
+        fonts: { titles: "helvetica", captions: "helvetica" }, colours: { text: "navy" },
+      };
+      const render = async (id: number, extra = {}) => {
+        const result = await request({ ...options, id, ...extra }) as { bytes: ArrayBuffer };
+        return PDFDocument.load(result.bytes);
+      };
+      expect((await render(1)).getForm().getFields()).toHaveLength(0);
+      const editable = await render(2, { paper: "a4", editableFields: true });
+      expect(editable.getPage(0).getSize()).toEqual({ width: 595.28, height: 841.89 });
+      const field = editable.getForm().getTextField("details_character_name");
+      expect(field.getText()).toBe("Søra");
+      expect(field.acroField.getDefaultAppearance()).toContain("0.1 0.14 0.3 rg");
+      const flat = await render(3);
+      expect(flat.getForm().getFields()).toHaveLength(0);
+      expect(flat.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+      expect(files.filter((url) => url.endsWith("/details.pdf"))).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("falls back to the plain writer when no browser location is available", async () => {
     const { scope, request } = fakeScope();

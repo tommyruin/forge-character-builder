@@ -52,12 +52,12 @@ export default function SheetTab() {
   const { pages, pagesKey } = useSheetPagesSetting();
   const { emphasizeAbilityModifiers } = useSheetAbilitySetting();
   const { options: layoutOptions } = useSheetLayoutOptionsSetting();
-  const inventoryNotes = layoutOptions.inventoryNotes;
+  const { inventoryNotes, paper, editableFields } = layoutOptions;
   const { resourceTrackers, resourceTrackersList, resourceTrackersInline } = resourceTrackerSheetOptions(layoutOptions);
   const layout = useMemo(() => effectiveSheetLayout(templateSet, layoutOptions), [templateSet, layoutOptions]);
   // Trackers off or listed changes the rendered sheet, so it changes every cache key built from this.
   // What is spent on the Resources tab is a character edit: it bumps the mutation tick.
-  const layoutKey = sheetLayoutCacheKey(layout) + resourceTrackersCacheKey(layoutOptions);
+  const layoutKey = sheetLayoutCacheKey(layout, layoutOptions) + resourceTrackersCacheKey(layoutOptions);
   // Debounced view of mutationTick: a burst of cascading mutations (multi-step
   // selections, level-ups) folds into one full-sheet regeneration instead of
   // rendering once per tick. Seeded from the current tick so the first mount
@@ -110,7 +110,11 @@ export default function SheetTab() {
     // if its own cleanup hasn't cancelled it — so the surviving mount always renders.
     sharedSheetGeneration(runKey, () =>
       loadSheetBrandImage().then((brandImage) =>
-        api.characters.sheetBytes(id, { lite: false, templateSet, colours, fonts, emphasizeAbilityModifiers, include: pages, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, brandImage, footerText: `Generated with ${shell.appName}.` })),
+        api.characters.sheetBytes(id, {
+          lite: false, paper, editableFields, templateSet, colours, fonts, emphasizeAbilityModifiers, include: pages,
+          inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline,
+          layout, brandImage, footerText: `Generated with ${shell.appName}.`,
+        })),
     )
       .then((bytes) => {
         putCachedSheet(cacheKey, bytes);
@@ -124,7 +128,7 @@ export default function SheetTab() {
     return () => {
       cancelled = true;
     };
-  }, [active, id, key, libraryRevision, debouncedTick, nonce, templateSet, colours, coloursKey, fonts, fontsKey, pages, pagesKey, emphasizeAbilityModifiers, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, layoutKey]);
+  }, [active, id, key, libraryRevision, debouncedTick, nonce, paper, editableFields, templateSet, colours, coloursKey, fonts, fontsKey, pages, pagesKey, emphasizeAbilityModifiers, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, layoutKey]);
 
   const ready = state.key === key && debouncedTick === mutationTick;
   const bytes = ready ? state.bytes : null;

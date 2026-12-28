@@ -559,6 +559,8 @@ function workerPort(): ClientWorkerPort {
 
 /** Per-render choices passed through to the sheet worker. */
 export interface SheetRenderOptions {
+  paper?: "letter" | "a4";
+  editableFields?: boolean;
   templateSet?: "2014" | "2024" | "2024-hybrid";
   /** The character page's layout switches; the set's own page when omitted. */
   layout?: { top?: boolean | null; split?: boolean | null; readable?: boolean | null };
@@ -1228,14 +1230,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         id,
         model,
         templateBase: sheetTemplateBase,
-        templateSet: render.templateSet,
-        layout: render.layout,
-        colours: render.colours,
-        emphasizeAbilityModifiers: render.emphasizeAbilityModifiers,
-        includeAttackNotes: render.includeAttackNotes,
-        fonts: render.fonts,
-        brandImage: render.brandImage,
-        footerText: render.footerText,
+        ...render,
       };
       sheetRenderWorker!.postMessage(request);
     }).then((bytes) => new Uint8Array(bytes));
@@ -1814,6 +1809,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       ...(typeof opts.fonts?.body === "string" ? { bodyFace: opts.fonts.body } : {}),
     });
     return renderSheetBytes(model, {
+      paper: opts.paper === "a4" ? "a4" : "letter",
+      editableFields: opts.editableFields === true,
       templateSet: typeof opts.templateSet === "string" ? opts.templateSet : undefined,
       // The layout picks the character page template; the model is the same.
       layout: typeof opts.layout === "object" && opts.layout !== null ? opts.layout : undefined,

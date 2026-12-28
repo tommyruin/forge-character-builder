@@ -3,6 +3,7 @@
 // alongside the template set, colours and pages; renaming the key silently
 // resets the choices for everyone who made them.
 //
+//  - paper and editableFields: Letter or A4, with fields fixed or editable in the PDF.
 //  - top: a compact top row on the character page. On the 2024 layouts,
 //    armor class shares a box with the armor and resistances beside hit
 //    points and hit dice, over smaller vitals with the death saves, and the
@@ -36,7 +37,7 @@
 //    only when they are magic items, tools or useful gear. Items already in
 //    the inventory never change.
 //
-// Every option defaults to off (except resourceTrackers, which is on; and top
+// Switches default to off (except resourceTrackers, which is on; and top
 // and split, which take the layout's own default), so a browser that has never
 // touched this setting gets each layout's own sheet and the item cards it has
 // always had.
@@ -45,11 +46,13 @@ import { resolveSheetLayout, sheetLayoutKey } from '@forge-cb/engine/sheet-contr
 
 export const SHEET_LAYOUT_OPTIONS_STORAGE_KEY = 'fcb-sheet-layout-options';
 
-const BOOLEAN_OPTIONS = ['readable', 'inventoryNotes', 'smartCards', 'resourceTrackers', 'resourceTrackersList'];
+const BOOLEAN_OPTIONS = ['editableFields', 'readable', 'inventoryNotes', 'smartCards', 'resourceTrackers', 'resourceTrackersList'];
 /** Options that may also be null, for the layout's own default. */
 const DEFAULTABLE_OPTIONS = ['top', 'split'];
 
 export const DEFAULT_SHEET_LAYOUT_OPTIONS = Object.freeze({
+  paper: 'letter',
+  editableFields: false,
   top: null,
   split: null,
   readable: false,
@@ -67,6 +70,7 @@ function mergeOptions(base, wanted) {
       ? wanted
       : {};
   const resolved = { ...base };
+  if (source.paper === 'letter' || source.paper === 'a4') resolved.paper = source.paper;
   for (const name of BOOLEAN_OPTIONS) {
     if (typeof source[name] === 'boolean') resolved[name] = source[name];
   }
@@ -132,8 +136,8 @@ export function effectiveSheetLayout(templateSet, options) {
 }
 
 /** A stable identity for an effective layout, for sheet cache keys. */
-export function sheetLayoutCacheKey(layout) {
-  return `layout-${sheetLayoutKey(layout)}`;
+export function sheetLayoutCacheKey(layout, { paper = 'letter', editableFields = false } = {}) {
+  return `layout-${sheetLayoutKey(layout)}${paper === 'a4' ? '#a4' : ''}${editableFields ? '#editable' : ''}`;
 }
 
 /**

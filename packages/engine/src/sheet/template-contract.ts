@@ -6,8 +6,8 @@
  *
  * Template files are served from `<base>/sheets/<set>/`. Every page template
  * is a single 612x792 page whose AcroForm fields are named for the sheet
- * model's form values; the writer fills them by name, flattens the page and
- * draws flowing text into the rectangles of the rich-text fields.
+ * model's form values. The writer fills them by name, optionally keeps them
+ * editable and draws flowing text into the rich-text fields' rectangles.
  */
 
 export const SHEET_TEMPLATE_SETS = ["2014", "2024", "2024-hybrid"] as const;

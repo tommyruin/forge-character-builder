@@ -33,6 +33,8 @@ describe('sheet layout options setting', () => {
   it('persists under its own key with every option off or at the layout default', () => {
     expect(SHEET_LAYOUT_OPTIONS_STORAGE_KEY).toBe('fcb-sheet-layout-options');
     expect(DEFAULT_SHEET_LAYOUT_OPTIONS).toEqual({
+      paper: 'letter',
+      editableFields: false,
       top: null,
       split: null,
       readable: false,
@@ -41,6 +43,17 @@ describe('sheet layout options setting', () => {
       resourceTrackers: true,
       resourceTrackersList: false,
     });
+  });
+
+  it('remembers paper and editable fields independently across reloads', () => {
+    const storage = memoryStorage();
+    const store = createSheetLayoutOptionsSettingStore({ storage });
+    store.set({ paper: 'a4' });
+    store.set({ editableFields: true });
+    store.set({ paper: 'unknown', editableFields: 'yes' });
+    expect(readStoredSheetLayoutOptions(storage)).toEqual({ ...DEFAULT_SHEET_LAYOUT_OPTIONS, paper: 'a4', editableFields: true });
+    store.set({ paper: 'letter', editableFields: false });
+    expect(readStoredSheetLayoutOptions(storage)).toEqual(DEFAULT_SHEET_LAYOUT_OPTIONS);
   });
 
   it('prints resource trackers next to features unless off, and no longer reads or sends a fresh-sheet choice', () => {

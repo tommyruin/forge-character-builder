@@ -57,10 +57,10 @@ describe('SheetSettingsPanel', () => {
       expect(markup).toContain(`aria-label="${label}"`);
     }
     // Five page checkboxes on, plus ability emphasis, compact top row, split
-    // feature boxes, readable body, smart cards and item notes off by default
+    // feature boxes, readable body, smart cards, editable fields and item notes off by default
     // on the 2014 layout; uses next to each feature are a sixth checkbox, on by
     // default, and a Resources box a seventh, off by default.
-    expect(markup.match(/type="checkbox"/g)).toHaveLength(13);
+    expect(markup.match(/type="checkbox"/g)).toHaveLength(14);
     expect(markup.match(/checked=""/g)).toHaveLength(6);
     expect(markup).toContain('Sheet pages');
     expect(markup).toContain('Emphasize ability modifiers');
@@ -108,7 +108,7 @@ describe('SheetSettingsPanel', () => {
         sheetLayoutOptionsSettingStore.set({ resourceTrackers, resourceTrackersList });
         const html = renderToStaticMarkup(createElement(SheetSettingsPanel));
         expect(html).not.toContain('Print a fresh sheet');
-        expect(html.match(/type="checkbox"/g)).toHaveLength(13);
+        expect(html.match(/type="checkbox"/g)).toHaveLength(14);
       }
     } finally {
       sheetLayoutOptionsSettingStore.set({ resourceTrackers: true, resourceTrackersList: false });
@@ -123,7 +123,7 @@ describe('SheetSettingsPanel', () => {
 
   it('offers item notes for the inventory as a switch, off by default', () => {
     expect(markup).toContain('Print item notes in the inventory: magic items in full, tools and useful gear in brief');
-    expect(markup.match(/role="switch"/g)).toHaveLength(7);
+    expect(markup.match(/role="switch"/g)).toHaveLength(8);
   });
 
   it('offers a compact top row as a layout option, off by default', () => {

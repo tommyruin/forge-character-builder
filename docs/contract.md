@@ -1053,6 +1053,24 @@ schema: 1, codec: "gzip-json"}` (exported from `@forge-cb/engine` as
 
 ### PDF display options
 
+The client render and download options, the dedicated render worker and
+`CharacterSheetWriteOptions` accept `paper?: "letter" | "a4"` (default
+`"letter"`) and `editableFields?: boolean` (default `false`). Both live in
+`fcb-sheet-layout-options` and stay out of `generateSheet` and the character
+file. The full sheet caches both choices. The split preview uses the chosen
+paper and stays flat. Letter is 612 × 792 pt. A4 is 595.28 × 841.89 pt, with
+the Letter artwork and fields scaled uniformly to the width and centred.
+
+Editable PDFs keep the template text boxes and tick boxes, including empty
+ones. Spell headers, spell names, preparation marks, slot circles, card titles,
+subtitles and spell card values can also be edited. Repeated pages have
+independent fields. A value is drawn in the face the flat sheet uses for it;
+a chosen body or number face is embedded whole, so that any of its letters can
+be typed. Each field is its own widget, since Apple's viewers read the size and
+alignment from there. Pictures, labels, card footers, allowances, reference
+tables and text laid out as rich paragraphs or across boxes and continuation
+pages stay fixed. The plain writer used without templates has no fields.
+
 The client PDF render options and `CharacterSheetWriteOptions` accept optional
 `emphasizeAbilityModifiers: boolean` (default `false`). The dedicated render
 worker swaps the six character ability scores and modifiers in their visual

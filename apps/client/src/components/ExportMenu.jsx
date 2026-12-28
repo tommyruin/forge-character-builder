@@ -80,7 +80,12 @@ export default function ExportMenu({
     runAction("sheet", async () => {
       const brandImage = await loadSheetBrandImage();
       const { resourceTrackers, resourceTrackersList, resourceTrackersInline } = resourceTrackerSheetOptions(layoutOptions);
-      const url = await api.characters.sheet(id, { templateSet, colours, fonts, emphasizeAbilityModifiers, include: pages, inventoryNotes: layoutOptions.inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout: effectiveSheetLayout(templateSet, layoutOptions), brandImage, footerText: `Generated with ${shell.appName}.` });
+      const { paper, editableFields, inventoryNotes } = layoutOptions;
+      const url = await api.characters.sheet(id, {
+        paper, editableFields, templateSet, colours, fonts, emphasizeAbilityModifiers, include: pages,
+        inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline,
+        layout: effectiveSheetLayout(templateSet, layoutOptions), brandImage, footerText: `Generated with ${shell.appName}.`,
+      });
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = `${id}.pdf`;

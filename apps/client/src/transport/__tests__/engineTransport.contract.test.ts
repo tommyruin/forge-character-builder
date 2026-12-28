@@ -1032,7 +1032,10 @@ describe("typed FCB nested adapter", () => {
     );
     expect(calls).toContainEqual(["generateSheet", "Ada", { lite: false }]);
     expect(calls.filter(([method]) => method === "generateSheet").every(([, , request]) => !("layout" in (request as object)))).toBe(true);
-    const sheetUrl = await renderedApi.characters.sheet("Ada", { lite: true });
+    expect(sheetRenderer).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ paper: "letter", editableFields: false }));
+    const sheetUrl = await renderedApi.characters.sheet("Ada", { lite: true, paper: "a4", editableFields: true });
+    expect(sheetRenderer).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ paper: "a4", editableFields: true }));
+    expect(calls.filter((call) => call[0] === "generateSheet").at(-1)).toEqual(["generateSheet", "Ada", { lite: true }]);
     expect(sheetUrl).toMatch(/^blob:/);
     URL.revokeObjectURL(sheetUrl);
   });

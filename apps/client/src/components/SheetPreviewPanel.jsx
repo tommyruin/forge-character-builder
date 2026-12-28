@@ -27,12 +27,12 @@ export default function SheetPreviewPanel() {
   const { pages, pagesKey } = useSheetPagesSetting();
   const { emphasizeAbilityModifiers } = useSheetAbilitySetting();
   const { options: layoutOptions } = useSheetLayoutOptionsSetting();
-  const inventoryNotes = layoutOptions.inventoryNotes;
+  const { inventoryNotes, paper } = layoutOptions;
   const { resourceTrackers, resourceTrackersList, resourceTrackersInline } = resourceTrackerSheetOptions(layoutOptions);
   const layout = useMemo(() => effectiveSheetLayout(templateSet, layoutOptions), [templateSet, layoutOptions]);
   // Trackers off or listed changes the rendered sheet, so it changes every cache key built from this.
   // What is spent on the Resources tab is a character edit: it bumps the mutation tick.
-  const layoutKey = sheetLayoutCacheKey(layout) + resourceTrackersCacheKey(layoutOptions);
+  const layoutKey = sheetLayoutCacheKey(layout, { paper }) + resourceTrackersCacheKey(layoutOptions);
   const footerText = `Generated with ${shell.appName}.`;
   // What we want rendered: the latest debounced mutation tick (+ manual refreshes). Seeded from
   // the CURRENT tick (not 0) so a remount can hit the cross-mount cache immediately instead of
@@ -75,6 +75,7 @@ export default function SheetPreviewPanel() {
       id,
       key,
       tick: target.tick,
+      paper,
       nonce: target.nonce,
       libraryRevision,
       templateSet,
@@ -120,6 +121,7 @@ export default function SheetPreviewPanel() {
           try {
             const bytes = await api.characters.sheetBytes(run.id, {
               lite: true,
+              paper: run.paper,
               templateSet: run.templateSet,
               colours: run.colours,
               fonts: run.fonts,
@@ -167,7 +169,7 @@ export default function SheetPreviewPanel() {
       }
     })();
     return undefined;
-  }, [active, id, key, libraryRevision, target.tick, target.nonce, templateSet, colours, coloursKey, fonts, fontsKey, pages, pagesKey, emphasizeAbilityModifiers, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, layoutKey, footerText]);
+  }, [active, id, key, libraryRevision, target.tick, target.nonce, paper, templateSet, colours, coloursKey, fonts, fontsKey, pages, pagesKey, emphasizeAbilityModifiers, inventoryNotes, resourceTrackers, resourceTrackersList, resourceTrackersInline, layout, layoutKey, footerText]);
 
   useEffect(
     () => () => {

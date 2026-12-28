@@ -29,6 +29,7 @@ import {
   type PipLook,
 } from "./pips.js";
 import { SHEET_FRAME, sheetFramePaths } from "./frame-path.js";
+import { sheetForm, type SheetForm } from "./pdf-fields.js";
 import { INLINE_USES_CLOSE } from "../resources/sheet.js";
 import {
   PDFCheckBox,
@@ -38,6 +39,7 @@ import {
   type PDFForm,
   PDFName,
   type PDFRef,
+  PageSizes,
   TextAlignment,
   PDFTextField,
   StandardFonts,
@@ -57,6 +59,9 @@ import {
 
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
+const [A4_WIDTH, A4_HEIGHT] = PageSizes.A4;
+const A4_SCALE = A4_WIDTH / PAGE_WIDTH;
+const A4_INSET = (A4_HEIGHT - PAGE_HEIGHT * A4_SCALE) / 2;
 const PAGE_MARGIN = 32;
 const CONTENT_TOP = 692;
 const CONTENT_BOTTOM = 48;
@@ -244,9 +249,11 @@ function drawSection(
   return height;
 }
 
-function pageContent(model: CharacterSheetModel, page: SheetPage, pageIndex: number, pageCount: number): string {
+function pageContent(model: CharacterSheetModel, page: SheetPage, pageIndex: number, pageCount: number, a4: boolean): string {
   const commands: string[] = ["q"];
-  filledRect(commands, 0, 0, PAGE_WIDTH, PAGE_HEIGHT, PAPER);
+  // Plain pages alone have a full-bleed paper tint. Paint it before fitting the frame.
+  filledRect(commands, 0, 0, a4 ? A4_WIDTH : PAGE_WIDTH, a4 ? A4_HEIGHT : PAGE_HEIGHT, PAPER);
+  if (a4) commands.push(`${A4_SCALE} 0 0 ${A4_SCALE} 0 ${A4_INSET} cm`);
   outlinedRect(commands, 23, 23, PAGE_WIDTH - 46, PAGE_HEIGHT - 46, ACCENT, 1.1);
 
   filledRect(commands, PAGE_MARGIN, 716, PAGE_WIDTH - PAGE_MARGIN * 2, 52, HEADER);
@@ -308,7 +315,9 @@ function byteLength(value: string): number {
 }
 
 /** Serialize a model into a deterministic, browser-safe styled PDF. */
-export function writeCharacterSheetPdf(model: CharacterSheetModel): ArrayBuffer {
+export function writeCharacterSheetPdf(model: CharacterSheetModel, paper: CharacterSheetWriteOptions["paper"] = "letter"): ArrayBuffer {
+  const a4 = paper === "a4";
+  const mediaBox = a4 ? `${A4_WIDTH} ${A4_HEIGHT}` : `${PAGE_WIDTH} ${PAGE_HEIGHT}`;
   const pages = model.pages.length > 0 ? model.pages : [{ page: 1, templateKind: "generic" as const, sections: [] }];
   const firstPageId = 6;
   const pageIds = pages.map((_, index) => firstPageId + index * 2);
@@ -322,8 +331,8 @@ export function writeCharacterSheetPdf(model: CharacterSheetModel): ArrayBuffer 
   pages.forEach((page, index) => {
     const pageId = pageIds[index]!;
     const contentId = pageId + 1;
-    const content = pageContent(model, page, index, pages.length);
-    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /ProcSet [/PDF /Text] /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentId} 0 R >>`;
+    const content = pageContent(model, page, index, pages.length, a4);
+    objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${mediaBox}] /Resources << /ProcSet [/PDF /Text] /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentId} 0 R >>`;
     objects[contentId] = `<< /Length ${byteLength(content)} >>\nstream\n${content}endstream`;
   });
 
@@ -407,6 +416,8 @@ export interface CharacterSheetTemplateBundle {
 }
 
 export interface CharacterSheetWriteOptions {
+  paper?: "letter" | "a4";
+  editableFields?: boolean;
   /** Show ability modifiers in the larger character ability boxes. */
   emphasizeAbilityModifiers?: boolean;
   /** Include overflow attack-note pages (default true). */
@@ -468,18 +479,21 @@ function loadFontkit(): Promise<Parameters<PDFDocument["registerFontkit"]>[0]> {
 }
 
 /** Fixed names keep the output byte-stable; pdf-lib would otherwise salt embedded font names. */
-async function embedFace(document: PDFDocument, source: SheetFaceSource, name: string): Promise<PDFFont> {
+async function embedFace(document: PDFDocument, source: SheetFaceSource, name: string, subset = true): Promise<PDFFont> {
   if ("standard" in source) return document.embedFont(source.standard);
-  return document.embedFont(source.bytes, { subset: true, customName: name });
+  // A whole font's widths cover its letters, not the ligatures drawn for them.
+  const features = subset ? undefined : { liga: false, clig: false };
+  return document.embedFont(source.bytes, { subset, customName: name, features });
 }
 
-async function embedSheetFonts(document: PDFDocument, faces: SheetFaces): Promise<SheetFonts> {
+/** An editable sheet takes whole body and number faces, for the letters a player types. */
+async function embedSheetFonts(document: PDFDocument, faces: SheetFaces, editable = false): Promise<SheetFonts> {
   document.registerFontkit(await loadFontkit());
   const body = {
-    regular: await embedFace(document, faces.body.regular, "FCB-Body"),
-    bold: await embedFace(document, faces.body.bold, "FCB-Body-Bold"),
-    italic: await embedFace(document, faces.body.italic, "FCB-Body-Italic"),
-    boldItalic: await embedFace(document, faces.body.boldItalic, "FCB-Body-BoldItalic"),
+    regular: await embedFace(document, faces.body.regular, "FCB-Body", !editable),
+    bold: await embedFace(document, faces.body.bold, "FCB-Body-Bold", !editable),
+    italic: await embedFace(document, faces.body.italic, "FCB-Body-Italic", !editable),
+    boldItalic: await embedFace(document, faces.body.boldItalic, "FCB-Body-BoldItalic", !editable),
   };
   // A named or standard body face measures on its advance widths, as the
   // model's layout did; custom bytes with no name fall back to the font.
@@ -490,7 +504,7 @@ async function embedSheetFonts(document: PDFDocument, faces: SheetFaces): Promis
     ...body,
     titles: await embedFace(document, faces.titles, "FCB-Titles"),
     captions: await embedFace(document, faces.captions, "FCB-Captions"),
-    numbers: await embedFace(document, faces.numbers, "FCB-Numbers"),
+    numbers: await embedFace(document, faces.numbers, "FCB-Numbers", !editable),
     bodyMeasure,
   };
 }
@@ -927,11 +941,12 @@ type ArtworkCache = Map<Uint8Array, PDFEmbeddedPage>;
 async function addFilledTemplatePage(
   output: PDFDocument,
   template: Uint8Array,
-  values: Readonly<Record<string, string>>,
+  values: Readonly<Record<string, string | null>>,
   colours: SheetColours,
   /** The output document's own faces, embedded once for the whole sheet. */
   outputFonts: SheetFonts,
   artwork: ArtworkCache,
+  form: SheetForm | undefined,
   /** Draws the template's artwork onto the page; absent, it prints as drawn. */
   drawArtwork?: (page: PDFPage, embedded: PDFEmbeddedPage, width: number, height: number) => void,
 ): Promise<FilledTemplatePage> {
@@ -943,6 +958,8 @@ async function addFilledTemplatePage(
   const textColour = SHEET_PALETTE[colours.text].rgb;
   const overflow: BoxOverflow[] = [];
   for (const [name, field] of art.fields) {
+    // Null reserves a box for flowing text. A missing value is an empty field.
+    if (field.kind === "other" || values[name] === null) continue;
     // Values render through WinAnsi, so an unencodable glyph in third-party
     // content degrades rather than aborting the whole build. A multiline
     // widget is sanitised one line at a time: WinAnsi collapses every control
@@ -954,8 +971,9 @@ async function addFilledTemplatePage(
       ? raw.split(/\r?\n/).map((line) => winAnsiText(line)).join("\n")
       : winAnsiText(raw);
     if (field.kind === "check") {
+      if (form) form.check(page, name, field.rect, value === "true");
       // Both template sets' markers (squares and circles) carry the same mark.
-      if (value === "true") {
+      else if (value === "true") {
         page.drawCircle({
           x: field.rect.x + field.rect.width / 2,
           y: field.rect.y + field.rect.height / 2,
@@ -965,19 +983,15 @@ async function addFilledTemplatePage(
       }
       continue;
     }
-    if (field.kind !== "text" || value === "") continue;
+    if (value === "" && !form) continue;
     const font = isNumbersField(name) && !isSecondaryScore(name, art.fields) ? outputFonts.numbers : outputFonts.regular;
+    const editable = form && { form, name, value: raw };
     if (!field.multiline) {
       // A single line sits optically centred in its box whatever face the
       // reader chose, because it is drawn rather than filled through the form.
       const size = drawnNumberSize(value, field.rect, field.base, font);
       if (size > 0) {
-        drawFieldValue(
-          page,
-          { rect: field.rect, value, size, align: field.align, numbers: isNumbersField(name) },
-          font,
-          textColour,
-        );
+        drawFieldValue(page, { rect: field.rect, value, size, align: field.align }, font, textColour, editable);
         continue;
       }
       // Too long for one line even at the readable floor. A box with room for
@@ -987,12 +1001,12 @@ async function addFilledTemplatePage(
       const floor = Math.min(READABLE_MIN_FONT_SIZE, field.base, (field.rect.height - 2) / capHeightRatio(font));
       if (boxedLineRoom(field.rect.height, floor, capHeightRatio(font)) < 2) {
         const shown = ellipsized(value, font, floor, field.rect.width - 4);
-        drawFieldValue(page, { rect: field.rect, value: shown, size: floor, align: field.align, numbers: isNumbersField(name) }, font, textColour);
+        drawFieldValue(page, { rect: field.rect, value: shown, size: floor, align: field.align }, font, textColour, editable);
         overflow.push({ field: name, text: value, shown });
         continue;
       }
     }
-    const rest = drawBoxedValue(page, field.rect, value, font, field.base, textColour, !field.multiline, field.align);
+    const rest = drawBoxedValue(page, field.rect, value, font, field.base, textColour, !field.multiline, field.align, editable);
     if (rest !== undefined) overflow.push({ field: name, ...rest });
   }
   return { page, overflow, fieldRects: art.rects };
@@ -1018,6 +1032,7 @@ function drawBoxedValue(
   colour: PdfColor,
   whole = false,
   align: TextAlignment = TextAlignment.Left,
+  editable?: EditableValue,
 ): Omit<BoxOverflow, "field"> | undefined {
   const capHeight = capHeightRatio(font);
   const measure = (text: string, fontSize: number): number => drawnWidth(font, winAnsiText(text), fontSize);
@@ -1075,7 +1090,8 @@ function drawBoxedValue(
       };
     }
   }
-  page.pushOperators(
+  const positioned = [];
+  if (!editable) page.pushOperators(
     pushGraphicsState(),
     moveTo(rect.x, rect.y),
     lineTo(rect.x + rect.width, rect.y),
@@ -1094,11 +1110,13 @@ function drawBoxedValue(
       const x = align === TextAlignment.Center
         ? rect.x + (rect.width - width) / 2
         : align === TextAlignment.Right ? rect.x + rect.width - 2 - width : rect.x + 2;
-      page.drawText(text, { x, y, size, font, color: rgb(colour[0], colour[1], colour[2]) });
+      if (editable) positioned.push({ text, x, y });
+      else page.drawText(text, { x, y, size, font, color: rgb(colour[0], colour[1], colour[2]) });
     }
     y -= size * 1.2;
   }
-  page.pushOperators(popGraphicsState());
+  if (editable) editable.form.text(page, editable.name, rect, editable.value, font, size, align, true, positioned);
+  else page.pushOperators(popGraphicsState());
   return rest;
 }
 
@@ -1118,25 +1136,23 @@ interface DrawnValue {
   value: string;
   size: number;
   align: TextAlignment;
-  /** Numeric values take the numbers face; everything else the body face. */
-  numbers: boolean;
 }
 
+interface EditableValue { form: SheetForm; name: string; value: string }
+
 /** Draws a value centred on its box's middle by cap height, not by ascender. */
-function drawFieldValue(page: PDFPage, item: DrawnValue, font: PDFFont, colour: PdfColor): void {
+function drawFieldValue(page: PDFPage, item: DrawnValue, font: PDFFont, colour: PdfColor, editable?: EditableValue): void {
   const width = drawnWidth(font, item.value, item.size);
   const x = item.align === TextAlignment.Center
     ? item.rect.x + (item.rect.width - width) / 2
     : item.align === TextAlignment.Right
       ? item.rect.x + item.rect.width - 1 - width
       : item.rect.x + 1;
-  page.drawText(item.value, {
-    x,
-    y: item.rect.y + item.rect.height / 2 - (capHeightRatio(font) * item.size) / 2,
-    size: item.size,
-    font,
-    color: rgb(colour[0], colour[1], colour[2]),
-  });
+  const y = item.rect.y + item.rect.height / 2 - (capHeightRatio(font) * item.size) / 2;
+  if (editable) {
+    const lines = item.value === "" ? [] : [{ text: item.value, x, y }];
+    editable.form.text(page, editable.name, item.rect, editable.value, font, item.size, item.align, false, lines);
+  } else page.drawText(item.value, { x, y, size: item.size, font, color: rgb(...colour) });
 }
 
 function runFont(fonts: Pick<SheetFonts, "regular" | "bold" | "italic" | "boldItalic">, style: LayoutRun["style"]): PDFFont {
@@ -1184,7 +1200,7 @@ function fontMeasure(fonts: SheetFonts): TextMeasure {
   return (text, fontSize, style) => drawnWidth(runFont(fonts, style), winAnsiText(text), fontSize);
 }
 
-function drawPositionedRuns(page: PDFPage, runs: readonly LayoutRun[], fonts: SheetFonts): void {
+function drawPositionedRuns(page: PDFPage, runs: readonly LayoutRun[], fonts: SheetFonts, form?: SheetForm): void {
   const measure = fonts.bodyMeasure;
   const ink = rgb(0.08, 0.08, 0.08);
   let previousFlow:
@@ -1201,8 +1217,17 @@ function drawPositionedRuns(page: PDFPage, runs: readonly LayoutRun[], fonts: Sh
     page.drawText(pending.text, { x: pending.x, y: pending.y, size: pending.size, font: fonts.regular, color: ink });
     pending = undefined;
   };
-  for (const run of runs) {
+  for (const [index, run] of runs.entries()) {
     if (run.role === "metadata") continue;
+    if (form && (run.role === "title" || run.role === "subtitle" || run.role === "metadata-value")) {
+      const size = run.fontSize ?? run.height;
+      const pad = run.role === "metadata-value" ? 0 : 5;
+      const rect = { x: run.x + pad, y: run.y - size * 0.3, width: run.width - pad * 2, height: size * 1.25 };
+      const name = `card_${run.card}_${run.role}_${index}`;
+      const align = run.align === "center" ? TextAlignment.Center : TextAlignment.Left;
+      editableLine(page, form, name, run.text, rect, runFont(fonts, run.style), size, align);
+      continue;
+    }
     const value = winAnsiText(run.text);
     if (value === "") continue;
     const font = runFont(fonts, run.style);
@@ -2749,19 +2774,15 @@ function drawCentered(
   });
 }
 
-/**
- * Centres text on a box's middle rather than on a baseline: cap height sits
- * either side of `middle`, which is how the template's engraved boxes read.
- */
-function drawCenteredInBox(
-  page: PDFPage,
-  textValue: string,
-  center: number,
-  middle: number,
-  font: PDFFont,
-  size: number,
+/** Card and spell headers have artwork but no template widgets. */
+function editableLine(
+  page: PDFPage, form: SheetForm, name: string, value: string, rect: FieldRect, font: PDFFont, base: number,
+  align: TextAlignment,
 ): void {
-  drawCentered(page, textValue, center, middle - (capHeightRatio(font) * size) / 2, font, size);
+  const text = winAnsiText(value);
+  const size = fitSingleLineFontSize(text, rect.width, base, font);
+  const shown = drawnWidth(font, text, size) <= rect.width - 4 ? text : ellipsized(text, font, size, rect.width - 4);
+  drawFieldValue(page, { rect, value: shown, size, align }, font, form.ink, { form, name, value });
 }
 
 /**
@@ -2995,6 +3016,7 @@ async function addSpellListPage(
   fonts: SheetFonts,
   fragments: FragmentCache,
   colours: SheetLabelColours,
+  form?: SheetForm,
 ): Promise<void> {
   const page = output.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   const files = SHEET_TEMPLATE_CONTRACT.files;
@@ -3003,15 +3025,21 @@ async function addSpellListPage(
   const center = await embedFragment(output, bundle.spellcastingSectionCenter, fragments);
   const bottom = await embedFragment(output, bundle.spellcastingSectionBottom, fragments);
   let headerY = PAGE_HEIGHT - 10 - SPELL_HEADER.height;
-  for (const caster of modelPage.spellcasting ?? []) {
+  for (const [casterIndex, caster] of (modelPage.spellcasting ?? []).entries()) {
     page.drawPage(header, { x: 0, y: headerY, width: PAGE_WIDTH, height: SPELL_HEADER.height });
     drawTemplateText(page, bundle.labels[files.spellcastingHeader], fonts, colours, 0, headerY);
-    const stats = [caster.ability, caster.attackBonus, caster.saveDc, caster.prepareCount];
-    drawCenteredInBox(
-      page, caster.name, SPELL_HEADER.bannerCenter, headerY + SPELL_HEADER.bannerMiddle, fonts.regular, 10);
-    stats.forEach((value, index) => {
-      drawCenteredInBox(
-        page, value, SPELL_HEADER.statCenters[index]!, headerY + SPELL_HEADER.statMiddle, fonts.regular, 10);
+    const prefix = `caster_${casterIndex}`;
+    const headerField = (name: string, value: string, center: number, middle: number, width: number) => {
+      if (form) {
+        const rect = { x: center - width / 2, y: headerY + middle - 6, width, height: 12 };
+        editableLine(page, form, `${prefix}_${name}`, value, rect, fonts.regular, 10, TextAlignment.Center);
+      } else {
+        drawCentered(page, value, center, headerY + middle - capHeightRatio(fonts.regular) * 5, fonts.regular, 10);
+      }
+    };
+    headerField("name", caster.name, SPELL_HEADER.bannerCenter, SPELL_HEADER.bannerMiddle, 232);
+    (["ability", "attackBonus", "saveDc", "prepareCount"] as const).forEach((name, index) => {
+      headerField(name, caster[name], SPELL_HEADER.statCenters[index]!, SPELL_HEADER.statMiddle, 56);
     });
     if (caster.resource.mode === "spellPoints") {
       drawSpellPointReference(page, caster.resource, headerY, fonts);
@@ -3028,7 +3056,9 @@ async function addSpellListPage(
     // the slots, which a character can spend on a higher-level casting.
     const hasSlots = (section: SheetSpellListSection): boolean =>
       section.level > 0 && caster.resource.mode === "slots" && section.slots > 0;
-    for (const spellSection of caster.sections.filter((section) => section.spells.length > 0 || hasSlots(section))) {
+    for (const [sectionIndex, spellSection] of caster.sections.entries()) {
+      if (!spellSection.spells.length && !hasSlots(spellSection)) continue;
+      const sectionName = `${prefix}_section_${sectionIndex}`;
       // The level band holds the first two spells; every further three fill a row.
       const rows = Math.ceil(Math.max(0, spellSection.spells.length - 2) / 3);
       const topY = sectionTop - topHeight;
@@ -3064,8 +3094,10 @@ async function addSpellListPage(
         // Hollow circles ruled in the text ink on the band's white slot box,
         // so a pencil or e-ink mark in one shows on paper.
         for (let slot = 0; slot < spellSection.slots; slot++) {
-          page.drawCircle({ x: slotTextX + labelWidth + 9 + slot * 9, y: topY + textBaseline + 2,
-            size: 2.7, borderColor: slotInk, borderWidth: 0.7 });
+          const x = slotTextX + labelWidth + 9 + slot * 9;
+          const y = topY + textBaseline + 2;
+          page.drawCircle({ x, y, size: 2.7, borderColor: slotInk, borderWidth: 0.7 });
+          form?.check(page, `${sectionName}_slot_${slot}`, { x: x - 2.7, y: y - 2.7, width: 5.4, height: 5.4 }, false);
         }
       }
       spellSection.spells.forEach((spell, index) => {
@@ -3077,13 +3109,25 @@ async function addSpellListPage(
         const rawMarker = spell.usage === undefined || spell.usage === "" ? "" : winAnsiText(compactUsage(spell.usage));
         // A free cast's marker follows the name in the small slot-label size,
         // inside the cell so it never runs into the next cell's bubble.
-        const cell = fitSpellCell(winAnsiText(spell.name), rawMarker, fonts.regular, SPELL_CELL_RIGHTS[column]! - x);
-        page.drawText(cell.name, { x, y, size: cell.size, font: fonts.regular, color: rgb(0.05, 0.05, 0.05) });
+        const right = SPELL_CELL_RIGHTS[column]!;
+        const cell = fitSpellCell(winAnsiText(spell.name), rawMarker, fonts.regular, right - x);
+        const name = `${sectionName}_spell_${index}`;
+        // Keep the allowance clear even when a player types a longer name.
+        const markerX = form ? right - 1 - spellTextWidth(cell.marker, fonts.regular, cell.markerSize)
+          : x + spellTextWidth(cell.name, fonts.regular, cell.size) + cell.markerGap;
+        if (form) {
+          const width = markerX - x - (cell.marker ? cell.markerGap : 0);
+          form.text(page, name, { x, y: y - textBaseline, width, height: rowHeight }, spell.name,
+            fonts.regular, cell.size, TextAlignment.Left, false, [{ text: cell.name, x, y }]);
+        } else page.drawText(cell.name, { x, y, size: cell.size, font: fonts.regular, color: rgb(0.05, 0.05, 0.05) });
         if (cell.marker !== "") {
-          const markerX = x + spellTextWidth(cell.name, fonts.regular, cell.size) + cell.markerGap;
           page.drawText(cell.marker, { x: markerX, y, size: cell.markerSize, font: fonts.regular, color: rgb(0.18, 0.18, 0.18) });
         }
-        if (spell.prepared || spell.alwaysPrepared) {
+        const prepared = spell.prepared || spell.alwaysPrepared;
+        if (form) {
+          const { dx, dy, radius } = SPELL_LIST.preparedMark;
+          form.check(page, `${name}_prepared`, { x: x + dx - radius, y: y + dy - radius, width: radius * 2, height: radius * 2 }, prepared);
+        } else if (prepared) {
           // Fills the cell's template bubble (the same contract offsets draw it).
           page.drawCircle({
             x: x + SPELL_LIST.preparedMark.dx,
@@ -3130,17 +3174,13 @@ function fillExtraAttackRows(
   values["details_attack_description"] = attackDescriptionNote(attacks.slice(rows), details?.attackNotes ?? "");
 }
 
-/**
- * Assemble every semantic page against its matching template. The result is
- * deliberately flattened/static so browser PDF viewers see the same text and
- * typography as downloaded files.
- */
+/** Assemble every semantic page against its matching template. */
 export async function writeCharacterSheetPdfWithTemplateBundle(
   model: CharacterSheetModel,
   bundle: CharacterSheetTemplateBundle | null,
   options: CharacterSheetWriteOptions = {},
 ): Promise<ArrayBuffer> {
-  if (!bundleIsComplete(bundle)) return writeCharacterSheetPdf(model);
+  if (!bundleIsComplete(bundle)) return writeCharacterSheetPdf(model, options.paper);
   const footerText = options.footerText ?? DEFAULT_SHEET_FOOTER_TEXT;
   const colours = options.colours ?? DEFAULT_SHEET_COLOURS;
   const brandImage = options.brandImage ?? "";
@@ -3150,12 +3190,16 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
   const timed = phaseTimer(options.trace);
   const artwork: ArtworkCache = new Map();
   const fill = (
-    phase: string, template: Uint8Array, pageValues: Readonly<Record<string, string>>,
+    phase: string, template: Uint8Array, pageValues: Readonly<Record<string, string | null>>,
     drawArtwork?: (page: PDFPage, embedded: PDFEmbeddedPage, width: number, height: number) => void,
-  ) => timed(`fill:${phase}`, () => addFilledTemplatePage(output, template, pageValues, colours, fonts, artwork, drawArtwork));
+  ) => timed(`fill:${phase}`, () => addFilledTemplatePage(output, template, pageValues, colours, fonts, artwork, form, drawArtwork));
 
   const output = await PDFDocument.create();
-  const fonts = await timed("embedFonts", () => embedSheetFonts(output, bundle.faces));
+  const fonts = await timed("embedFonts", () => embedSheetFonts(output, bundle.faces, options.editableFields));
+  const a4 = options.paper === "a4";
+  const form = options.editableFields
+    ? sheetForm(output, labelInk.text, a4 ? A4_SCALE : 1, a4 ? A4_INSET : 0)
+    : undefined;
   const values = { ...model.formValues };
   let detailsLabels = bundle.labels[bundle.detailsFile ?? files.details];
   const detailsArt = await artworkFor(bundle.details);
@@ -3219,10 +3263,11 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       const { boxes, column, shift } = plan;
       const { page, fieldRects: templateRects, overflow: boxOverflow } = await fill("details", bundle.details, {
         ...values,
-        details_features: "",
-        details_subclass_features: "",
-        details_feats: "",
-        details_proficiencies_languages: "",
+        details_features: null,
+        details_subclass_features: null,
+        details_feats: null,
+        details_proficiencies_languages: null,
+        [SPECIES_FIELD]: null,
       }, shift === 0 && resources === undefined ? undefined : (target, embedded, width, height) =>
         drawDetailsArtwork(target, embedded, width, height, column, shift, resources?.foot));
       const baseRects = resources?.rects ?? templateRects;
@@ -3269,7 +3314,7 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       const { page, fieldRects, overflow } = await fill("companion", bundle.companion, {
         ...pageValues,
         // The writer flows these boxes' text itself.
-        ...Object.fromEntries(COMPANION_TEXT_BOXES.map(({ field }) => [field, ""])),
+        ...Object.fromEntries(COMPANION_TEXT_BOXES.map(({ field }) => [field, null])),
       });
       const companionLabels = bundle.labels[files.companion];
       drawTemplateText(page, companionLabels, fonts, labelInk);
@@ -3287,7 +3332,7 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       await yieldToEventLoop();
       const { page, fieldRects, overflow } = await fill("equipment", bundle.equipment, {
         ...values,
-        equipment_page_magic_items: "",
+        equipment_page_magic_items: null,
       });
       const equipmentLabels = bundle.labels[files.equipment];
       drawTemplateText(page, equipmentLabels, fonts, labelInk);
@@ -3313,7 +3358,7 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       continue;
     }
     if (modelPage.templateKind === "spell-list") {
-      await timed("spell-list", () => addSpellListPage(output, modelPage, bundle, fonts, fragments, labelInk));
+      await timed("spell-list", () => addSpellListPage(output, modelPage, bundle, fonts, fragments, labelInk, form));
       continue;
     }
     if (modelPage.templateKind === "spell-cards" || modelPage.templateKind === "item-cards") {
@@ -3339,7 +3384,7 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
           fonts,
           labelInk,
         ));
-        timed("cards:runs", () => drawPositionedRuns(page, pageRuns, fonts));
+        timed("cards:runs", () => drawPositionedRuns(page, pageRuns, fonts, form));
       }
       continue;
     }
@@ -3347,14 +3392,23 @@ export async function writeCharacterSheetPdfWithTemplateBundle(
       ...model,
       pageCount: 1,
       pages: [modelPage],
-    }));
+    }, options.paper));
     const [page] = await output.copyPages(fallback, [0]);
     output.addPage(page!);
   }
-  for (const page of output.getPages()) page.node.delete(PDFName.of("Annots"));
+  for (const page of output.getPages()) {
+    if (!form) page.node.delete(PDFName.of("Annots"));
+    // Plain pages already have their paper size. All template and continuation
+    // pages use Letter coordinates, with unpainted white margins.
+    if (a4 && page.getWidth() === PAGE_WIDTH) {
+      page.scaleContent(A4_SCALE, A4_SCALE);
+      page.translateContent(0, A4_INSET);
+      page.setSize(A4_WIDTH, A4_HEIGHT);
+    }
+  }
   const bytes = await timed(
     "save",
-    () => output.save({ useObjectStreams: true, addDefaultPage: false }),
+    () => output.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false }),
     { pages: output.getPageCount() },
   );
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;

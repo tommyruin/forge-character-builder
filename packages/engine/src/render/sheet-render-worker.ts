@@ -12,7 +12,7 @@
 
 import type { CharacterSheetModel } from "../sheet/model.js";
 import {
-  writeCharacterSheetPdf,
+  type CharacterSheetWriteOptions,
   writeCharacterSheetPdfWithTemplateBundle,
   type CharacterSheetTemplateBundle,
 } from "../sheet/pdf.js";
@@ -38,7 +38,7 @@ export interface SheetRenderWorkerScope {
   postMessage(message: unknown, transfer?: readonly ArrayBuffer[]): void;
 }
 
-export interface SheetRenderRequest {
+export interface SheetRenderRequest extends Pick<CharacterSheetWriteOptions, "paper" | "editableFields"> {
   id: number;
   model: CharacterSheetModel;
   templateBase: string;
@@ -125,15 +125,15 @@ export function startSheetRenderWorker(scope: SheetRenderWorkerScope): void {
           if (templatePromises.get(cacheKey) === candidate) templatePromises.delete(cacheKey);
           throw cause;
         }
-        const bytes = template === null
-          ? writeCharacterSheetPdf(request.model)
-          : await writeCharacterSheetPdfWithTemplateBundle(request.model, template, {
-            footerText: request.footerText,
-            emphasizeAbilityModifiers: request.emphasizeAbilityModifiers === true,
-            includeAttackNotes: request.includeAttackNotes !== false,
-            colours,
-            brandImage: typeof request.brandImage === "string" ? request.brandImage : undefined,
-          });
+        const bytes = await writeCharacterSheetPdfWithTemplateBundle(request.model, template, {
+          paper: request.paper,
+          editableFields: request.editableFields === true,
+          footerText: request.footerText,
+          emphasizeAbilityModifiers: request.emphasizeAbilityModifiers === true,
+          includeAttackNotes: request.includeAttackNotes !== false,
+          colours,
+          brandImage: typeof request.brandImage === "string" ? request.brandImage : undefined,
+        });
         const response: SheetRenderResponse = { id: request.id, ok: true, bytes };
         scope.postMessage(response, [bytes]);
       } catch (cause) {

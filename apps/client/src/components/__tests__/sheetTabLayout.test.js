@@ -107,11 +107,19 @@ describe('SheetTab controls', () => {
   });
 
   it('separates cached PDFs by the item notes switch and retires older renders', () => {
-    // v13: the character page ticks its initiative advantage circle.
-    expect(SHEET_RENDERER_REVISION).toBe('pdf-canvas-v15');
+    expect(SHEET_RENDERER_REVISION).toBe('pdf-canvas-v16');
     const args = ['hero', 4, false, 7, '2014', 'colours', 'fonts', 'pages', false];
     expect(sheetCacheKey(...args, true)).not.toBe(sheetCacheKey(...args, false));
     expect(sheetCacheKey(...args)).toBe(sheetCacheKey(...args, false));
+  });
+
+  it('keeps all four paper and field choices apart in the sheet cache', () => {
+    const layout = effectiveSheetLayout('2014', DEFAULT_SHEET_LAYOUT_OPTIONS);
+    const keys = ['letter', 'a4'].flatMap((paper) =>
+      [false, true].map((editableFields) => sheetLayoutCacheKey(layout, { paper, editableFields })));
+    expect(new Set(keys).size).toBe(4);
+    expect(sheetLayoutCacheKey(layout)).toBe(keys[0]);
+    expect(sheetLayoutCacheKey(layout, { paper: 'a4' })).toBe(keys[2]);
   });
 
   it('separates cached PDFs by the effective layout switches', () => {

@@ -78,6 +78,32 @@ function LayoutOptions({ templateSet }) {
   const readableHintId = useId();
   return (
     <div className="fcb-sheet-layout-options space-y-2" role="group" aria-label="Layout options">
+      <h3 className="fcb-sheet-colour-part">Paper</h3>
+      <div className="fcb-sheet-set-toggle" role="group" aria-label="Paper">
+        {['letter', 'a4'].map((paper) => (
+          <button
+            key={paper}
+            type="button"
+            className={`fcb-sheet-set-option${paper === options.paper ? ' is-active' : ''}`}
+            onClick={() => setOptions({ paper })}
+            aria-pressed={paper === options.paper}
+          >
+            {paper === 'letter' ? 'Letter' : 'A4'}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={options.editableFields}
+            onChange={(event) => setOptions({ editableFields: event.target.checked })}
+          />
+          <span>Editable fields</span>
+        </label>
+        <InfoTip label="Editable fields" text="Edit names, numbers and tick boxes in the downloaded PDF. Feature and card descriptions stay fixed." />
+      </div>
       <h3 className="fcb-sheet-colour-part">Layout options</h3>
       <label className="flex items-start gap-2 text-sm">
         <input

@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
-  sheetLayoutOptionsSettingStore.set({ split: null, top: null, readable: false, resourceTrackers: true, resourceTrackersList: false });
+  sheetLayoutOptionsSettingStore.set({ paper: 'letter', editableFields: false, split: null, top: null, readable: false, resourceTrackers: true, resourceTrackersList: false });
   sheetTemplateSettingStore.set('2014');
 });
 
@@ -41,6 +41,20 @@ const layoutButton = (label) =>
   [...host.querySelectorAll('.fcb-sheet-set-option')].find((button) => button.textContent === label);
 
 describe('sheet settings layout options', () => {
+  it('keeps the paper and PDF field choices when switching layouts', async () => {
+    await renderPanel();
+    const fields = switchLabelled('Editable fields');
+    expect(fields.getAttribute('role')).toBe('switch');
+    expect(fields.checked).toBe(false);
+    expect(layoutButton('Letter').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => layoutButton('A4').click());
+    await act(async () => fields.click());
+    await act(async () => layoutButton('2024').click());
+    expect(layoutButton('A4').getAttribute('aria-pressed')).toBe('true');
+    expect(fields.checked).toBe(true);
+    expect(sheetLayoutOptionsSettingStore.getSnapshot()).toMatchObject({ paper: 'a4', editableFields: true });
+  });
+
   it('shows each layout\'s own split choice until one is set', async () => {
     await renderPanel();
     expect(splitSwitch().getAttribute('role')).toBe('switch');
