@@ -28,7 +28,7 @@ export default function CharacterImportPreview({ preview, onCancel, onConfirm })
       )}
       {files.length || packs.length ? (
         <>
-          <p>Bundled content is shared by all characters. Library changes can remain if the character fails to open.</p>
+          <p>Bundled content is saved with this character and shared by all characters.</p>
           {packs.length > 0 && (
             <ul className="[overflow-wrap:anywhere]">
               {packs.map(({ name, action }, i) => (

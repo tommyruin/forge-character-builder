@@ -134,6 +134,13 @@ function statefulContentHarness() {
   let sources: Array<Record<string, unknown>> = [];
 
   store.listContent = vi.fn(async () => records.map((record) => ({ ...record })));
+  store.listContentWithRevision = async () => ({ records: await store.listContent(), revision: 1 });
+  store.addCharacterPackage = vi.fn(async (character, { files, drafts, source }) => {
+    await store.putCharacter(character);
+    for (const { pack } of drafts) await store.putHomebrew(pack);
+    records = [...records.filter((old) => !files.some((file: { path: string }) => file.path === old.path)), ...files];
+    if (source) sources.push(source);
+  });
   store.listContentSources = vi.fn(async () => sources.map((source) => ({ ...source })));
   store.putContentBatch = vi.fn(async (next: Array<Record<string, unknown>>) => {
     records = [...records, ...next.map((record) => ({ ...record }))];
@@ -1458,6 +1465,111 @@ describe("homebrew packs in a character package", () => {
     target.putHomebrew = vi.fn(async (record: Record<string, unknown>) => kept.set(String(record.id), record));
     return kept;
   };
+
+  const packageFile = (xml = "<character />") => ({
+    name: "River.dnd5e-pkg",
+    text: async () => JSON.stringify({
+      format: "fcb-character-package", version: 1, character: { xml },
+      packs: [{ pack: packRecord(), loaded: true }],
+      content: [
+        { path: stablePath, base64: btoa("<elements/>") },
+        { path: "shore.xml", base64: btoa("<elements />") },
+      ],
+    }),
+  }) as File;
+
+  it("leaves no files, source or draft when saving the packaged character runs out of space", async () => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const kept = withPacks(store, []);
+    store.putCharacter = vi.fn(async () => {
+      expect(liveFiles.size).toBe(2);
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const api = createEngineApi({ client, store });
+    await expect(api.characters.import(packageFile())).rejects.toThrow("Storage is full. Nothing was changed.");
+    expect(await store.listCharacters()).toEqual([]);
+    expect(await store.listContent()).toEqual([]);
+    expect(await store.listContentSources()).toEqual([]);
+    expect(kept.size).toBe(0);
+    expect(liveFiles.size).toBe(0);
+    expect(client.deleteCharacter).toHaveBeenCalledWith("River");
+    expect(api.content.getLoadState()).toMatchObject({ active: false, error: null });
+  });
+
+  it("keeps a replaced draft and file intact when another tab claims the character name", async () => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const old = packRecord({ version: 2, name: "Winter pool" });
+    const kept = withPacks(store, [old]);
+    const original = { path: stablePath, base64: btoa("<elements> </elements>") };
+    await store.putContentBatch([original]);
+    vi.mocked(store.addCharacterPackage).mockRejectedValueOnce(new DOMException("taken", "ConstraintError"));
+    await expect(createEngineApi({ client, store }).characters.import(packageFile()))
+      .rejects.toThrow(/River.*already exists.*Nothing was changed/);
+    expect(kept.get(PACK_ID)).toEqual(old);
+    expect(await store.listContent()).toEqual([original]);
+    expect(liveFiles).toEqual(new Map([[stablePath, original.base64]]));
+  });
+
+  it("restores the old file and draft when the second file fails to load", async () => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const old = packRecord({ version: 2, name: "Old moon" });
+    const kept = withPacks(store, [old]);
+    const original = { path: stablePath, base64: btoa("<elements> </elements>") };
+    await store.putContentBatch([original]);
+    const api = createEngineApi({ client, store });
+    await api.content.status();
+    let failedPath: string | undefined;
+    vi.mocked(client.boot).mockImplementationOnce(async ({ files }) => {
+      const [first, second] = files as Array<{ path: string; base64: string }>;
+      liveFiles.set(first!.path, first!.base64);
+      failedPath = second!.path;
+      throw new Error("bad second file");
+    });
+    await expect(api.characters.import(packageFile())).rejects.toThrow("Could not load the package files. Nothing was changed.");
+    expect(failedPath).toMatch(/shore\.xml$/);
+    expect(store.addCharacterPackage).not.toHaveBeenCalled();
+    expect(kept.get(PACK_ID)).toEqual(old);
+    expect(await store.listContent()).toEqual([original]);
+    expect(liveFiles).toEqual(new Map([[stablePath, original.base64]]));
+  });
+
+  it("reloads another tab's changes when the worker rejects the character", async () => {
+    const { client, store, liveFiles } = statefulContentHarness();
+    const kept = withPacks(store, [packRecord({ version: 2 })]);
+    const latest = packRecord({ name: "New moon", version: 45 });
+    const file = { path: stablePath, base64: btoa("<elements>  </elements>") };
+    client.importCharacterXml = vi.fn(async () => {
+      await store.putHomebrew(latest);
+      await store.putContentBatch([file]);
+      throw { code: "content-invalid", message: "invalid XML" };
+    });
+    await expect(createEngineApi({ client, store }).characters.import(packageFile()))
+      .rejects.toThrow("Could not read the character. Nothing was changed.");
+    expect(kept.get(PACK_ID)).toEqual(latest);
+    expect(await store.listContent()).toEqual([file]);
+    expect(liveFiles).toEqual(new Map([[stablePath, file.base64]]));
+  });
+
+  it("names the affected files if the worker cannot restore the saved library", async () => {
+    const { client, store } = statefulContentHarness();
+    withPacks(store, []);
+    store.putCharacter = vi.fn(async () => {
+      vi.mocked(client.boot).mockRejectedValueOnce(new Error("reload failed"));
+      throw new Error("refused");
+    });
+    const api = createEngineApi({ client, store });
+    await expect(api.characters.import(packageFile())).rejects.toThrow(/Could not save.*Moon World.*collection\.xml.*shore\.xml/);
+    expect(api.content.getLoadState().phase).toBe("error");
+  });
+
+  it("rejects an unrelated package document before staging anything", async () => {
+    const { client, store } = statefulContentHarness();
+    withPacks(store, []);
+    await expect(createEngineApi({ client, store }).characters.import(packageFile("<elements/>")))
+      .rejects.toThrow("Could not read the character.");
+    expect(store.getHomebrew).not.toHaveBeenCalled();
+    expect(store.addCharacterPackage).not.toHaveBeenCalled();
+  });
 
   it("bundles the packs whose elements the character names, drafts included, and leaves the rest", async () => {
     const { client } = fakeClient();

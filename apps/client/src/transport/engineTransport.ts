@@ -20,7 +20,6 @@ import {
 import { CHARACTER_LOAD_MANIFEST, FAST_START_MANIFEST, queueKindFor } from "@forge-cb/api";
 import { localStore as defaultStore } from "./localStore.js";
 import { contentStoragePath, createContentSourceId } from "./contentStorage.js";
-import { bundledPacks, packStoredPath, previewBundledPacks, restoreBundledPacks } from "./packBundle.js";
 import { findMatchingContentSources, fingerprintContentSource } from "./contentDuplicates.js";
 import {
   createFastStartIdentity,
@@ -328,7 +327,7 @@ function parseCharacterPackage(text: string): { id: string | null; xml: string; 
   if (typeof envelope.format !== "string" || !CHARACTER_PACKAGE_FORMATS.has(envelope.format)) return null;
   const character = (envelope.character ?? {}) as AnyRecord;
   if (typeof character.xml !== "string" || character.xml.trim() === "") {
-    throw new Error("Character package is missing its character document.");
+    throw new Error("Could not read the character. Nothing was changed.");
   }
   const content = (Array.isArray(envelope.content) ? envelope.content : [])
     .map((entry) => entry as AnyRecord)
@@ -380,7 +379,7 @@ export async function previewCharacterFile(file: File, existing: AnyRecord[], st
     id, requestedName, race, level, class: characterClass, background,
     rulesetMode: normalizeRulesetMode(doc.querySelector("character > ruleset")?.getAttribute("mode")),
     files: pkg?.content.map((entry) => entry.path) ?? [],
-    packs: await previewBundledPacks(store, pkg?.packs ?? []),
+    packs: pkg?.packs.length ? await (await import("./packBundle.js")).previewBundledPacks(store, pkg.packs) : [],
   };
 }
 
@@ -625,6 +624,8 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   let engineVersion: string | null = null;
   let snapshotRebuildTimer: ReturnType<typeof setTimeout> | null = null;
   let snapshotBuildInFlight = false;
+  // A snapshot taken while trying a package would cache its rules under the old library's identity.
+  let stagingPackage = false;
   let fastStartState: AnyRecord = {
     enabled: true,
     supported: true,
@@ -896,11 +897,11 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
 
   /** Prepares the engine snapshot and stores it, gated on the content revision. */
   const buildFastStartSnapshot = async (engine: EngineClient): Promise<void> => {
-    if (snapshotBuildInFlight) return;
+    if (snapshotBuildInFlight || stagingPackage) return;
     snapshotBuildInFlight = true;
     try {
       const context = await computeSnapshotIdentity(contentManifestUrl());
-      if (!context) return;
+      if (!context || stagingPackage) return;
       const prepared = await invoke(engine, "prepareFastStartSnapshot");
       const buffer = await invoke(engine, "getFastStartSnapshotBuffer");
       const record = await createFastStartRecord({
@@ -1051,15 +1052,16 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
   const nameConflict = (id: string) =>
     new Error(`A character named “${id}” already exists. Open it below or choose another name.`);
 
-  async function saveNewCharacter(engine: EngineClient, id: string): Promise<void> {
+  async function saveNewCharacter(engine: EngineClient, id: string, changes?: PackageChanges): Promise<void> {
     const xml = await exportEngineDocument(engine, id);
     try {
       const record = { id, xml, summary: summaryFromXml(id, xml) };
-      if (store.addCharacter) await store.addCharacter(record);
+      if (changes) await store.addCharacterPackage(record, changes);
+      else if (store.addCharacter) await store.addCharacter(record);
       else await store.putCharacter(record);
     } catch (error) {
       engineDocuments.delete(id);
-      if (error instanceof Error && error.name === "ConstraintError") throw nameConflict(id);
+      if (!changes && error instanceof Error && error.name === "ConstraintError") throw nameConflict(id);
       throw error;
     }
   }
@@ -1452,13 +1454,13 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     return [...merged.values()];
   };
 
-  const rebuildContentFromStore = async (
+  const installContent = async (
     engine: EngineClient,
+    files: ContentFileRecord[],
     contentUrl?: string,
     knownStalePaths: Iterable<string> = [],
   ): Promise<WireObject> => {
     const bundledUrl = contentUrl ?? contentManifestUrl();
-    const files = await loadContentRecords();
     let result: WireObject = {};
     try {
       // One authoritative pass: bundled content and stored uploads become the
@@ -1470,7 +1472,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         files: engineContentFiles(files),
       });
       liveUploadedFiles = new Map(files.map((file) => [file.path, file.base64]));
-      scheduleSnapshotRebuild(engine);
+      if (!stagingPackage) scheduleSnapshotRebuild(engine);
       return result;
     } catch (error) {
       if (!isUnavailable(error)) throw error;
@@ -1479,6 +1481,12 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     if (reconciled) result = reconciled;
     return result;
   };
+
+  const rebuildContentFromStore = async (
+    engine: EngineClient,
+    contentUrl?: string,
+    knownStalePaths: Iterable<string> = [],
+  ) => installContent(engine, await loadContentRecords(), contentUrl, knownStalePaths);
 
   const contentStatus = async () => {
     const result = await invoke(await ensureContentReady(), "contentStatus");
@@ -1506,11 +1514,40 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     elementCountAfterReload: elementCountOf(await rebuildContent(knownStalePaths)),
   });
 
-  const uploadContent = async (inputs: unknown[], category?: string | null, uploadOptions: { sourceId?: string; allowDuplicate?: boolean } = {}) => {
+  const prepareUpload = async (inputs: unknown[], sourceId = createContentSourceId()) => {
     const files = await contentUploadRecords(inputs);
     if (!files.length) throw new Error("No content files were selected.");
-    const sourceId = String(uploadOptions.sourceId ?? createContentSourceId());
     const records = files.map((file) => ({ ...file, path: contentStoragePath(sourceId, file.relativePath), sourceId }));
+    const source = {
+      id: sourceId,
+      kind: "files",
+      label: records.length === 1 ? records[0]!.relativePath : `${records.length} files`,
+      location: null,
+      importedAt: Date.now(),
+      fileCount: records.length,
+    };
+    return { records, source };
+  };
+
+  const preparePackage = async (pkg: NonNullable<ReturnType<typeof parseCharacterPackage>>) => {
+    const { prepareBundledPacks } = await import("./packBundle.js");
+    const { records, revision } = await store.listContentWithRevision();
+    const { drafts, files, loose } = await prepareBundledPacks(store, pkg);
+    let source = null;
+    if (loose.length) {
+      const incoming = await prepareUpload(loose);
+      if (!await findDuplicateImport(incoming.records, incoming.source.id, records)) {
+        source = incoming.source;
+        files.push(...incoming.records);
+      }
+    }
+    return { records, revision, files, source, drafts };
+  };
+  type PackageChanges = Awaited<ReturnType<typeof preparePackage>>;
+
+  const uploadContent = async (inputs: unknown[], category?: string | null, uploadOptions: { sourceId?: string; allowDuplicate?: boolean } = {}) => {
+    const { records, source } = await prepareUpload(inputs, uploadOptions.sourceId);
+    const sourceId = source.id;
     updateContent({ active: true, phase: "waiting", error: null, message: "Updating content…" });
     try {
       const engine = await ensureContentReady();
@@ -1543,14 +1580,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
         if (!replacesTrackedSource) {
           await store.putContentBatch(records);
         } else {
-          previousRecords = await store.replaceContentSource({
-            id: sourceId,
-            kind: "files",
-            label: records.length === 1 ? records[0]!.relativePath : `${records.length} files`,
-            location: null,
-            importedAt: Date.now(),
-            fileCount: records.length,
-          }, records);
+          previousRecords = await store.replaceContentSource(source, records);
         }
       } catch (error) {
         await restoreLiveUploadedFiles(engine, priorRecords, records.map((record) => record.path)).catch(() => undefined);
@@ -2083,6 +2113,7 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
       const records = typeof store.listContent === "function" ? ((await store.listContent()) as AnyRecord[] | null) ?? [] : [];
       // The packs behind that content travel as packs too, so they open editable on arrival.
       const homebrew = typeof store.listHomebrew === "function" ? ((await store.listHomebrew()) as AnyRecord[] | null) ?? [] : [];
+      const { bundledPacks } = await import("./packBundle.js");
       const packs = bundledPacks(homebrew, xml);
       const envelope = {
         format: CHARACTER_PACKAGE_TOKEN,
@@ -2097,51 +2128,78 @@ export function createEngineApi(options: EngineTransportOptions = {}) {
     },
     import: async (file: File) => {
       const { pkg, xml, requestedName } = characterFile(await file.text(), file.name);
-      // A package carries its custom content; ingest it before the character
-      // XML so the document's selections resolve against a complete library.
-      // A duplicate verdict means this exact source is already stored — skip.
-      let bundled = pkg ? pkg.content : [];
-      let restoredPacks: string[] = [];
-      if (pkg && pkg.packs.length > 0) {
-        // A pack goes back into the pack store and its file back to the path the editor saves it
-        // under, so editing it here replaces that file instead of adding a second copy of it.
-        const restored = await restoreBundledPacks(store, pkg.packs, new Set(bundled.map((entry) => entry.path)));
-        const owned = new Set(restored.map((entry) => packStoredPath(entry.id)));
-        for (const entry of restored) {
-          const stored = bundled.find((candidate) => candidate.path === packStoredPath(entry.id));
-          if (entry.written && entry.loaded && stored) {
-            await uploadContent([{ relativePath: "collection.xml", base64: stored.base64 }], "homebrew", { sourceId: `homebrew-${entry.id}` });
-          }
-        }
-        bundled = bundled.filter((entry) => !owned.has(entry.path));
-        restoredPacks = restored.filter((entry) => entry.written).map((entry) => entry.name);
-      }
-      if (bundled.length > 0) {
-        await uploadContent(bundled.map((entry) => ({ relativePath: entry.path, base64: entry.base64 })));
-      }
       // Recheck on confirmation in case another tab has saved a copy.
       const id = availableCharacterId(requestedName, await store.listCharacters());
-
       const engine = await ensureContentReady();
-      const previousPortrait = portraitBase64;
+      let changes: PackageChanges | undefined;
+      let created = false;
+      const unrestored: string[] = [];
+      let failure = "Could not read the character.";
       updateCharacter({ id, active: true, percentage: null, message: "Importing character…", error: null });
-      let committed = false;
       try {
+        if (pkg) {
+          // Spares a hopeless file the work below; the engine reads the document itself.
+          if (!/<character[\s/>]/.test(xml)) throw new Error(failure);
+          failure = "Could not load the package files.";
+          if (pkg.content.length || pkg.packs.length) changes = await preparePackage(pkg);
+          if (changes?.files.length) {
+            stagingPackage = true;
+            updateContent({ active: true, phase: "waiting", error: null, message: "Checking package files…" });
+            await installContent(engine, mergeContentRecords(changes.records, changes.files));
+          }
+        }
+        failure = "Could not read the character.";
         await invoke(engine, "createCharacter", id);
+        created = true;
         await invoke(engine, "importCharacterXml", id, utf8ToBase64(xml));
-        portraitBase64 = portraitFromXml(xml);
-        await saveNewCharacter(engine, id);
-        committed = true;
+        failure = "Could not save the character.";
+        const portrait = portraitFromXml(xml);
+        await saveNewCharacter(engine, id, changes);
         loadedId = id;
+        portraitBase64 = portrait;
+        const restoredPacks = changes?.drafts.map(({ pack }) => pack.name) ?? [];
         updateCharacter({ active: false, percentage: 100, message: "Character ready", error: null });
-        return { id, bundledContent: Boolean(pkg && pkg.content.length > 0), ...(restoredPacks.length > 0 ? { restoredPacks } : {}) };
+        return { id, bundledContent: Boolean(pkg?.content.length), ...(restoredPacks.length ? { restoredPacks } : {}) };
       } catch (error) {
-        loadedId = null;
-        portraitBase64 = previousPortrait;
-        updateCharacter({ active: false, percentage: null, message: "Character import failed", error: error instanceof Error ? error.message : String(error) });
-        throw error;
+        if (created) {
+          await invoke(engine, "deleteCharacter", id).catch(() => unrestored.push(id));
+        }
+        let problem = error;
+        if (pkg) {
+          if (error instanceof Error && error.name === "QuotaExceededError") failure = "Storage is full.";
+          if (error instanceof Error && error.name === "AbortError") failure = "The library changed. Try again.";
+          if (error instanceof Error && error.name === "ConstraintError") failure = nameConflict(id).message;
+
+          if (changes?.files.length) {
+            const paths = changes.files.map((file) => file.path);
+            try {
+              await rebuildContentFromStore(engine, undefined, paths);
+            } catch {
+              const names = new Map(changes.drafts.map(({ pack }) => [`homebrew-${pack.id}`, pack.name]));
+              for (const file of changes.files) {
+                const pack = names.get(file.sourceId);
+                unrestored.push(pack ? `${pack} (${file.relativePath})` : file.relativePath);
+              }
+            }
+          }
+          const outcome = unrestored.length
+            ? `Could not restore ${unrestored.join(", ")}. Reload the page.`
+            : "Nothing was changed.";
+          problem = new Error(`${failure} ${outcome}`, { cause: error });
+        }
+        updateCharacter({ active: false, percentage: null, message: "Character import failed", error: problem instanceof Error ? problem.message : String(problem) });
+        throw problem;
       } finally {
-        if (!committed) await invoke(engine, "deleteCharacter", id).catch(() => undefined);
+        if (changes?.files.length) {
+          stagingPackage = false;
+          if (unrestored.length) {
+            if (snapshotRebuildTimer !== null) clearTimeout(snapshotRebuildTimer);
+            updateContent({ active: false, phase: "error", message: "Content reload failed", error: characterState.error });
+          } else {
+            updateContent({ active: false, phase: "ready", percentage: 100, message: "Content library ready", error: null });
+            scheduleSnapshotRebuild(engine);
+          }
+        }
       }
     },
   };

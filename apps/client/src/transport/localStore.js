@@ -184,7 +184,7 @@ async function writeMany(stores, mutate) {
   }
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = (event) => reject(event.target.error ?? tx.error);
     tx.onabort = () => reject(tx.error);
   });
 }
@@ -284,6 +284,47 @@ async function listContentWithRevision() {
     records,
     revision: contentRevisionOf(revisionRecord),
   };
+}
+
+// The worker has tried the package against this revision. Check it and the
+// affected drafts under the same write lock as the character's unique add.
+async function addCharacterPackage(character, { revision, files, source, drafts }) {
+  const records = validateContentRecords(files);
+  let changed = false;
+  try {
+    await writeMany([CHARACTERS, HOMEBREW, CONTENT, META, RAW_CONTENT_PACKS], (tx) => {
+      const meta = tx.objectStore(META);
+      const homebrew = tx.objectStore(HOMEBREW);
+      const check = (request, matches) => {
+        request.onsuccess = () => {
+          if (!matches(request.result)) {
+            changed = true;
+            tx.abort();
+          }
+        };
+      };
+      check(meta.get(CONTENT_REVISION_KEY), (row) => contentRevisionOf(row) === revision);
+      for (const { previous, pack } of drafts) {
+        check(homebrew.get(pack.id), (row) => JSON.stringify(row) === JSON.stringify(previous));
+      }
+      const now = Date.now();
+      tx.objectStore(CHARACTERS).add({ ...character, updatedAt: now });
+      for (const { pack } of drafts) homebrew.put({ ...pack, updatedAt: now });
+      for (const record of records) tx.objectStore(CONTENT).put({ ...record, uploadedAt: now });
+      if (source) {
+        const request = meta.get(CONTENT_SOURCES_KEY);
+        request.onsuccess = () => {
+          const sources = [...(request.result?.value ?? []), source];
+          sources.sort((left, right) => left.label.localeCompare(right.label));
+          meta.put({ key: CONTENT_SOURCES_KEY, value: sources, updatedAt: now });
+        };
+      }
+      if (records.length) invalidateRawPackForContentMutation(tx);
+    });
+  } catch (error) {
+    if (changed) throw new DOMException('Library changed during import', 'AbortError');
+    throw error;
+  }
 }
 
 async function getRawContentPackWithRevision() {
@@ -580,6 +621,7 @@ async function markFastStartSnapshotInvalid(key, reason) {
 
 export const localStore = {
   // --- Characters ---
+  addCharacterPackage,
   listCharacters: () => readAll(CHARACTERS),
   getCharacter: (id) => readOne(CHARACTERS, id),
   // The read before creation is only a friendly early warning. Another tab

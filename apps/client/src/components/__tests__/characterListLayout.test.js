@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import { act, createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../custom/__tests__/harness';
+import { $, buttonByText, click, mount, settle } from '../custom/__tests__/harness';
+import { CHARACTER_PACKAGE_TOKEN } from '../../storageNames';
 
 const h = vi.hoisted(() => ({
   stored: [],
@@ -44,6 +45,33 @@ describe('character collection card actions', () => {
 });
 
 describe('character collection refresh', () => {
+  it('refreshes the library and shows the package failure without opening the character', async () => {
+    const onOpen = vi.fn();
+    const onContentImported = vi.fn();
+    const message = 'Storage is full. Nothing was changed.';
+    h.api.characters.export = vi.fn();
+    h.api.characters.import = vi.fn().mockRejectedValue(new Error(message));
+    try {
+      await mount(createElement(CharacterList, { onOpen, onContentImported }));
+      const file = new File([JSON.stringify({
+        format: CHARACTER_PACKAGE_TOKEN, version: 1, character: { xml: '<character/>' },
+        content: [{ path: 'pool.xml', base64: 'YWJj' }],
+      })], 'Pool.dnd5e-pkg');
+      const input = $('input[type="file"]');
+      Object.defineProperty(input, 'files', { value: [file] });
+      await act(async () => input.dispatchEvent(new window.Event('change', { bubbles: true })));
+      await settle();
+      expect(document.body.textContent).toContain('Bundled content is saved with this character');
+      await click(buttonByText('Import & open'));
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(onContentImported).toHaveBeenCalledOnce();
+      expect($('[role="dialog"] [role="alert"]').textContent).toBe(message);
+    } finally {
+      delete h.api.characters.export;
+      delete h.api.characters.import;
+    }
+  });
+
   it.each([true, false])('reads a stored summary after pending autosaves only when autosave is %s', async (autosave) => {
     const record = { id: 'example', name: 'Fern', level: 1, race: 'Elf' };
     h.stored = [record];

@@ -170,6 +170,8 @@ project uses [Semantic Versioning](https://semver.org/).
   ones and count as worn. Only their magic waits for attunement.
 - Unarmored Defense stops where its text says: in armor, and for a monk also
   behind a shield.
+- A character package that cannot be opened leaves the library and the homebrew
+  drafts as they were, and says so.
 - Choices that ask for a ritual spell, or for a creature's type, size or
   challenge, offer everything that fits: Pact of the Tome, Book of Ancient
   Secrets, Pact of the Chain and Find Familiar, and Ritual Caster and Ranger's

@@ -89,6 +89,11 @@ function createFakeIndexedDb({
               store.records.delete(key);
             }),
           get: (key) => request(() => structuredClone(store.records.get(key))),
+          add: (record) => request(() => {
+            const key = record[store.keyPath];
+            if (store.records.has(key)) throw new DOMException('Already stored', 'ConstraintError');
+            store.records.set(key, structuredClone(record));
+          }),
           getAll: () =>
             request(() =>
               [...store.records.values()].map((record) =>
@@ -644,6 +649,34 @@ describe('local Fast Start snapshot persistence', () => {
     ).resolves.toMatchObject({
       key: staleSnapshot.key,
     });
+  });
+
+  it('saves package content, its source and its drafts with the character and advances the revision once', async () => {
+    globalThis.indexedDB = createFakeIndexedDb();
+    const { localStore } = await import('../localStore.js');
+    const character = { id: 'Brook', xml: '<character/>' };
+    const source = { id: 'shore', label: 'Shore', fileCount: 1 };
+    const files = [{ path: 'shore/a.xml', base64: 'YQ==', sourceId: source.id }];
+    const pack = { id: 'cove', name: 'Cove', version: 3 };
+    await localStore.addCharacterPackage(character, { revision: 0, files, source, drafts: [{ pack }] });
+    expect(await localStore.getCharacter(character.id)).toMatchObject(character);
+    expect(await localStore.getHomebrew(pack.id)).toMatchObject(pack);
+    expect(await localStore.listContentSources()).toEqual([source]);
+    expect(await localStore.listContentWithRevision()).toMatchObject({ records: files, revision: 1 });
+  });
+
+  it.each(['file', 'draft'])('rejects a package if another tab changes a %s during staging', async (edit) => {
+    globalThis.indexedDB = createFakeIndexedDb();
+    const { localStore } = await import('../localStore.js');
+    const pack = { id: 'cove', name: 'Cove', version: 3 };
+    const files = [{ path: 'cove/a.xml', base64: 'YQ==' }];
+    if (edit === 'file') await localStore.putContent(files[0].path, 'Yg==');
+    else await localStore.putHomebrew({ ...pack, version: 7 });
+    await expect(localStore.addCharacterPackage({ id: 'Brook' }, { revision: 0, files, drafts: [{ pack }] }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(await localStore.listCharacters()).toEqual([]);
+    expect((await localStore.getHomebrew(pack.id))?.version).toBe(edit === 'draft' ? 7 : undefined);
+    expect((await localStore.getContent(files[0].path))?.base64).toBe(edit === 'file' ? 'Yg==' : undefined);
   });
 
   it('keeps cached content on an identical refresh while advancing the source revision', async () => {

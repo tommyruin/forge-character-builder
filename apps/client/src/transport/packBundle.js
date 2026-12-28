@@ -36,8 +36,7 @@ export const packStoredPath = (packId) => contentStoragePath(`homebrew-${packId}
 const isPack = (value) =>
   value && typeof value === 'object' && typeof value.id === 'string' && value.id !== '' && typeof value.name === 'string' && Array.isArray(value.elements);
 
-async function packAction(store, pack) {
-  const existing = await store.getHomebrew?.(pack.id);
+function packAction(existing, pack) {
   if (!existing) return 'add';
   return packVersion(existing) >= packVersion(pack) ? 'keep' : 'replace';
 }
@@ -47,36 +46,39 @@ export async function previewBundledPacks(store, entries) {
   for (const entry of entries) {
     const pack = entry?.pack;
     if (!isPack(pack)) continue;
-    packs.push({ name: pack.name, action: await packAction(store, pack) });
+    packs.push({ name: pack.name, action: packAction(await store.getHomebrew(pack.id), pack) });
   }
   return packs;
 }
 
-/**
- * Puts a package's packs into the device's pack store. A pack the device already has is kept when
- * its own copy is as new or newer, so opening an old package never undoes later edits. A pack is
- * marked loaded only when the package carries its file (`contentPaths`), since a pack with no
- * file in the library is not loaded however it was left on the other device.
- *
- * Returns every pack in the package that has an id, with whether it was `written` here.
- */
-export async function restoreBundledPacks(store, entries, contentPaths = new Set()) {
-  if (typeof store?.putHomebrew !== 'function' || !Array.isArray(entries)) return [];
-  const results = [];
-  for (const entry of entries) {
+// Stage only the files that will be stored. A newer local pack keeps both
+// its draft and its file, even when the package includes an older copy.
+export async function prepareBundledPacks(store, pkg) {
+  const drafts = [];
+  const files = [];
+  const owned = new Set();
+  const bundled = new Map(pkg.content.map((entry) => [entry.path, entry]));
+  for (const entry of pkg.packs) {
     const pack = entry?.pack;
     if (!isPack(pack)) continue;
-    if (await packAction(store, pack) === 'keep') {
-      results.push({ id: pack.id, name: pack.name, written: false });
-      continue;
-    }
-    const hasFile = entry.loaded === true && contentPaths.has(packStoredPath(pack.id));
-    await store.putHomebrew({
-      ...pack,
-      ingestedAt: hasFile ? Date.now() : null,
-      hasUnloadedChanges: entry.unloadedChanges === true || (entry.loaded === true && !hasFile),
+    const path = packStoredPath(pack.id);
+    owned.add(path);
+    const previous = await store.getHomebrew(pack.id);
+    if (packAction(previous, pack) === 'keep') continue;
+    const loaded = entry.loaded === true && bundled.has(path);
+    drafts.push({
+      previous,
+      pack: {
+        ...pack,
+        ingestedAt: loaded ? Date.now() : null,
+        hasUnloadedChanges: entry.unloadedChanges === true || (entry.loaded === true && !loaded),
+      },
     });
-    results.push({ id: pack.id, name: pack.name, written: true, loaded: hasFile });
+    if (loaded) {
+      files.push({ ...bundled.get(path), relativePath: PACK_STORED_FILE, sourceId: `homebrew-${pack.id}` });
+    }
   }
-  return results;
+  const loose = pkg.content.filter((entry) => !owned.has(entry.path))
+    .map(({ path, base64 }) => ({ relativePath: path, base64 }));
+  return { files, drafts, loose };
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import CharacterImportPreview from "./CharacterImportPreview";
+import Modal from "./Modal";
 import { previewCharacterFile } from "../transport/engineTransport";
 import ExportMenu from "./ExportMenu";
 import PortraitControls from "./PortraitControls";
@@ -31,6 +32,7 @@ export default function CharacterList({
   const [importing, setImporting] = useState(null);
 
   const [preview, setPreview] = useState(null);
+  const [importError, setImportError] = useState(null);
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const latestList = useRef(0);
@@ -114,13 +116,13 @@ export default function CharacterList({
       const info = await previewCharacterFile(file, await api.characters.list());
       setPreview({ file, ...info });
     } catch {
-      setError("Could not read this character. Choose a .dnd5e character or a .dnd5e-pkg package.");
+      setImportError("Could not read this character. Nothing was changed. Choose a .dnd5e character or a .dnd5e-pkg package.");
     } finally {
       setReading(false);
     }
   };
 
-  const importCharacter = async (file) => {
+  const importCharacter = async ({ file, files, packs }) => {
     setError(null);
     setImporting(file.name);
     void onPreloadWorkspace?.();
@@ -131,7 +133,8 @@ export default function CharacterList({
       setQuery("");
       onOpen(id);
     } catch (e) {
-      setError(e.message);
+      if (files.length || packs.length) onContentImported?.();
+      setImportError(e.message);
     } finally {
       // Runs even after onOpen navigates away (before unmount) — harmless there, and
       // clears the bar if the import failed and we stay on the list.
@@ -163,13 +166,18 @@ export default function CharacterList({
         void review(event.dataTransfer.files);
       }}
     >
+      {active && importError && (
+        <Modal open title="Import failed" onClose={() => setImportError(null)}>
+          <p role="alert" className="[overflow-wrap:anywhere]">{importError}</p>
+        </Modal>
+      )}
       {active && preview && (
         <CharacterImportPreview
           preview={preview}
           onCancel={() => setPreview(null)}
           onConfirm={() => {
             setPreview(null);
-            beforeCreate(() => importCharacter(preview.file));
+            beforeCreate(() => importCharacter(preview));
           }}
         />
       )}

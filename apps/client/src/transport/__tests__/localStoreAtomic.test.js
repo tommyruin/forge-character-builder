@@ -8,10 +8,12 @@ describe('local content transaction safety', () => {
     vi.restoreAllMocks();
   });
 
-  it('aborts the whole batch when scheduling a later IndexedDB write throws', async () => {
+  it.each(['batch', 'package'])('aborts the whole %s when scheduling a later IndexedDB write throws', async (kind) => {
     const transaction = {
       abort: vi.fn(),
       objectStore: vi.fn(() => ({
+        get: () => ({}),
+        add: vi.fn(),
         put(record) {
           if (record.path === 'package/two.xml') {
             throw new Error('simulated synchronous put failure');
@@ -36,12 +38,14 @@ describe('local content transaction safety', () => {
     vi.resetModules();
     const { localStore } = await import('../localStore.js');
 
-    await expect(
-      localStore.putContentBatch([
-        { path: 'package/one.xml', base64: 'b25l' },
-        { path: 'package/two.xml', base64: 'dHdv' },
-      ]),
-    ).rejects.toThrow('simulated synchronous put failure');
+    const files = [
+      { path: 'package/one.xml', base64: 'b25l' },
+      { path: 'package/two.xml', base64: 'dHdv' },
+    ];
+    const save = kind === 'package'
+      ? localStore.addCharacterPackage({ id: 'Brook' }, { revision: 0, files, drafts: [] })
+      : localStore.putContentBatch(files);
+    await expect(save).rejects.toThrow('simulated synchronous put failure');
     expect(transaction.abort).toHaveBeenCalledTimes(1);
   });
 
