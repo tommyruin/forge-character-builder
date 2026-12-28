@@ -1,7 +1,8 @@
 /**
- * Reading a usage line ("2/Long Rest", "7 charges/Dawn", "4d8/Short Rest") back
- * into a count and a recharge. Only lines in a known shape are read; a line the engine does not
- * understand ("Channel Divinity", "1/Turn") is left as text and never tracked.
+ * Reading a usage line ("2/Long Rest", "7 charges/Dawn", "4d8/Short Rest", "Recharges after a
+ * Short or Long Rest") back into a count and a recharge. Only lines in a known shape are read; a
+ * line the engine does not understand ("Channel Divinity", "1/Turn") is left as text and never
+ * tracked.
  */
 
 import type { TrackerRecharge, TrackerUnit } from "@forge-cb/api";
@@ -19,10 +20,29 @@ const RECHARGE_WORDS: Readonly<Record<string, TrackerRecharge>> = {
   day: "day",
 };
 
-/** The count and recharge a usage line states, or null when it is not in a shape the engine knows. */
+/**
+ * The count and recharge a usage line states, or null when it is not in a shape the engine knows.
+ * A line of several parts ("5 Focus Points — 1/Long Rest") is read from the part that is in one.
+ */
 export function parseUsageText(text: string | undefined | null): ParsedUsage | null {
-  const value = (text ?? "").replace(/\s+/g, " ").trim();
-  if (value === "") return null;
+  for (const part of (text ?? "").split("—")) {
+    const parsed = parseUsagePart(sameShape(part));
+    if (parsed !== null) return parsed;
+  }
+  return null;
+}
+
+/** The other ways to write a count and a rest, put as "1/Short Rest". */
+function sameShape(text: string): string {
+  return text.replace(/\s+/g, " ").trim()
+    .replace(/\.$/, "")
+    // Either rest gives it back, so the shorter one does.
+    .replace(/\b(?:short or long|long or short) rest$/i, "Short Rest")
+    // A rest with no count beside it gives back a single use.
+    .replace(/^(?:recharges after an? )?((?:short|long) rest)$/i, "1/$1");
+}
+
+function parseUsagePart(value: string): ParsedUsage | null {
 
   const never = /^(\d+) \(no recharge\)$/i.exec(value);
   if (never) return { count: Number(never[1]), recharge: "never", unit: "uses" };

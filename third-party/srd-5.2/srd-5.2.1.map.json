@@ -118,6 +118,24 @@
       "from": "The vulture has Advantage on an attack roll against a creature if at least one of the hyena's allies",
       "to": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture's allies",
       "why": "the corpus copied the sentence from the hyena"
+    },
+    "blade-barrier-half-as-much": {
+      "file": "spells.xml",
+      "from": "on a failed save or half much damage on a successful one",
+      "to": "on a failed save or half as much damage on a successful one",
+      "why": "a word is missing in Blade Barrier"
+    },
+    "conjure-elemental-article": {
+      "file": "spells.xml",
+      "from": "On failed save, the target takes 8d8 damage",
+      "to": "On a failed save, the target takes 8d8 damage",
+      "why": "a word is missing in Conjure Elemental"
+    },
+    "freezing-sphere-article": {
+      "file": "spells.xml",
+      "from": "taking 10d6 Cold damage on failed save or",
+      "to": "taking 10d6 Cold damage on a failed save or",
+      "why": "a word is missing in Freezing Sphere"
     }
   },
   "packExtras": {
@@ -310,6 +328,24 @@
       "gold": 5,
       "items": [],
       "choices": []
+    }
+  },
+  "spellRolls": {
+    "ID_WOTC_PHB24_SPELL_DELAYED_BLAST_FIREBALL": {
+      "save": "Dexterity",
+      "half": true,
+      "damage": "12d6",
+      "type": "Fire",
+      "perSlotLevel": "1d6",
+      "why": "the text states the base damage apart from the save that takes it"
+    },
+    "ID_WOTC_PHB24_SPELL_WALL_OF_ICE": {
+      "save": "Dexterity",
+      "half": true,
+      "damage": "10d6",
+      "type": "Cold",
+      "perSlotLevel": "2d6",
+      "why": "the text gives two saves with two damages; this is the one made when the wall appears"
     }
   },
   "toleratedEmptySelects": {},

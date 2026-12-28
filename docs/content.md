@@ -48,7 +48,10 @@ fall far behind. Before a release:
 3. `npm run content:build-srd`, then read the diff of
    `apps/client/public/content`. It fails when a kept entry grants, names or
    shows something that does not ship: add the missing entry to the reviewed
-   map with its reason, or correct a slip of the corpus under `edits`. When the
+   map with its reason, or correct a slip of the corpus under `edits`. A spell
+   whose save and damage cannot be read from its text has them stated under
+   `spellRolls`; every number there must be in the text, or the build fails. A
+   later import that restates the spell with the same numbers keeps them. When the
    diff is right, `node scripts/build-srd-content.mjs draft-map --edition <5.1|5.2>`
    records the new commit in the map; build once more.
 4. Run the engine tests. `content-audit.test.ts` names every new tag, id or book

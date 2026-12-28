@@ -3,11 +3,12 @@ import type { ElementLibrary } from "../content/library.js";
 import type { CharacterState } from "../character/state.js";
 import type { Dnd5eDocument } from "../dnd5e/document.js";
 import { casterOwnSpellLevel, escapeXml, type RawEdit } from "../selection/selection.js";
-import { isSpellcastingExtension } from "../content/parser.js";
+import { isSpellcastingExtension, type ParsedElement } from "../content/parser.js";
 import { companionBaseProficiency, multiclassSlotProgression } from "../statistics/calculator.js";
 import { spellInfo, canonicalSourceRank, alwaysPreparedSets, casterSpellLevelCap, fullCasterList } from "./spelllist.js";
 import { applySpellRiders, damageWithBonus, signed, ATTACK_ROLL_RIDER_IDS } from "./spell-riders.js";
-import { ordinal, structuredSpellMechanics } from "./structured-spell.js";
+import { damageSlotScaling } from "../play/spell-healing.js";
+import { ordinal, structuredSpellMechanics, type StructuredSpellRows } from "./structured-spell.js";
 import { spellDisplayName } from "./spell-aliases.js";
 import { featureSpellCasters } from "./feature-casters.js";
 import { casterModifier } from "./caster-modifiers.js";
@@ -384,7 +385,15 @@ const SPELL_ATTACK_GATE = /\bmake (?:a|one|up to \w+) (?:ranged|melee) (?:spell 
 const SPELL_SAVE = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i;
 
 /** "taking 8d6 Fire damage on a failed save or half as much damage on a successful one". */
-const HALF_ON_SUCCESS = /\bhalf as much damage\b|\bhalf (?:the )?damage on a success/i;
+const HALF_ON_SUCCESS = /\bhalf (?:as )?much damage\b|\bhalf (?:the )?damage on a success/i;
+
+/** The same in a sentence of its own: "On a successful save, it takes half as much damage and isn't blinded". */
+const HALF_ON_SUCCESS_AFTER =
+  /\b(?:on a success(?:ful (?:save|saving throw))?|succeeds on (?:its|the|this) sav(?:e|ing throw))\b[^.]*\bhalf\b[^.]*\bdamage\b/i;
+
+/** A sentence that says what failing the save does. */
+const FAILED_SAVE =
+  /\bon (?:a )?fail(?:ed (?:save|saving throw)|ure)\b|\bif (?:it|the target|a creature) fails (?:the|this) sav(?:e|ing throw)\b|\bunless the saving throw is successful\b/i;
 
 /** The word count of a spell's projectiles, tolerant of adjectives between count and noun. */
 const PROJECTILE_COUNT =
@@ -397,9 +406,6 @@ const PROJECTILE_COUNT =
  */
 const PROJECTILE_UPCAST =
   /\bone (?:additional|more) (ray|beam|dart|missile)[^.]{0,80}?\bfor (?:each|every) (?:spell )?slot level above (\d+)(?:st|nd|rd|th)?/i;
-
-/** Upcast damage: "the damage increases by 1d6 for each slot level above 1st". */
-const DAMAGE_UPCAST = /\bincreases by (\d+d\d+) for (?:each|every) (?:spell )?slot level above (\d+)(?:st|nd|rd|th)?/i;
 
 /** Any dice-plus-type damage clause, for spotting secondary damage sentences. */
 const DAMAGE_CLAUSE = /\b\d+d\d+(?: ?\+ ?\d+d\d+)?(?: (?:[\w-]+ )?[\w-]+)? damage\b/gi;
@@ -415,11 +421,36 @@ const DICE_RIDER = /\broll another d\d+\b|\badd (?:(?:it|them|\d+d\d+) )?to the 
 interface PrimaryDamage {
   dice: string;
   type: string;
+  /** Damage of another type the same hit deals, " + 4d6 radiant"; empty for one type. */
+  further: string;
   /** The matched span, so the same clause is not re-reported as secondary damage. */
   start: number;
   end: number;
   addsSpellcastingModifier: boolean;
 }
+
+/**
+ * A damage type as the printings write it: one or two words ("fire",
+ * "nonmagical bludgeoning"), a pair to pick from ("radiant or necrotic"), or a
+ * longer list to pick from ("acid, cold, fire, lightning, or thunder").
+ */
+const DAMAGE_TYPE = String.raw`(?:[\w-]+, ){2,}or [\w-]+|[\w-]+ or [\w-]+|(?:[\w-]+ )?[\w-]+`;
+const damageTypeName = (type: string): string => (type.includes(",") ? "(chosen type)" : type);
+
+/**
+ * The second half of a hit that deals two types at once: "takes 4d6 fire damage
+ * and 4d6 radiant damage". Damage that comes later ("and 2d4 acid damage at the
+ * end of its next turn") is not part of the hit.
+ */
+const FURTHER_DAMAGE = new RegExp(
+  String.raw`^,? (?:and|plus|as well as) (\d+d\d+) (${DAMAGE_TYPE}) damage\b(?! at the (?:start|end) of)`,
+  "i",
+);
+const TAKES_DAMAGE = new RegExp(String.raw`\btakes (\d+d\d+(?: ?\+ ?\d+d\d+)?)(?: (${DAMAGE_TYPE}))? damage\b`, "i");
+const FAILED_SAVE_DAMAGE = new RegExp(
+  String.raw`\b(?:takes|taking|(?<!\byou )take) (\d+d\d+(?: ?\+ ?\d+d\d+)?(?: ?\+ ?\d+\b)?)(?: points of)?(?: (${DAMAGE_TYPE}))? damage\b`,
+  "i",
+);
 
 /**
  * The per-hit damage clause. The printings phrase the subject many ways ("the
@@ -437,22 +468,24 @@ function primaryDamage(text: string, saving = false): PrimaryDamage | null {
     candidates.push({
       dice: equalTo[2]!,
       type: equalTo[1]!,
+      further: "",
       start: equalTo.index,
       end: equalTo.index + equalTo[0].length,
       addsSpellcastingModifier: equalTo[3] !== undefined,
     });
   }
-  const takes = (saving
-    ? /\b(?:takes|taking|(?<!\byou )take) (\d+d\d+(?: ?\+ ?\d+d\d+)?(?: ?\+ ?\d+\b)?)(?: ((?:[\w-]+ )?[\w-]+))? damage\b/i
-    : /\btakes (\d+d\d+(?: ?\+ ?\d+d\d+)?)(?: ((?:[\w-]+ )?[\w-]+))? damage\b/i).exec(text);
+  const takes = (saving ? FAILED_SAVE_DAMAGE : TAKES_DAMAGE).exec(text);
   if (takes !== null) {
-    const after = text.slice(takes.index + takes[0].length);
-    const chosen = /^ of (?:(?:the|a) type you cho(?:o)?se|the chosen type)/i.test(after);
+    const end = takes.index + takes[0].length;
+    const after = text.slice(end);
+    const chosen = /^ of (?:(?:the|a) type you cho(?:o)?se|the chosen type|the spirit[’']s type)/i.test(after);
+    const further = FURTHER_DAMAGE.exec(after);
     candidates.push({
       dice: takes[1]!.replace(/\s+/g, ""),
-      type: takes[2] ?? (chosen ? "(chosen type)" : ""),
+      type: takes[2] === undefined ? (chosen ? "(chosen type)" : "") : damageTypeName(takes[2]),
+      further: further === null ? "" : ` + ${further[1]!} ${damageTypeName(further[2]!)}`,
       start: takes.index,
-      end: takes.index + takes[0].length,
+      end: end + (further?.[0].length ?? 0),
       addsSpellcastingModifier: false,
     });
   }
@@ -461,6 +494,7 @@ function primaryDamage(text: string, saving = false): PrimaryDamage | null {
     candidates.push({
       dice: deals[1]!,
       type: deals[2]!,
+      further: "",
       start: deals.index,
       end: deals.index + deals[0].length,
       addsSpellcastingModifier: false,
@@ -468,6 +502,12 @@ function primaryDamage(text: string, saving = false): PrimaryDamage | null {
   }
   candidates.sort((left, right) => left.start - right.start);
   return candidates[0] ?? null;
+}
+
+/** The damage as a row shows it, "4d6 fire + 4d6 radiant", with a cantrip's dice for the level. */
+function damageTextOf(text: string, damage: PrimaryDamage, level: number): string {
+  const dice = /^\d+d\d+$/.test(damage.dice) ? scaledDamageDice(text, damage.dice, level) : damage.dice;
+  return `${damage.type === "" ? dice : `${dice} ${damage.type}`}${damage.further}`;
 }
 
 /** The sentence containing `index`, trimmed to its full stop. */
@@ -524,11 +564,7 @@ export function parseSpellAttack(descriptionXml: string | undefined, level: numb
   const text = textOf(descriptionXml);
   if (!SPELL_ATTACK_GATE.test(text)) return null;
   const primary = primaryDamage(text);
-  let damage = "";
-  if (primary !== null) {
-    const dice = /^\d+d\d+$/.test(primary.dice) ? scaledDamageDice(text, primary.dice, level) : primary.dice;
-    damage = primary.type === "" ? dice : `${dice} ${primary.type}`;
-  }
+  const damage = primary === null ? "" : damageTextOf(text, primary, level);
   // Slot-driven rays (Scorching Ray) and level-driven beams (Eldritch Blast) are
   // separate rules: take whichever is higher so neither can lower the other.
   const projectiles = PROJECTILE_COUNT.exec(text);
@@ -559,9 +595,11 @@ export function parseSpellAttack(descriptionXml: string | undefined, level: numb
 
 /** The upcast damage warning both parsers share, or null when the text has none. */
 function upcastDamageWarning(text: string): string | null {
-  const upcast = DAMAGE_UPCAST.exec(text);
-  if (upcast === null) return null;
-  return `Higher-level slots add ${upcast[1]} per slot level above ${ordinal(Number.parseInt(upcast[2]!, 10))}.`;
+  const scaling = damageSlotScaling(text);
+  if (scaling === null) return null;
+  const each = scaling.types > 1 ? " to each damage type" : "";
+  const step = scaling.every > 1 ? "for every two slot levels" : "per slot level";
+  return `Higher-level slots add ${scaling.dice}${each} ${step} above ${ordinal(scaling.above)}.`;
 }
 
 export interface SpellSaveParse {
@@ -577,6 +615,42 @@ export interface SpellSaveParse {
   warning: string | null;
   /** Secondary damage sentences, quoted so they stay visible without being applied. */
   notes: string[];
+}
+
+/**
+ * The damage failing one saving throw deals. `from` is where the save has been
+ * named and `until` where the text names another one, or ends. The save's own
+ * sentence may state it ("or take 1d6 psychic damage", "taking 8d6 Fire
+ * damage"); a later one must name the failed save itself, because a sentence
+ * about the area or about who is affected may come first.
+ */
+function failedSaveDamage(text: string, from: number, until: number): { damage: PrimaryDamage; halfOnSuccess: boolean } | null {
+  let start = from;
+  while (start < until) {
+    const stop = text.indexOf(".", start);
+    let end = stop === -1 || stop >= until ? until : stop + 1;
+    const sentence = text.slice(start, end);
+    // The save must explicitly lead to damage, rather than ending an ongoing
+    // effect or forcing the target to drop an already-damaging hot object.
+    const linked = FAILED_SAVE.test(sentence) ||
+      (start === from && /\bor\b[^.]*\btakes?\b|\btaking\b|\bfails (?:the|this) save\b/i.test(sentence));
+    // Catapult explicitly connects a failed save to an impact, then defines
+    // that impact's damage in the next sentence.
+    if (linked && /on a failed save, the object strikes the target/i.test(sentence) &&
+        /^\s*when the object strikes something,/i.test(text.slice(end))) {
+      const impact = text.indexOf(".", end);
+      end = impact === -1 ? until : impact + 1;
+    }
+    const local = linked ? primaryDamage(text.slice(start, end), true) : null;
+    if (local !== null) {
+      return {
+        damage: { ...local, start: local.start + start, end: local.end + start },
+        halfOnSuccess: HALF_ON_SUCCESS.test(text.slice(start, end)) || HALF_ON_SUCCESS_AFTER.test(text.slice(end, until)),
+      };
+    }
+    start = end;
+  }
+  return null;
 }
 
 /**
@@ -599,44 +673,40 @@ export function parseSpellSave(
   // Do not combine the save for one ray/layer/option with another's damage.
   if (new Set(saves.map((save) => save[1]!.toLowerCase())).size !== 1) return null;
   if (/\b(?:as|when|the next time) you hit\b|\bwhen (?:it|the target) wakes\b|\broll (?:a |1)d8\b/i.test(text)) return null;
-  const save = saves[0] ?? null;
-  if (save === null) return null;
-  const saveEnd = save.index + save[0].length;
-  const sentenceEnd = text.indexOf(".", saveEnd);
-  let clauseEnd = sentenceEnd < 0 ? text.length : sentenceEnd + 1;
-  // Some printings put the damage in the immediately following sentence:
-  // "A target takes ... on a failed save" or "On a failed save, ...".
-  const nextEnd = text.indexOf(".", clauseEnd);
-  const nextSentence = text.slice(clauseEnd, nextEnd < 0 ? text.length : nextEnd + 1);
-  if (/\b(?:on a failed save|if (?:it|the target|a creature) fails (?:the|this) save)\b/i.test(nextSentence)) {
-    clauseEnd = nextEnd < 0 ? text.length : nextEnd + 1;
+  const named = saves[0]![1]!.toLowerCase();
+  for (const [index, save] of saves.entries()) {
+    // The first save may only frighten, and the same target's repeat of it each
+    // turn be the one that hurts. Any other later save is for something else
+    // (a building that falls in an earthquake).
+    if (index > 0 && !/\bat the (?:start|end) of each of\b/i.test(sentenceAt(text, save.index))) continue;
+    const read = failedSaveDamage(text, save.index + save[0].length, saves[index + 1]?.index ?? text.length);
+    if (read === null) continue;
+    return {
+      ability: ABILITIES.find((ability) => ability.toLowerCase() === named) ?? save[1]!,
+      damage: damageTextOf(text, read.damage, level),
+      halfOnSuccess: read.halfOnSuccess,
+      addsSpellcastingModifier: read.damage.addsSpellcastingModifier,
+      warning: upcastDamageWarning(text),
+      notes: secondaryDamageNotes(text, read.damage),
+    };
   }
-  // Catapult explicitly connects a failed save to an impact, then defines
-  // that impact's damage in the next sentence.
-  if (/on a failed save, the object strikes the target/i.test(nextSentence) &&
-      /^\s*when the object strikes something,/i.test(text.slice(clauseEnd))) {
-    const impactEnd = text.indexOf(".", clauseEnd);
-    clauseEnd = impactEnd < 0 ? text.length : impactEnd + 1;
-  }
-  const clause = text.slice(saveEnd, clauseEnd);
-  // The save must explicitly lead to damage, rather than ending an ongoing
-  // effect or forcing the target to drop an already-damaging hot object.
-  if (!/\bor\b[^.]*\btake\b|\btaking\b|\bon a failed save\b|\bfails (?:the|this) save\b/i.test(clause)) return null;
-  const localDamage = primaryDamage(clause, true);
-  const primary = localDamage === null ? null : {
-    ...localDamage, start: localDamage.start + saveEnd, end: localDamage.end + saveEnd,
-  };
-  if (primary === null) return null;
-  const named = save[1]!.toLowerCase();
-  const dice = /^\d+d\d+$/.test(primary.dice) ? scaledDamageDice(text, primary.dice, level) : primary.dice;
-  return {
-    ability: ABILITIES.find((ability) => ability.toLowerCase() === named) ?? save[1]!,
-    damage: primary.type === "" ? dice : `${dice} ${primary.type}`,
-    halfOnSuccess: HALF_ON_SUCCESS.test(clause),
-    addsSpellcastingModifier: primary.addsSpellcastingModifier,
-    warning: upcastDamageWarning(text),
-    notes: secondaryDamageNotes(text, primary),
-  };
+  return null;
+}
+
+/**
+ * The attack or the save a spell makes: stated in its setters when it has them,
+ * read from its text otherwise. An attack roll wins over a save the same spell
+ * also forces (Ice Knife).
+ */
+export function spellRollRows(
+  element: Pick<ParsedElement, "setters" | "descriptionXml" | "supports">,
+  characterLevel: number,
+  spellLevel: number,
+): StructuredSpellRows {
+  const structured = structuredSpellMechanics(element, characterLevel, spellLevel);
+  if (structured !== null) return structured;
+  const attack = parseSpellAttack(element.descriptionXml, characterLevel);
+  return { attack, save: attack === null ? parseSpellSave(element.descriptionXml, characterLevel, element.supports) : null };
 }
 
 /**
@@ -829,16 +899,7 @@ export function buildMagicAttackOptions(
         });
         continue;
       }
-      // A spell that declares its roll in setters is read from them; every
-      // other spell keeps its prose reading. An attack roll wins over a save
-      // the same spell also forces (Ice Knife).
-      const structured = structuredSpellMechanics(element, state.level, info.level);
-      const attack = structured !== null
-        ? structured.attack
-        : parseSpellAttack(element.descriptionXml, state.level);
-      const save = structured !== null
-        ? structured.save
-        : attack === null ? parseSpellSave(element.descriptionXml, state.level, element.supports) : null;
+      const { attack, save } = spellRollRows(element, state.level, info.level);
       const parsed = attack ?? save;
       if (parsed === null) continue;
       const beamCount = attack?.beamCount ?? 1;

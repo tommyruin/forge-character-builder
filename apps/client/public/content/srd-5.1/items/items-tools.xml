@@ -156,7 +156,7 @@
 			<p class="indent"><strong><em>Arcana, History.</em></strong> Your knowledge of shoes aids you in identifying the magical properties of enchanted boots or the history Of such items.</p>
 			<p class="indent"><strong><em>Investigation.</em></strong> Footwear holds a surprising number of secrets. You can learn where someone has recently visited by examining the wear and the dirt that has accumulated on their shoes. Your experience in repairing shoes makes it easier for you to identify where damage might come from.</p>
 			<p class="indent"><strong><em>Maintain Shoes.</em></strong> As part of a long rest, you can repair your companions’ shoes. For the next 24 hours, up to six creatures of your choice who wear shoes you worked on can travel up to 10 hours a day without making saving throws to avoid exhaustion.</p>
-			<p class="indent"><strong><em>Craft Hidden Compartment.</em></strong> With 8 hours of work, you can add a hidden compartment to a pair of shoes. The compartment can hold an object up to 3 inches long and 1 inch wide and deep. You make an Intelligence check using your tool proficiency to determine the lntelligence (Investigation) check DC needed to find the compartment.</p>
+			<p class="indent"><strong><em>Craft Hidden Compartment.</em></strong> With 8 hours of work, you can add a hidden compartment to a pair of shoes. The compartment can hold an object up to 3 inches long and 1 inch wide and deep. You make an Intelligence check using your tool proficiency to determine the Intelligence (Investigation) check DC needed to find the compartment.</p>
 			<h5>COBBLER’S TOOLS</h5>
 			<table>
 				<thead>
@@ -261,7 +261,7 @@
 			<p>Someone who is proficient with glassblower’s tools has not only the ability to shape glass, but also specialized knowledge of the methods used to produce glass objects.</p>
 			<p class="indent"><strong><em>Components.</em></strong> The tools include a blowpipe, a small marver, blocks, and tweezers. You need a source of heat to work glass.</p>
 			<p class="indent"><strong><em>Arcana, History.</em></strong> Your knowledge of glassmaking techniques aids you when you examine glass objects, such as potion bottles or glass items found in a treasure hoard. For instance, you can study how a glass potion bottle has been changed by its contents to help determine a potion’s effects. (A potion might leave behind a residue, deform the glass, or stain it.)</p>
-			<p class="indent"><strong><em>Investigation.</em></strong> When you study an area, your knowL edge can aid you if the clues include broken glass or glass objects.</p>
+			<p class="indent"><strong><em>Investigation.</em></strong> When you study an area, your knowledge can aid you if the clues include broken glass or glass objects.</p>
 			<p class="indent"><strong><em>Identify Weakness.</em></strong> With 1 minute of study, you can identify the weak points in a glass object. Any damage dealt to the Object by striking a weak spot is doubled.</p>
 			<h5>GLASSBLOWER’S TOOLS</h5>
 			<table>

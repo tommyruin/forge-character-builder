@@ -126,6 +126,8 @@ describe("a created ranged-attack spell", () => {
     });
     expect(optionFor(service, id, flame.entry.elementId)).toMatchObject({ bonus: "DC 13 DEX", damage: "1d8 fire" });
     expect(optionFor(service, id, flame.entry.elementId)!.computation.sourceNotes).toContain("Half damage on a successful save.");
+    const played = service.getPlaySheet(id).actions.find((action) => action.label === "Ember Burst")!;
+    expect(played.rolls[0]).toMatchObject({ save: { halfOnSuccess: true }, dice: [{ dice: "1d8", type: "fire" }] });
     // The wizard reaches level 5: the second tier.
     service.levelUp(id);
     expect(optionFor(service, id, flame.entry.elementId)).toMatchObject({ damage: "2d8 fire" });

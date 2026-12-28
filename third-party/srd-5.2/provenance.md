@@ -29,7 +29,8 @@ Document covers.
   review that the inventory cannot name (`curated`, each with a reason), lists
   every named corpus element that is not published (`excluded`, each with a
   reason), records the spell rename table (`renames`), the reviewed prose edits
-  (`edits`), and the inventory entries the corpus has nothing for
+  (`edits`), the save and damage of spells whose text the engine cannot read
+  (`spellRolls`), and the inventory entries the corpus has nothing for
   (`unmappedChapters`, `unmatchedInventory`). The map carries the sha256 of the
   inventory it was reviewed against; the build refuses a stale map.
 - `ip-denylist.json` — names the document does not carry. The build fails on

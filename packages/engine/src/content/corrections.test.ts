@@ -30,6 +30,16 @@ describe("a slip in the content", () => {
     expect(slipCorrector([feature(SLIP), defines])(feature(SLIP))).toBe(feature(SLIP));
     expect(slipCorrector([])(feature(`${SLIP}_GREATER`))).toBe(feature(`${SLIP}_GREATER`));
   });
+
+  it("fills in a count whose placeholder lost its opening braces", () => {
+    const read = (usage: string) => {
+      const library = createEmptyLibrary();
+      replaceLibraryFiles(library, [["sample.xml", `<elements><element name="Aid" type="Feat" source="Sample" id="ID_SAMPLE_FEAT_AID"><sheet usage="${usage}"><description>Help.</description></sheet></element></elements>`]]);
+      return library.byId.get("ID_SAMPLE_FEAT_AID")!.sheets[0]!.usage;
+    };
+    expect(read("wisdom:modifier}}/Long Rest")).toBe("{{wisdom:modifier}}/Long Rest");
+    expect(read("{{wisdom:modifier}}/Long Rest")).toBe("{{wisdom:modifier}}/Long Rest");
+  });
 });
 
 describe("the list of slips", () => {
@@ -38,7 +48,9 @@ describe("the list of slips", () => {
     const written = [...(await repositoryFiles()).values()].join("\n");
     const tags = new Set([...library.byId.values()].flatMap((element) => element.supports));
     const known = (name: string): boolean => library.byId.has(name) || tags.has(name);
-    expect(CORRECTIONS.filter(([slip]) => !new RegExp(`\\b${slip}\\b`).test(written)).map(([slip]) => slip)).toEqual([]);
-    expect(CORRECTIONS.filter(([slip, meant]) => known(slip) || !known(meant))).toEqual([]);
+    expect(CORRECTIONS.map(([slip]) => slip).filter((slip) => !written.includes(slip))).toEqual([]);
+    // The one that is no name is a use count with its placeholder put right.
+    const names = CORRECTIONS.filter(([slip]) => !slip.startsWith("usage="));
+    expect(names.filter(([slip, meant]) => known(slip) || !known(meant))).toEqual([]);
   }, 60_000);
 });

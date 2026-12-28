@@ -1100,7 +1100,7 @@
 				<tr><td>7-8</td><td class="left">The creature uses its action to make a melee attack against a randomly determined creature within its reach. If there is no creature within its reach, the creature does nothing this turn.</td></tr>
 				<tr><td>9-10</td><td class="left">The creature can act and move normally.</td></tr>
 			</table>
-			<p class="indent">At the end of its turns, an affected target can make a Wisdom saving throw. It it succeeds, this effect ends for that target.</p>
+			<p class="indent">At the end of its turns, an affected target can make a Wisdom saving throw. If it succeeds, this effect ends for that target.</p>
 			<p class="indent"><b><i>At Higher Levels.</i></b> When you cast this spell using a spell slot of 5th level or higher, the radius of the sphere increases by 5 feet for each slot above 4th.</p>
 		</description>
 		<setters>
@@ -1714,6 +1714,11 @@
 			<set name="materialComponent">a tine ball of bat guano and sulfur</set>
 			<set name="isConcentration">true</set>
 			<set name="isRitual">false</set>
+			<set name="spell roll">saving throw</set>
+			<set name="spell save">Dexterity</set>
+			<set name="spell save success">half</set>
+			<set name="spell damage" type="fire">12d6</set>
+			<set name="spell slot scaling">1d6</set>
 		</setters>
 	</element>
 	<element name="Demiplane" type="Spell" source="Player’s Handbook" id="ID_PHB_SPELL_DEMIPLANE">
@@ -2667,7 +2672,7 @@
 	<element name="Fire Storm" type="Spell" source="Player’s Handbook" id="ID_PHB_SPELL_FIRE_STORM">
 		<supports>Cleric, Druid, Sorcerer, Spell Saving Throw</supports>
 		<description>
-			<p>A storm made up of sheets of roaring flame appears in a location you choose within range. The area of the storm consists of up to ten 10-foot cubes, which you can arrange as you wish. Each cube must have at least one face adjacent to the face of another cube. Each creature in the area must make  Dexterity saving throw. It takes 7d10 fire damage on a failed save, or half as much damage on a successful one.</p>
+			<p>A storm made up of sheets of roaring flame appears in a location you choose within range. The area of the storm consists of up to ten 10-foot cubes, which you can arrange as you wish. Each cube must have at least one face adjacent to the face of another cube. Each creature in the area must make a Dexterity saving throw. It takes 7d10 fire damage on a failed save, or half as much damage on a successful one.</p>
 			<p class="indent">The fire damages objects in the area and ignites flammable objects that aren’t being worn or carried. If you choose, plant life in the area is unaffected by this spell.</p>
 		</description>
 		<setters>
@@ -6999,6 +7004,11 @@
 			<set name="materialComponent">a small piece of quartz</set>
 			<set name="isConcentration">true</set>
 			<set name="isRitual">false</set>
+			<set name="spell roll">saving throw</set>
+			<set name="spell save">Dexterity</set>
+			<set name="spell save success">half</set>
+			<set name="spell damage" type="cold">10d6</set>
+			<set name="spell slot scaling">2d6</set>
 		</setters>
 	</element>
 	<element name="Wall of Stone" type="Spell" source="Player’s Handbook" id="ID_PHB_SPELL_WALL_OF_STONE">

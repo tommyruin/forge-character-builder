@@ -9,6 +9,10 @@ import { missingGrantDiagnostics } from "../content/missing-grants.js";
 import type { ParsedElement, Rule, SelectRule } from "../content/parser.js";
 import { bookCodes } from "../content/proxies.js";
 import { normalizeSourceName } from "../content/sourceIdentity.js";
+import { spellRollRows } from "../magic/reconcile.js";
+import { spellInfo } from "../magic/spelllist.js";
+import { damageSlotScaling, parseSpellHealing } from "../play/spell-healing.js";
+import { parseUsageText } from "../resources/usage.js";
 import { evaluateRequirements, requirementsSyntaxError, type RequirementContext } from "../selection/expr.js";
 import { ENGINE_INTERNAL_ELEMENTS, matchesSupports } from "../selection/selection.js";
 
@@ -254,6 +258,50 @@ export function hiddenFrom2024(library: ElementLibrary): string[] {
           if (matchesSupports(rule.supports ?? "", candidate)) out.add(candidate.identity.id);
         }
       }
+    }
+  }
+  return [...out];
+}
+
+const spellText = (spell: ParsedElement): string =>
+  (spell.descriptionXml ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+const NAMED_SAVE = /\b(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw\b/i;
+const DAMAGE_DICE = /\d+d\d+[^.]{0,60}?\bdamage\b/i;
+const HEALING_DICE = /\b(?:regain|restore)s?\b[^.]*\d+d\d+/i;
+const HALF_DAMAGE = /\bhalf\b[^.]{0,40}\bdamage\b/i;
+const HIGHER_SLOT_DAMAGE = /(?=[^.]*\bdamage\b)[^.]*\d+d\d+[^.]*\bslots?(?: levels?)? above\b/i;
+
+/**
+ * Spells whose text gives dice the builder does not offer: damage behind a
+ * saving throw, healing, the half a successful save still takes, and what a
+ * higher slot adds to the damage.
+ */
+export function unreadSpellRolls(library: ElementLibrary): string[] {
+  const found: string[] = [];
+  for (const spell of library.byType.get("Spell") ?? []) {
+    const text = spellText(spell);
+    const { attack, save } = spellRollRows(spell, 1, spellInfo(library, spell.identity.id)?.level ?? 0);
+    const missed: string[] = [];
+    if (attack === null && save === null) {
+      if (NAMED_SAVE.test(text) && DAMAGE_DICE.test(text)) missed.push("damage on a save");
+      if (HEALING_DICE.test(text) && parseSpellHealing(spell.descriptionXml) === null) missed.push("healing");
+    }
+    if (save !== null && !save.halfOnSuccess && HALF_DAMAGE.test(text)) missed.push("half on a success");
+    if (HIGHER_SLOT_DAMAGE.test(text) && damageSlotScaling(text) === null) missed.push("a higher slot");
+    found.push(...missed.map((what) => `${spell.identity.id} | ${what}`));
+  }
+  return found;
+}
+
+/** Uses that a rest or a new day gives back and no tracker counts, because the line's wording is unread. */
+export function untrackedUses(library: ElementLibrary): string[] {
+  const out = new Set<string>();
+  for (const element of library.byId.values()) {
+    for (const usage of element.sheets.flatMap((sheet) => [sheet.usage, ...sheet.descriptions.map((tier) => tier.usage)])) {
+      if (usage === undefined || !/\b(?:rests?|dawn|day)\b/i.test(usage)) continue;
+      const filled = usage.replace(/\{\{[^}]*\}\}/g, "1");
+      if (parseUsageText(filled) === null) out.add(`${element.identity.id} | ${usage}`);
     }
   }
   return [...out];

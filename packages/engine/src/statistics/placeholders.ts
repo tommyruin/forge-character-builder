@@ -9,12 +9,15 @@
 
 const PLACEHOLDER = /\{\{([^}]+)\}\}/g;
 
+/** "DC{{ki:dc}}", as much of the content writes it: a label and its number are two words. */
+const DC_TOUCHING_ITS_NUMBER = /\bDC(?=\{\{)/g;
+
 export function fillPlaceholders(
   text: string,
   values: Readonly<Record<string, number>>,
   inline?: Readonly<Record<string, string>>,
 ): string {
-  return text.replace(PLACEHOLDER, (written, name: string) => {
+  return text.replace(DC_TOUCHING_ITS_NUMBER, "DC ").replace(PLACEHOLDER, (written, name: string) => {
     const key = name.trim();
     const value = values[key];
     if (typeof value === "number" && Number.isFinite(value)) return `${value}`;

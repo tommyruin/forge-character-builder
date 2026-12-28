@@ -84,6 +84,72 @@
       "file": "items/magic/items-wondrous.xml",
       "from": "worship of Takhisis (Tiamat's name on Krynn),",
       "to": "worship of Tiamat,"
+    },
+    "barbarian-indomitable-might-in-place": {
+      "file": "classes/class-barbarian.xml",
+      "from": "you can use {{strength:score}} place of the total",
+      "to": "you can use {{strength:score}} in place of the total",
+      "why": "a word is missing on the sheet text of Indomitable Might"
+    },
+    "bard-instrument-spelling": {
+      "file": "classes/class-bard.xml",
+      "from": "any other musical intrument",
+      "to": "any other musical instrument",
+      "why": "misspelt in the bard's starting equipment"
+    },
+    "confusion-if-it-succeeds": {
+      "file": "spells.xml",
+      "from": "It it succeeds, this effect ends",
+      "to": "If it succeeds, this effect ends",
+      "why": "misspelt in Confusion"
+    },
+    "fire-storm-article": {
+      "file": "spells.xml",
+      "from": "Each creature in the area must make  Dexterity saving throw.",
+      "to": "Each creature in the area must make a Dexterity saving throw.",
+      "why": "a word is missing in Fire Storm"
+    },
+    "poisoners-snake-spelling": {
+      "file": "items/magic/items-poison.xml",
+      "from": "giant poisonou snake",
+      "to": "giant poisonous snake",
+      "why": "misspelt in Serpent Venom"
+    },
+    "stirge-sentence-space": {
+      "file": "companions.xml",
+      "from": "due to blood loss.The stirge",
+      "to": "due to blood loss. The stirge",
+      "why": "two sentences ran together in the stirge's Blood Drain"
+    },
+    "tools-intelligence-spelling": {
+      "file": "items/items-tools.xml",
+      "from": "the lntelligence (Investigation) check",
+      "to": "the Intelligence (Investigation) check",
+      "why": "the word begins with a small L in the corpus"
+    },
+    "tools-knowledge-spelling": {
+      "file": "items/items-tools.xml",
+      "from": "your knowL edge can aid you",
+      "to": "your knowledge can aid you",
+      "why": "the word is broken in two in the corpus"
+    }
+  },
+  "spellRolls": {
+    "ID_PHB_SPELL_DELAYED_BLAST_FIREBALL": {
+      "save": "Dexterity",
+      "half": true,
+      "damage": "12d6",
+      "type": "fire",
+      "perSlotLevel": "1d6",
+      "why": "the text states the base damage apart from the save that takes it"
+    },
+    "ID_PHB_SPELL_WALL_OF_ICE": {
+      "save": "Dexterity",
+      "half": true,
+      "damage": "10d6",
+      "type": "cold",
+      "perSlotLevel": "2d6",
+      "why": "the text gives two saves with two damages; this is the one made when the wall appears"
     }
   },
   "toleratedEmptySelects": {

@@ -28,7 +28,7 @@ import { attackRollFromText, parseDamageText } from "../attacks/attacks.js";
 import type { CharacterState } from "../character/state.js";
 import { elementById, type ElementLibrary } from "../content/library.js";
 import type { InventoryDto } from "../inventory/inventory.js";
-import { parseSpellSave, type MagicAttackSpellOptionDto } from "../magic/reconcile.js";
+import { spellRollRows, type MagicAttackSpellOptionDto } from "../magic/reconcile.js";
 import { AT_WILL_USAGE } from "../magic/feature-casters.js";
 import type { Progression } from "../progression/progression.js";
 import { PLAY_CONDITIONS, exhaustionD20Penalty } from "./conditions.js";
@@ -309,6 +309,7 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
       const selfEffects: PlayEffect[] = [];
       const element = input.library.byId.get(spell.id);
       const upcast = parseSpellUpcast(element?.descriptionXml);
+      const declaredScaling = setterOf(input.library, spell.id, "spell slot scaling");
       const option = input.spellOptions.find(
         (candidate) => candidate.spellId === spell.id && candidate.casterName === caster.name,
       );
@@ -321,15 +322,15 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
           option.beamCount,
         );
         const optionSpec = attackSpec(`${id}:roll`, label, roll.toHit === null ? "damage" : "spell-attack", roll, []);
-        if (optionSpec.save !== null) {
-          const save = parseSpellSave(element?.descriptionXml, input.state.level, element?.supports ?? []);
+        if (optionSpec.save !== null && element !== undefined) {
+          const { save } = spellRollRows(element, input.state.level, spell.level);
           if (save?.halfOnSuccess === true) optionSpec.save = { ...optionSpec.save, halfOnSuccess: true };
         }
         rolls.push(optionSpec);
         if (roll.text !== "") mapped = false;
-        // What a higher slot adds is applied when it is read; otherwise the
+        // What a higher slot adds is applied when it is known; otherwise the
         // spell's own note about it stays on the row.
-        if (upcast.dice === "" && upcast.count === 0 && option.warning) notes.push(option.warning);
+        if (declaredScaling === undefined && upcast.dice === "" && upcast.count === 0 && option.warning) notes.push(option.warning);
       }
       // Healing: stated by a setter on a spell made in the builder, read from the
       // description of a book spell.
@@ -423,7 +424,7 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
             .map((slot) => ({ pool: slot.pool, level: slot.level }));
       if (spell.usage && spell.usage !== AT_WILL_USAGE && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
       if (spell.usageNote) notes.push(spell.usageNote);
-      const scaling = setterOf(input.library, spell.id, "spell slot scaling") ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
+      const scaling = declaredScaling ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
       const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null || atWill;
       out.push({
         id,

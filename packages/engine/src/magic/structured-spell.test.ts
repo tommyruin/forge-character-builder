@@ -5,11 +5,12 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import type { ElementLibrary } from "../content/library.js";
+import { createEmptyLibrary, replaceLibraryFiles, type ElementLibrary } from "../content/library.js";
 import type { ParsedElement } from "../content/parser.js";
 import { parseSpellAttack, parseSpellSave } from "./reconcile.js";
 import { structuredSpellMechanics } from "./structured-spell.js";
 import { sharedLibrary } from "../testing/character-factory.js";
+import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
 
 type Setter = { name: string; value: string; attrs?: Record<string, string> };
 const spell = (...setters: Setter[]): Pick<ParsedElement, "setters"> => ({ setters });
@@ -183,11 +184,51 @@ describe("a structured spell restates a book spell", () => {
   });
 });
 
-describe("book spells are untouched", () => {
-  it("no bundled spell declares a structured roll, so every one keeps its prose reading", () => {
-    const spells = library.byType.get("Spell") ?? [];
-    expect(spells.length).toBeGreaterThan(300);
-    const declaring = spells.filter((element) => structuredSpellMechanics(element, 5, 1) !== null);
-    expect(declaring.map((element) => element.identity.id)).toEqual([]);
+describe("book spells that state their roll", () => {
+  // Their text cannot be read: two saves with two damages, or a base damage
+  // stated apart from its save (`spellRolls` in the reviewed maps).
+  const STATED = {
+    ID_PHB_SPELL_DELAYED_BLAST_FIREBALL: "Dexterity 12d6 fire",
+    ID_PHB_SPELL_WALL_OF_ICE: "Dexterity 10d6 cold",
+    ID_WOTC_PHB24_SPELL_DELAYED_BLAST_FIREBALL: "Dexterity 12d6 Fire",
+    ID_WOTC_PHB24_SPELL_WALL_OF_ICE: "Dexterity 10d6 Cold",
+  };
+  const statedIn = (from: ElementLibrary): Record<string, string> => Object.fromEntries(
+    from.byType.get("Spell")!.flatMap((element) => {
+      const save = structuredSpellMechanics(element, 5, 7)?.save;
+      return save ? [[element.identity.id, `${save.ability} ${save.damage}${save.halfOnSuccess ? "" : ", no half"}`]] : [];
+    }),
+  );
+
+  it("are these four, before and after the books are imported", async () => {
+    expect(statedIn(await shippedLibrary())).toEqual(STATED);
+    expect(statedIn(await importedLibrary())).toEqual(STATED);
+    // The repository's own files state none.
+    expect(statedIn(library)).toEqual({});
+  }, 60_000);
+});
+
+describe("an imported book that restates a spell", () => {
+  const TEXT = "A creature in the wall makes a Dexterity saving throw or takes 10d6 cold damage.";
+  const printing = (text: string, ...setters: Setter[]): string =>
+    `<elements><element name="Ice Fence" type="Spell" source="A Book" id="ID_TEST_SPELL_ICE_FENCE">
+      <description><p>${text}</p></description>
+      <setters><set name="level">6</set>${setters.map(({ name, value }) => `<set name="${name}">${value}</set>`).join("")}</setters>
+    </element></elements>`;
+  const STATED = [set("spell roll", "saving throw"), set("spell save", "Dexterity"), set("spell damage", "10d6")];
+  const damageAfter = (imported: string): string | undefined => {
+    const both = createEmptyLibrary();
+    replaceLibraryFiles(both, [["core/a.xml", printing(TEXT, ...STATED)], ["imports/book/a.xml", imported]]);
+    const element = both.byId.get("ID_TEST_SPELL_ICE_FENCE")!;
+    return structuredSpellMechanics(element, 1, 6)?.save?.damage;
+  };
+
+  it("keeps the stated roll when its text gives the same numbers", () => {
+    expect(damageAfter(printing(`${TEXT} It lasts.`))).toBe("10d6");
+  });
+
+  it("keeps nothing when its text gives others, or when it states its own", () => {
+    expect(damageAfter(printing(TEXT.replace("10d6", "12d6")))).toBeUndefined();
+    expect(damageAfter(printing(TEXT, set("spell roll", "saving throw"), set("spell save", "Dexterity"), set("spell damage", "3d6")))).toBe("3d6");
   });
 });

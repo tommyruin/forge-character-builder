@@ -1,8 +1,9 @@
 /**
  * Slips in the public elements repository, read as what they mean. Each is an
  * id or a tag that nothing carries, written where the rule around it is plainly
- * about the one beside it here. Left alone, the rule does nothing and says so
- * to nobody: a feature is not given, a choice is short of an option.
+ * about the one beside it here, or a count that cannot be filled in. Left alone,
+ * the rule does nothing and says so to nobody: a feature is not given, a choice
+ * is short of an option, a use is not tracked.
  *
  * Every entry is reviewed by hand. The stored file keeps its own text; only the
  * reading of it changes. An entry can go once the repository has put its file
@@ -28,10 +29,11 @@ const MEANT: Readonly<Record<string, string>> = {
   // The invocation keeps its odd capitals: saved characters hold the id.
   ID_WOTC_PHB_CLASS_FEATURE_ELDRITCH_INVOCATION_ELDRITCH_SPEAR: "ID_WOTC_PHB_CLASS_FEATURE_ELDRITCH_INVOCATION_Eldritch_Spear",
   "Gaming sSet": "Gaming Set",
+  'usage="wisdom:modifier}}/Long Rest"': 'usage="{{wisdom:modifier}}/Long Rest"',
 };
 
 /** Each slip as a whole word, so a longer id that begins like one is left alone. */
-const SLIPS = new RegExp(`\\b(?:${Object.keys(MEANT).join("|")})\\b`, "g");
+const SLIPS = new RegExp(`(?<!\\w)(?:${Object.keys(MEANT).join("|")})(?!\\w)`, "g");
 
 /**
  * How to read the files of one library. An id that one of them does define is

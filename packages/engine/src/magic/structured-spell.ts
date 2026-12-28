@@ -19,10 +19,12 @@
  *  - `spell healing`: dice the spell restores; carried for the spell's text and
  *    cards, never an attack row.
  *
- * A spell without `spell roll` is read from its prose exactly as before.
+ * The built-in files also state the roll of the few book spells whose text
+ * cannot be read (`spellRolls` in the reviewed maps). A spell without
+ * `spell roll` is read from its prose.
  */
 
-import type { ParsedElement } from "../content/parser.js";
+import type { ParsedElement, Setter } from "../content/parser.js";
 import type { SpellAttackParse, SpellSaveParse } from "./reconcile.js";
 
 export const SPELL_ROLL_SETTER = "spell roll";
@@ -51,6 +53,36 @@ const text = (element: Pick<ParsedElement, "setters">, name: string): string | u
 /** Whether a spell declares its own roll. */
 export function isStructuredSpell(element: Pick<ParsedElement, "setters">): boolean {
   return text(element, SPELL_ROLL_SETTER) !== undefined;
+}
+
+const ROLL_SETTERS: ReadonlySet<string> = new Set([
+  SPELL_ROLL_SETTER,
+  "spell save",
+  "spell save success",
+  "spell damage",
+  "spell cantrip scaling",
+  "spell slot scaling",
+  "spell modifier",
+  "spell healing",
+]);
+/** The setters whose value is a word or number the spell's own text also gives. */
+const QUOTED_SETTERS: ReadonlySet<string> = new Set(["spell save", "spell damage", "spell slot scaling"]);
+
+/**
+ * The stated roll another printing of the same spell keeps, or none. An
+ * imported book restates a built-in spell in prose alone, which must not lose
+ * the roll the built-in copy states for it. A printing that states its own roll,
+ * or whose text gives other numbers, is a different spell and keeps nothing.
+ */
+export function inheritedSpellRoll(from: ParsedElement, to: ParsedElement): Setter[] {
+  if (from.identity.type !== "Spell" || to.identity.type !== "Spell") return [];
+  if (!isStructuredSpell(from) || isStructuredSpell(to)) return [];
+  const stated = from.setters.filter((setter) => ROLL_SETTERS.has(setter.name));
+  const prose = (to.descriptionXml ?? "").replace(/<[^>]+>/g, " ").toLowerCase();
+  const agrees = stated.every(
+    (setter) => !QUOTED_SETTERS.has(setter.name) || prose.includes(setter.value.trim().toLowerCase()),
+  );
+  return agrees ? stated.map((setter) => ({ ...setter })) : [];
 }
 
 function damageTerms(element: Pick<ParsedElement, "setters">, characterLevel: number): DamageTerm[] {

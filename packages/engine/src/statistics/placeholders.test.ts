@@ -12,6 +12,10 @@ describe("the {{…}} placeholders in content text", () => {
     expect(fillPlaceholders("{{Ancestry:Type}} damage", VALUES, { "ancestry:type": "cold" })).toBe("cold damage");
   });
 
+  it("keep a DC and its number apart", () => {
+    expect(fillPlaceholders("a DC{{proficiency}} or DC {{proficiency}} save, 1d{{proficiency}}", VALUES)).toBe("a DC 3 or DC 3 save, 1d3");
+  });
+
   it("stay as written when they name nothing, and leave a usage line unsaid", () => {
     expect(fillPlaceholders("{{tide:count}}/Long Rest", VALUES)).toBe("{{tide:count}}/Long Rest");
     expect(filledUsage("{{tide:count}}/Long Rest", VALUES)).toBeNull();

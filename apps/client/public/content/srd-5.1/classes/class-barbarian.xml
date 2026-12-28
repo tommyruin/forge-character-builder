@@ -316,7 +316,7 @@
 			<p>Beginning at 18th level, if your total for a Strength check is less than your Strength score, you can use that score in place of the total.</p>
 		</description>
 		<sheet>
-			<description>If your total for a Strength check is less than {{strength:score}}, you can use {{strength:score}} place of the total.</description>
+			<description>If your total for a Strength check is less than {{strength:score}}, you can use {{strength:score}} in place of the total.</description>
 		</sheet>
 	</element>
 	<element name="Primal Champion" type="Class Feature" source="Player’s Handbook" id="ID_WOTC_PHB_CLASS_FEATURE_BARBARIAN_PRIMAL_CHAMPION">

@@ -29,6 +29,22 @@ describe("parseUsageText", () => {
     }
   });
 
+  it("reads the other ways to write a count and a rest", () => {
+    const once = { count: 1, recharge: "shortRest", unit: "uses" };
+    for (const text of ["1/Short or Long Rest", "1/Long or Short Rest", "Recharges after a Short or Long Rest", "Short Rest", "1/Short Rest."]) {
+      expect(parseUsageText(text), text).toEqual(once);
+    }
+    expect(parseUsageText("3/Long Rest.")).toEqual({ count: 3, recharge: "longRest", unit: "uses" });
+    expect(parseUsageText("Long Rest")).toEqual({ count: 1, recharge: "longRest", unit: "uses" });
+    expect(parseUsageText("Recharges after a Long Rest")).toEqual({ count: 1, recharge: "longRest", unit: "uses" });
+  });
+
+  it("reads the part of a line that states a count and a rest", () => {
+    expect(parseUsageText("5 Focus Points — 1/Long Rest")).toEqual({ count: 1, recharge: "longRest", unit: "uses" });
+    expect(parseUsageText("1/Turn — 3/Long Rest")).toEqual({ count: 3, recharge: "longRest", unit: "uses" });
+    for (const text of ["Focus Point — 1/Turn", "1/Turn — Psionic Energy Die", "—"]) expect(parseUsageText(text), text).toBeNull();
+  });
+
   it("reads back what the form writes", () => {
     expect(parseUsageText("2 (no recharge)")).toEqual({ count: 2, recharge: "never", unit: "uses" });
     expect(parseUsageText("2 (recharges on a dice roll)")).toEqual({ count: 2, recharge: "diceRoll", unit: "uses" });
@@ -40,7 +56,7 @@ describe("parseUsageText", () => {
   });
 
   it("leaves a line it does not understand untracked", () => {
-    for (const text of ["Channel Divinity", "1/Turn", "1/Round", "Ki", "Unlimited", "Recharges after a Short or Long Rest", "{{unfilled}}/Long Rest", "0/Long Rest", "", "Action"]) {
+    for (const text of ["Channel Divinity", "1/Turn", "1/Round", "Ki", "Unlimited", "1/1d4 Long Rests", "Recharge 5–6", "Bonus Action", "{{unfilled}}/Long Rest", "0/Long Rest", "", "Action"]) {
       expect(parseUsageText(text)).toBeNull();
     }
     expect(parseUsageText(undefined)).toBeNull();

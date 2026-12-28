@@ -619,6 +619,7 @@ async function draftMap(corpus, inventory) {
     renames,
     edits: existing?.edits ?? {},
     packExtras: existing?.packExtras ?? {},
+    spellRolls: existing?.spellRolls ?? {},
     toleratedEmptySelects: existing?.toleratedEmptySelects ?? {},
     unmappedChapters: {
       ...edition.unmappedChapters,
@@ -719,6 +720,36 @@ function injectPackExtras(source, extras) {
   return `${source.slice(0, close).trimEnd()}\n${renderPackExtras(extras)}\n\t${source.slice(close)}`;
 }
 
+/**
+ * The setters one reviewed spellRolls entry becomes. A few spells word their
+ * roll so that it cannot be read from the text (two saves with two damages, a
+ * base damage stated apart from its save); the map states it for them in the
+ * setters a spell made in the builder uses.
+ */
+function spellRollSetters(roll) {
+  return [
+    ["spell roll", "saving throw"],
+    ["spell save", roll.save],
+    ...(roll.half ? [["spell save success", "half"]] : []),
+    ["spell damage", roll.damage, ` type="${escapeXml(roll.type)}"`],
+    ...(roll.perSlotLevel ? [["spell slot scaling", roll.perSlotLevel]] : []),
+  ].map(([name, value, attributes = ""]) => `\t<set name="${name}"${attributes}>${escapeXml(value)}</set>`);
+}
+
+function injectSpellRoll(source, roll) {
+  const close = source.indexOf("</setters>");
+  if (close === -1) return source;
+  const indent = /[ \t]*$/.exec(source.slice(0, close))[0];
+  return `${source.slice(0, close - indent.length)}${spellRollSetters(roll).map((line) => `${indent}${line}\n`).join("")}${indent}${source.slice(close)}`;
+}
+
+/** What a spellRolls entry claims and the spell's own text does not say. */
+function unstatedInSpell(source, roll) {
+  const text = source.slice(source.indexOf("<description>")).replace(/<[^>]+>/g, " ").toLowerCase();
+  return [roll.save, roll.damage, roll.type, roll.perSlotLevel, ...(roll.half ? ["half as much damage"] : [])]
+    .filter((claim) => claim && !text.includes(claim.toLowerCase()));
+}
+
 const relativeSrd = (path) => path.slice(ROOT.length + 1);
 
 let shippedCache;
@@ -770,7 +801,7 @@ async function buildOutputs(corpus, map) {
   );
   const byId = new Map(elements.map((element) => [element.id, element]));
   const retained = new Set();
-  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], deadSettings: [], deadReferences: [], emptySelects: [], denylist: [], packExtras: [], trimmed: 0 };
+  const report = { droppedNamed: [], droppedOwned: [], tierAWouldDrop: [], unresolvedGrants: [], deadSettings: [], deadReferences: [], emptySelects: [], denylist: [], packExtras: [], spellRolls: [], trimmed: 0 };
 
   // Roots: named-type elements the map keeps. Everything else is kept only
   // when a retained element owns it — by grant id, or by a select whose
@@ -872,6 +903,12 @@ async function buildOutputs(corpus, map) {
       }
       const packExtras = node.kind === "element" ? map.packExtras?.[node.id] : undefined;
       if (packExtras) source = injectPackExtras(source, packExtras);
+      const spellRoll = node.kind === "element" ? map.spellRolls?.[node.id] : undefined;
+      if (spellRoll) {
+        const unstated = unstatedInSpell(source, spellRoll);
+        if (unstated.length > 0) report.spellRolls.push(`spellRolls ${node.id}: its text does not say ${unstated.join(", ")}`);
+        source = injectSpellRoll(source, spellRoll);
+      }
       text += `${node.leading}${source}`;
     }
     text = applyEdits(applyRenames(text, map.renames), map.edits, path);
@@ -918,6 +955,9 @@ async function buildOutputs(corpus, map) {
         }
       }
     }
+  }
+  for (const spellId of Object.keys(map.spellRolls ?? {})) {
+    if (byId.get(spellId)?.type !== "Spell" || !retained.has(spellId)) report.spellRolls.push(`spellRolls ${spellId}: the spell is not retained`);
   }
   const retainedElements = elements.filter((element) => retained.has(element.id));
   for (const element of retainedElements) {
@@ -1038,6 +1078,10 @@ function printReport(report, retained) {
     console.log(`PACK EXTRAS ISSUES: ${report.packExtras.length}`);
     report.packExtras.forEach((line) => console.log(`  ${line}`));
   }
+  if (report.spellRolls.length) {
+    console.log(`SPELL ROLL ISSUES: ${report.spellRolls.length}`);
+    report.spellRolls.forEach((line) => console.log(`  ${line}`));
+  }
   if (args.has("--verbose")) {
     report.droppedNamed.forEach((line) => console.log(`  dropped: ${line}`));
     report.droppedOwned.forEach((line) => console.log(`  dropped(owned): ${line}`));
@@ -1061,7 +1105,7 @@ async function run(key) {
   const { outputs, report, retained } = await buildOutputs(corpus, map);
   console.log(`== ${edition.title} ==`);
   printReport(report, retained);
-  const failures = report.unresolvedGrants.length + report.deadSettings.length + report.deadReferences.length + report.emptySelects.length + report.denylist.length + report.packExtras.length;
+  const failures = report.unresolvedGrants.length + report.deadSettings.length + report.deadReferences.length + report.emptySelects.length + report.denylist.length + report.packExtras.length + report.spellRolls.length;
   let ok = failures === 0;
   if (command === "build") {
     for (const [name] of await existingOutputs()) if (!outputs.has(name)) await unlink(join(OUTPUT_DIR, name));

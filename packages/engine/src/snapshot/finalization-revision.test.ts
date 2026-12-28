@@ -28,7 +28,7 @@ describe("finalization revision tripwire", () => {
   it("pins the finalized-library digest to the snapshot parser version", async () => {
     const digest = await contentLibraryDigest(serializeContentLibrary(library));
     expect(`${PARSER_VERSION}:${digest}`).toBe(
-      "14:67cacbef9d724bb2ad0c883b762b57fe343a1c051c774271d107c891cdf02579",
+      "14:bed10aad0b0ade61ac76f99d97324809c00e128474e1c7d7d7f57fd0d93ede87",
     );
   });
 });

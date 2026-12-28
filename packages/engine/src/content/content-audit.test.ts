@@ -23,6 +23,8 @@ import {
   settingsNamingNothing,
   unreadableRequirements,
   unreadContent,
+  unreadSpellRolls,
+  untrackedUses,
 } from "../testing/content-audit.js";
 import { importedLibrary, shippedLibrary } from "../testing/player-library.js";
 import type { ElementLibrary } from "./library.js";
@@ -144,6 +146,95 @@ const REQUIREMENTS_ON_NOTHING: Reviewed = {
   "the class cannot be a second class: its multiclass part is commented out": ["ID_WOTC_UA20170313_MULTICLASS_MYSTIC"],
 };
 
+const onASave = (...ids: readonly string[]): string[] => ids.map((id) => `${id} | damage on a save`);
+const bothEditions = (...names: readonly string[]): string[] =>
+  names.flatMap((name) => [`ID_PHB_SPELL_${name}`, `ID_WOTC_PHB24_SPELL_${name}`]);
+const mystic = (...names: readonly string[]): string[] => names.map((name) => `ID_WOTC_UA20170313_SPELL_MYSTIC_${name}`);
+
+const BUNDLED_SPELL_ROLLS: Reviewed = {
+  "several saves, each with an effect of its own": onASave(
+    "ID_PHB_SPELL_EARTHQUAKE",
+    ...bothEditions("PRISMATIC_SPRAY", "PRISMATIC_WALL", "STORM_OF_VENGEANCE", "SYMBOL"),
+  ),
+  "the damage does not come from failing the save": onASave(
+    ...bothEditions("BESTOW_CURSE", "DREAM", "ENLARGE_REDUCE", "GEAS", "HEAT_METAL", "WEB"),
+    "ID_PHB_SPELL_FEEBLEMIND",
+    "ID_WOTC_PHB24_SPELL_EARTHQUAKE",
+    "ID_WOTC_PHB24_SPELL_ENSNARING_STRIKE",
+    "ID_WOTC_PHB24_SPELL_PHANTASMAL_FORCE",
+    "ID_WOTC_PHB24_SPELL_RAY_OF_ENFEEBLEMENT",
+    "ID_WOTC_PHB24_SPELL_SEARING_SMITE",
+  ),
+  "the caster takes the damage": onASave(...bothEditions("CONTACT_OTHER_PLANE")),
+  "the dice depend on the size of each object": ["ID_WOTC_PHB24_SPELL_ANIMATE_OBJECTS | a higher slot"],
+};
+
+/** What a spell's text rolls and the builder does not offer. */
+const UNREAD_SPELL_ROLLS: ReadonlyArray<Reviewed> = [
+  BUNDLED_SPELL_ROLLS,
+  {
+    ...BUNDLED_SPELL_ROLLS,
+    "extra damage on a hit or a wound the caster causes another way": onASave(
+      ...bothEditions("BLINDING_SMITE", "HAIL_OF_THORNS", "STAGGERING_SMITE", "THUNDEROUS_SMITE", "WRATHFUL_SMITE"),
+      "ID_PHB_SPELL_SEARING_SMITE",
+      "ID_POTA_SPELL_ELEMENTALBANE",
+      "ID_WOTC_PHB24_SPELL_BANISHING_SMITE",
+      "ID_WOTC_PHB24_SPELL_FOUNT_OF_MOONLIGHT",
+      "ID_XGTE_SPELL_ELEMENTAL_BANE",
+      "ID_XGTE_SPELL_TENSERS_TRANSFORMATION",
+      ...mystic("BRUTE_FORCE", "INTELLECT_FORTRESS", "PSIONIC_WEAPON"),
+    ),
+    "several saves, each with an effect of its own, in the repository's books": onASave(
+      "ID_POTA_SPELL_TRANSMUTEROCK",
+      "ID_POTA_SPELL_WHIRLWIND",
+      "ID_WOTC_EGTW_SPELL_REALITY_BREAK",
+      "ID_WOTC_UA20150803_SPELL_HAYWIRE",
+      "ID_WOTC_UA20220718_SPELL_SPRAY_OF_CARDS",
+      "ID_XGTE_SPELL_ILLUSORY_DRAGON",
+      "ID_XGTE_SPELL_TRANSMUTE_ROCK",
+      "ID_XGTE_SPELL_WHIRLWIND",
+      ...mystic(
+        "CORROSIVE_METABOLISM", "CROWN_OF_DESPAIR", "CROWN_OF_DISGUST", "CROWN_OF_RAGE", "MASTERY_OF_FORCE",
+        "MASTERY_OF_ICE", "MASTERY_OF_LIGHT_AND_DARKNESS", "MASTERY_OF_WATER", "MASTERY_OF_WEATHER",
+        "MASTERY_OF_WOOD_AND_EARTH", "PSYCHIC_DISRUPTION", "PSYCHIC_INQUISITION",
+      ),
+    ),
+    "the damage comes later, or from something else the spell does": onASave(
+      "ID_PHB_SPELL_ENSNARING_STRIKE",
+      "ID_PHB_SPELL_PHANTASMAL_FORCE",
+      "ID_POTA_SPELL_BONESOFTHEEARTH",
+      "ID_WOTC_EGTW_SPELL_RAVENOUS_VOID",
+      "ID_WOTC_TCOE_SPELL_TASHAS_CAUSTIC_BREW",
+      "ID_WOTC_UA20191125_SPELL_ID_INSINUATION",
+      "ID_WOTC_UA20200326_SPELL_ACID_STREAM",
+      "ID_XGTE_SPELL_BONES_OF_THE_EARTH",
+    ),
+    "the half belongs to a later save, or to what the caster regains": [
+      "ID_POTA_SPELL_MAXIMILIANSEARTHENGRASP | half on a success",
+      "ID_XGTE_SPELL_ENERVATION | half on a success",
+      "ID_XGTE_SPELL_MAXIMILIANS_EARTHEN_GRASP | half on a success",
+    ],
+    "healing bought with points, one die for each": ["ID_WOTC_UA20170313_SPELL_MYSTIC_PSIONIC_RESTORATION | healing"],
+  },
+];
+
+const UNTRACKED_USES: ReadonlyArray<Reviewed> = [
+  {},
+  {
+    "comes back after a rolled number of rests, which no tracker counts": [
+      "ID_WOTC_TCOE_ARCHETYPE_FEATURE_THE_GENIE_LIMITED_WISH | 1/1d4 Long Rests",
+      "ID_WOTC_UA20200512_ARCHETYPE_FEATURE_GENIE_LIMITED_WISH | 1/1d4 Long Rests",
+      "ID_WOTC_UA20220308_FEAT_DIVINE_COMMUNICATIONS_CHARISMA | 1/1d4 Long Rests",
+      "ID_WOTC_UA20220308_FEAT_DIVINE_COMMUNICATIONS_INTELLIGENCE | 1/1d4 Long Rests",
+      "ID_WOTC_UA20220308_FEAT_DIVINE_COMMUNICATIONS_WISDOM | 1/1d4 Long Rests",
+      "ID_WOTC_VRGTR_ARCHETYPE_FEATURE_WARLOCK_UNDEAD_NECROTIC_HUSK | 1/1d4 Long Rests",
+    ],
+    "a creature's action, which is printed and not tracked": [
+      "ID_WOTC_MCV1_COMPANION_ACTION_PUPPETEER_PARASITE_SUGGESTION | Bonus Action, 1/Day",
+    ],
+  },
+];
+
 /** Only an option from another book opens this choice, and the import that brings the book tags the languages for it. */
 const OPENED_BY_AN_IMPORT = "Language | Custom Race Language | ";
 
@@ -180,6 +271,14 @@ describe.each(LIBRARIES.map(([name, load], index) => ({ name, load, index })))("
     const library = await load();
     expect(unexpected(booksWithoutACode(library), BOOKS_WITHOUT_A_CODE[index]!)).toEqual(NOTHING_UNEXPECTED);
     expect(mistakenEditions(library)).toEqual([]);
+  });
+
+  it("every spell offers the dice its text gives", async () => {
+    expect(unexpected(unreadSpellRolls(await load()), UNREAD_SPELL_ROLLS[index]!)).toEqual(NOTHING_UNEXPECTED);
+  });
+
+  it("every use that a rest gives back is tracked", async () => {
+    expect(unexpected(untrackedUses(await load()), UNTRACKED_USES[index]!)).toEqual(NOTHING_UNEXPECTED);
   });
 });
 

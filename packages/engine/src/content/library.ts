@@ -20,6 +20,7 @@ import { slipCorrector } from "./corrections.js";
 import { generateItemProxies } from "./proxies.js";
 import { normalizeSourceName } from "./sourceIdentity.js";
 import { reapplyCharacterPacks } from "./character-packs.js";
+import { inheritedSpellRoll } from "../magic/structured-spell.js";
 
 /** Engine-baked grant appended to every class element. */
 export const GRANT_MULTICLASSING_PREREQUISITE = "ID_INTERNAL_GRANTS_MULTICLASSING_PREREQUISITE";
@@ -593,6 +594,7 @@ export function replaceLibraryFiles(
       ) {
         element.extras = clonePackExtras(previous.extras);
       }
+      if (previous !== undefined) element.setters.push(...inheritedSpellRoll(previous, element));
       // An uploaded book's Source element replaces the bundled core stub: mark
       // it so the Source panel can badge it and warn that disabling it also
       // hides the bundled copy. Chained overrides keep the mark.

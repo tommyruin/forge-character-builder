@@ -27,7 +27,8 @@ this directory decides which of those elements the document covers.
   `curated`, `excluded` (each with a reason), the `renames` table (the
   seventeen spells and seven magic items the document lists without their
   original proper nouns), the prose `edits` (setting names the document prints
-  without), and the inventory rows nothing implements (`unmatchedInventory`).
+  without, and slips of the pen in the corpus), the save and damage of spells
+  whose text the engine cannot read (`spellRolls`), and the inventory rows nothing implements (`unmatchedInventory`).
 - `ip-denylist.json` — names the document does not carry. Setting names the
   document itself uses (Forgotten Realms, Faerûn, Strahd in Divine Sense, the
   Deck of Many Things cards) are deliberately absent.
@@ -47,6 +48,8 @@ this directory decides which of those elements the document covers.
 - `ranger-favored-terrains.xml` is authored: the eight favored-terrain options
   the ranger's Natural Explorer feature selects from, under the identifiers
   saved characters carry.
+- A word misspelt or left out in the corpus is put right (`edits`), and the
+  spells under `spellRolls` gain settings that state their save and damage.
 - Nothing else changes: ids, file names, mechanics and the document's own text
   are untouched, so uploading the handbook restores every dropped or trimmed
   element in place.
