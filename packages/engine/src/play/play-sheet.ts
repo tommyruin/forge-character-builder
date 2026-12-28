@@ -344,12 +344,10 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
         : proseHealing === null
           ? null
           : [{ dice: proseHealing.dice, bonus: proseHealing.flat, type: "healing" }];
-      let healingScaling: string | undefined;
       if (healingTerms !== null) {
         const addsModifier = declaredTerms !== null
           ? setterOf(input.library, spell.id, "spell modifier") === "true"
           : proseHealing?.addsModifier === true;
-        if (proseHealing !== null && proseHealing.perSlotLevel !== "") healingScaling = proseHealing.perSlotLevel;
         const ability = ABILITIES.find((entry) => entry.name.toLowerCase() === caster.ability.toLowerCase());
         const modifier = addsModifier && ability !== undefined ? modifierOf(input, ability.key) : 0;
         rolls.push({
@@ -424,7 +422,8 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
             .map((slot) => ({ pool: slot.pool, level: slot.level }));
       if (spell.usage && spell.usage !== AT_WILL_USAGE && freeCasts === null) notes.push(`Also castable without a slot: ${spell.usage}.`);
       if (spell.usageNote) notes.push(spell.usageNote);
-      const scaling = declaredScaling ?? healingScaling ?? (upcast.dice === "" ? undefined : upcast.dice);
+      const perSlotLevel = declaredScaling ?? (proseHealing?.perSlotLevel || upcast.dice);
+      const slotLevelStep = proseHealing?.perSlotLevel ? proseHealing.slotLevelStep : upcast.slotLevelStep;
       const castable = usable.length > 0 || pointLevels.length > 0 || freeCasts !== null || atWill;
       out.push({
         id,
@@ -445,7 +444,8 @@ function spellActions(input: PlaySheetInput, slots: readonly PlaySlotDto[]): Pla
           ...(freeCasts !== null ? { freeCasts } : {}),
           ...(atWill ? { atWill: true } : {}),
           ...(spell.isRitual && spell.level > 0 ? { ritual: true } : {}),
-          ...(scaling !== undefined && castable ? { perSlotLevel: scaling } : {}),
+          ...(perSlotLevel && castable ? { perSlotLevel } : {}),
+          ...(declaredScaling === undefined && slotLevelStep !== undefined && castable ? { slotLevelStep } : {}),
           ...(upcast.count > 0 && castable ? { perSlotCount: upcast.count } : {}),
           ...(rider !== null ? { rider } : {}),
         },

@@ -326,6 +326,27 @@ describe("performing an action", () => {
     expect(slotless.records[0]!.expr).toBe("2d6");
   });
 
+  it.each([
+    [4, "2d6", 4],
+    [5, "2d6+1d6", 6],
+    [6, "2d6+1d6", 6],
+    [7, "2d6+2d6", 8],
+  ] as const)("previews, rolls and logs complete two-level steps at level %i", async (level, expr, total) => {
+    for (const kind of ["damage", "heal"] as const) {
+      const ctx = context(undefined, undefined, fixedRng(2));
+      const slot = { pool: "spell" as const, level };
+      ctx.sheet.slots = [{ ...slot, max: 1, recharge: "long" }];
+      const roll = spec({ id: "pulse", kind, dice: [{ dice: "2d6", bonus: 0, type: kind, contributions: [] }] });
+      const spell = action({
+        id: "spell:pulse", kind: "spell", rolls: [roll],
+        options: { spellLevel: 3, slots: [slot], perSlotLevel: "1d6", slotLevelStep: 2 },
+      });
+      expect(previewDice(spell, roll, { slot }, ctx.store.getSnapshot().state)).toBe(expr);
+      expect((await performAction(spell, { slot }, ctx)).records[0]).toMatchObject({ expr, total });
+      expect(ctx.store.getSnapshot().log[0]).toMatchObject({ expr, total });
+    }
+  });
+
   it("rolls to hit and damage as separate steps, charging ammunition once", async () => {
     const ctx = context(undefined, undefined, fixedRng(20, 5));
     const bow = action({

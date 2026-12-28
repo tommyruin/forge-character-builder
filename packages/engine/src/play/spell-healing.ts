@@ -14,8 +14,9 @@ export interface SpellHealingParse {
   /** A flat amount restored, alone (`70`) or on top of the dice (`4d8 + 15`). */
   flat: number;
   addsModifier: boolean;
-  /** Dice added for each slot level above the spell's own, or empty. */
+  /** Dice added per step above the spell's own level, or empty. */
   perSlotLevel: string;
+  slotLevelStep?: number;
 }
 
 const textOf = (xml: string | undefined): string =>
@@ -75,11 +76,14 @@ function slotScaling(text: string, step: RegExp): SlotScaling | null {
 export const damageSlotScaling = (text: string): SlotScaling | null =>
   slotScaling(text, DAMAGE_STEP) ?? slotScaling(text, DAMAGE_STEP_DICE_FIRST);
 
-/** The dice one slot level adds in all, or empty when the text gives none for each level. */
-function dicePerSlotLevel(scaling: SlotScaling | null): string {
-  if (scaling === null || scaling.every !== 1) return "";
+/** Total dice across damage types, with the step only when it spans several levels. */
+function dicePerStep(scaling: SlotScaling | null): { perSlotLevel: string; slotLevelStep?: number } {
+  if (scaling === null) return { perSlotLevel: "" };
   const [count, size] = scaling.dice.split("d");
-  return `${Number.parseInt(count!, 10) * scaling.types}d${size}`;
+  return {
+    perSlotLevel: `${Number.parseInt(count!, 10) * scaling.types}d${size}`,
+    ...(scaling.every > 1 ? { slotLevelStep: scaling.every } : {}),
+  };
 }
 
 // "regains a number of hit points equal to 1d8 + your spellcasting ability modifier"
@@ -94,12 +98,12 @@ const HEALING_FLAT = /(?:regains?|restores?)\b(?: up to)? (\d+) hit points?\b/i;
 export function parseSpellHealing(descriptionXml: string | undefined): SpellHealingParse | null {
   const text = textOf(descriptionXml);
   if (text === "") return null;
-  const perSlotLevel = dicePerSlotLevel(slotScaling(text, HEALING_STEP));
+  const scaling = dicePerStep(slotScaling(text, HEALING_STEP));
   const dice = HEALING_DICE.exec(text);
-  if (dice !== null) return { dice: dice[1]!.toLowerCase(), flat: 0, addsModifier: dice[2] !== undefined, perSlotLevel };
+  if (dice !== null) return { dice: dice[1]!.toLowerCase(), flat: 0, addsModifier: dice[2] !== undefined, ...scaling };
   const first = HEALING_DICE_FIRST.exec(text);
   if (first !== null) {
-    return { dice: first[1]!.toLowerCase(), flat: Number.parseInt(first[2] ?? "0", 10), addsModifier: false, perSlotLevel };
+    return { dice: first[1]!.toLowerCase(), flat: Number.parseInt(first[2] ?? "0", 10), addsModifier: false, ...scaling };
   }
   // A small flat amount is a rider ("regains 1 hit point at the start of each
   // turn"), not what the spell heals, so only a substantial one is taken.
@@ -151,8 +155,9 @@ export function parseSpellTempHp(descriptionXml: string | undefined): SpellDiceP
 }
 
 export interface SpellUpcastParse {
-  /** Damage dice added for each slot level above the spell's own, or empty. */
+  /** Damage dice added per step above the spell's own level, or empty. */
   dice: string;
+  slotLevelStep?: number;
   /** Extra darts, rays or attacks for each slot level above the spell's own. */
   count: number;
 }
@@ -167,8 +172,10 @@ const UPCAST_COUNT = /creates? (\w+) (?:additional|more) (?:\w+ )?(?:rays?|darts
 export function parseSpellUpcast(descriptionXml: string | undefined): SpellUpcastParse {
   const text = textOf(descriptionXml);
   const count = UPCAST_COUNT.exec(text);
+  const { perSlotLevel, ...step } = dicePerStep(damageSlotScaling(text));
   return {
-    dice: dicePerSlotLevel(damageSlotScaling(text)),
+    dice: perSlotLevel,
+    ...step,
     count: count === null ? 0 : countOf(count[1]!),
   };
 }

@@ -112,8 +112,7 @@ describe("what a higher slot adds", () => {
     expect(parseSpellUpcast(both)).toEqual({ dice: "2d6", count: 0 });
     const everyTwo = "The damage increases by 1d8 for every two slot levels above the 2nd.";
     expect(warning(everyTwo)).toBe("Higher-level slots add 1d8 for every two slot levels above 2nd.");
-    // The Play tab adds dice for each slot level, which this is not; the note stays.
-    expect(parseSpellUpcast(everyTwo)).toEqual({ dice: "", count: 0 });
+    expect(parseSpellUpcast(everyTwo)).toEqual({ dice: "1d8", slotLevelStep: 2, count: 0 });
   });
 });
 

@@ -32,6 +32,12 @@ const PACK = `<elements>${[
   item(TONIC, "Mending Tonic", "Potions", `<set name="use roll">2d4+2</set><set name="use effect">heal</set><set name="use consumes">true</set>`),
   item(DRAUGHT, "Murky Draught", "Potions"),
   item(PEBBLE, "Lucky Pebble", "Adventuring Gear"),
+  ...["damage", "healing"].map((effect) =>
+    `<element name="Test ${effect}" type="Spell" source="Play Pack" id="ID_TEST_${effect.toUpperCase()}">
+      <description><p>${effect === "damage" ? "Make a melee spell attack. On a hit, the target takes 2d6 fire damage." : "One ally regains 2d6 hit points."}</p>
+      <p>The ${effect} increases by 1d6 for every two slot levels above 2nd.</p></description>
+      <setters><set name="level">2</set></setters>
+    </element>`),
 ].join("")}</elements>`;
 
 let library: ElementLibrary;
@@ -242,6 +248,16 @@ describe("play sheet", () => {
       expect(spell.options.slots !== undefined).toBe(levelled);
       if (levelled) expect(spell.options.slots!.length).toBeGreaterThan(0);
     }
+  });
+
+  it.each(["damage", "healing"])("applies two-level %s steps in place of a higher-slot note", (effect) => {
+    const { service, id } = buildWizard4(library, `PlayWizard${counter++}`);
+    const spellId = `ID_TEST_${effect.toUpperCase()}`;
+    service.addGrantedSpell(id, { spellId, caster: "Wizard" });
+    const spell = action(service.getPlaySheet(id), (entry) => entry.elementId === spellId);
+    expect(spell.options).toMatchObject({ spellLevel: 2, perSlotLevel: "1d6", slotLevelStep: 2 });
+    expect(spell.rolls[0]?.kind).toBe(effect === "damage" ? "spell-attack" : "heal");
+    expect(spell.notes).toEqual([]);
   });
 
   it("offers an at-will feature spell with no slot and no count to spend", () => {

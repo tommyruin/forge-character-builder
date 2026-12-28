@@ -151,7 +151,7 @@ function levelsAbove(action: PlayActionSpec, choice: ActionChoice): number {
 /** The dice a spell gains from being cast above its own level. */
 function upcastDice(action: PlayActionSpec, choice: ActionChoice): string {
   const per = action.options.perSlotLevel;
-  return per === undefined ? "" : repeatedDice(per, levelsAbove(action, choice));
+  return per === undefined ? "" : repeatedDice(per, Math.floor(levelsAbove(action, choice) / (action.options.slotLevelStep ?? 1)));
 }
 
 /** Only follow-up rolls inherit a previous cast's level. A fresh slotless cast starts at base. */

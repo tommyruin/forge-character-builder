@@ -121,8 +121,10 @@ export interface PlayActionOptions {
   ritual?: boolean;
   /** The spell's own level: the slot level its printed dice are for. */
   spellLevel?: number;
-  /** Dice added to the first dice term for each slot level above the spell's own. */
+  /** Dice added for each complete step above the spell's own level. */
   perSlotLevel?: string;
+  /** Slot levels per step, omitted for a single level. */
+  slotLevelStep?: number;
   /** The stacks an ammunition weapon can draw from. */
   ammunition?: PlayAmmunitionOption[];
 }

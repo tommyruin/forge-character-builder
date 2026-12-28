@@ -86,9 +86,12 @@ There are currently no public roadmap-unsupported methods. Groups:
   way of casting spends nothing and has no count, so it carries no
   `freeCasts`; the client offers it as its own way with no cost, as it does a
   ritual.
-  A spell that can be cast may also carry `options.perSlotLevel` (dice added
-  per level above its own) and `options.perSlotCount` (attacks, darts or rays
-  added per level above its own, on top of a roll's `count`). A lasting spell
+  A spell that can be cast may carry `options.perSlotLevel`, the damage or
+  healing dice added for each complete step above its own level.
+  `options.slotLevelStep` gives the number of slot levels in a step and is
+  omitted when the step is one level. Play applies the dice in place of the
+  higher-slot note. `options.perSlotCount` adds attacks, darts or rays for
+  each level above the spell's own, on top of a roll's `count`. A lasting spell
   without an attack row may carry `options.rider` (`{dice, type}`), which the
   client adds to the character's attack damage while the spell runs.
   `save.halfOnSuccess` marks a spell attack row's save that still takes half
