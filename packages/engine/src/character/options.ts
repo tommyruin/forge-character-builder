@@ -105,7 +105,7 @@ export function hasOwnControlRegistration(state: CharacterState, library: Elemen
 }
 
 /** Every element id a registered subtree carries, the node's own id first. */
-function registeredSubsubtreeIds(node: RegisteredElement): string[] {
+function registeredSubtreeIds(node: RegisteredElement): string[] {
   const ids: string[] = [];
   const walk = (current: RegisteredElement): void => {
     if (current.id !== "") ids.push(current.id);
@@ -130,7 +130,7 @@ function itemGrantSources(state: CharacterState, library: ElementLibrary): Map<s
     const record = state.items.find((item) => (item.adorners[0] ?? item.itemId) === node.id);
     if (record === undefined) continue;
     const name = elementById(library, node.id)?.identity.name ?? record.name;
-    for (const id of registeredSubsubtreeIds(node)) {
+    for (const id of registeredSubtreeIds(node)) {
       const names = sources.get(id) ?? [];
       if (!names.includes(name)) names.push(name);
       sources.set(id, names);

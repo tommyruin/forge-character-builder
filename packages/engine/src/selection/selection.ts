@@ -250,7 +250,9 @@ function grantPointContext(
     if ((node.type === "Class" || node.type === "Multiclass") && (node.registered ?? "") !== "") {
       classId = node.registered;
       ownerLevel = 0;
-      parent = library.byId.get(classId!);
+      // A second class is an element of its own, which holds only what its
+      // multiclass block gives; the levels of its features are in the class.
+      parent = classElementForMulticlass(library, classId!) ?? library.byId.get(classId!);
     } else if (parent !== undefined) {
       if (node.requiredLevel !== undefined) {
         ownerLevel = Math.max(ownerLevel, node.requiredLevel);

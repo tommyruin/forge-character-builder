@@ -137,6 +137,27 @@ describe("a Fighter 3 / Wizard 5", () => {
   });
 });
 
+it.each([1, 3])("a Barbarian 4 is offered the general feats of the 2024 rules after %i levels of fighter", (fighterLevels) => {
+  const of = (type: string, name: string): string => shipped.byType.get(type)!.find(({ identity }) =>
+    identity.name === name && shipped.ruleset.get(identity.id) === "2024")!.identity.id;
+  const service = freshService(shipped);
+  service.createCharacter(id);
+  service.setAbilities(id, { strength: 15, dexterity: 15, constitution: 15, intelligence: 15, wisdom: 15, charisma: 15 });
+  service.setRulesetMode(id, "2024");
+  select(service, id, "Class", of("Class", "Fighter"));
+  service.setCharacterOption(id, { optionId: ID.OPTION_MULTICLASS, enabled: true });
+  const secondId = of("Multiclass", "Barbarian");
+  for (let level = 1; level <= fighterLevels; level++) service.levelUp(id);
+  service.startMulticlass(id, secondId);
+  for (let level = 2; level <= 4; level++) service.levelUpMode(id, { mode: "multiclass", classId: secondId });
+
+  const [choice] = open(service, "Ability Score Improvement (Barbarian 4)");
+  const offered = selectionOptions(service.getCharacter(id), shipped, choice!).map((option) => option.name);
+  expect(offered).toEqual(expect.arrayContaining(["Ability Score Improvement", "Grappler"]));
+  // The epic boons ask for character level 19.
+  expect(offered.filter((name) => name.startsWith("Boon of"))).toEqual([]);
+});
+
 describe("a saved character with features that have come too early", () => {
   it("opens as it was, and loses them at its next change", () => {
     const before = threeAndFive(earlier, KEEPER, "subclass first");

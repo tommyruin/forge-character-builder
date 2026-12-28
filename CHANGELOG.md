@@ -175,6 +175,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - A multiclass character that lost a class to an earlier rules switch gets it
   back on opening, or is told which class the library does not have.
 - Taking a level back works right after a rules switch.
+- With the 2024 rules, a second class started before character level 4 offers
+  Ability Score Improvement and the other general feats at its level 4.
 - A saved character gains what its features, subclass and feats have come to
   grant when it is opened, such as proficiency with weapons added since. The
   file changes only once the character does.
