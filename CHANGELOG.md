@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-29
+
 ### Added
 
 - Choose Letter or A4 paper for character sheets.
