@@ -36,11 +36,11 @@ import {
   applyRawEdits,
   attrValueRange,
   classElementForMulticlass,
-  cloneTree,
   createRegistrationContext,
   elementAtPath,
   filledWrapperCount,
   grantEligible,
+  levelAt,
   linePrefix,
   nodeByPath,
   orderSumEntries,
@@ -599,11 +599,6 @@ function locateNested(
   return indices.sort((left, right) => left - right);
 }
 
-/** Removes the listed child positions, highest first so the rest keep theirs. */
-function removeIndices<T>(list: T[], indices: number[]): void {
-  for (const index of [...indices].sort((left, right) => right - left)) list.splice(index, 1);
-}
-
 /**
  * Where a level's nested selects — the wrappers it spliced into items, races,
  * backgrounds and feats rather than into its class container — are now. The
@@ -781,9 +776,9 @@ export function mainClassIdOf(state: CharacterState): string | null {
   return null;
 }
 
-/** The class element for a main class id or a multiclass variant id. */
+/** The class owns the hit die. Its generated multiclass variant may have no hd setter. */
 function classElementFor(library: ElementLibrary, classId: string): ParsedElement | undefined {
-  return library.byId.get(classId) ?? classElementForMulticlass(library, classId);
+  return classElementForMulticlass(library, classId) ?? library.byId.get(classId);
 }
 
 /** Removes a contiguous node range including its preceding line break. */
@@ -813,20 +808,6 @@ function multiclassContainerNode(document: Dnd5eDocument, multiclassId: string):
   );
   if (!start) return null;
   return childElements(start, "element").find((node) => getAttr(node, "type") === "Multiclass") ?? null;
-}
-
-/** All element ids and registered wrapper ids in a document subtree. */
-function subtreeSumIds(node: Dnd5eNode): Set<string> {
-  const ids = new Set<string>();
-  const walk = (n: Dnd5eNode): void => {
-    const id = getAttr(n, "id");
-    if (id) ids.add(id);
-    const registered = getAttr(n, "registered");
-    if (registered && registered !== "") ids.add(registered);
-    for (const child of childElements(n, "element")) walk(child);
-  };
-  walk(node);
-  return ids;
 }
 
 export function planSumAppendEdits(document: Dnd5eDocument, entries: Array<{ type: string; id: string }>): RawEdit[] {
@@ -1525,10 +1506,16 @@ export function planStartMulticlassEdits(
   const innerPad = `${pad}\t`;
 
   const levelOpen = `<element type="Level" name="${totalLevel}" id="ID_LEVEL_${totalLevel}" multiclass="true" starting="true" rndhp="${rolls.join(",")}" class="${escapeXml(multiclassId)}">`;
-  const wrapperOpen = `<element type="Multiclass" name="Multiclass (Level ${totalLevel})" requiredLevel="${totalLevel}" checksum="${multiclassWrapperChecksum(totalLevel)}" registered="${escapeXml(multiclassId)}">`;
-  const cascade = renderNodes(application.nodes, innerPad.length + 1);
-  const wrapperText =
-    cascade === "" ? `${innerPad}${wrapperOpen} />` : `${innerPad}${wrapperOpen}\r\n${cascade}\r\n${innerPad}</element>`;
+  // A class with no starting features still needs a container for later levels.
+  const wrapperText = renderNodes([{
+    kind: "wrapper",
+    type: "Multiclass",
+    name: `Multiclass (Level ${totalLevel})`,
+    requiredLevel: totalLevel,
+    checksum: multiclassWrapperChecksum(totalLevel),
+    registered: multiclassId,
+    children: application.nodes,
+  }], innerPad.length);
   const grantText = `${innerPad}<element type="Grants" name="Multiclassing (Level ${totalLevel})" id="ID_INTERNAL_MULTICLASS_LEVEL_${totalLevel}" />`;
   const replacement = `${levelOpen}\r\n${wrapperText}\r\n${grantText}\r\n${pad}</element>`;
   const edits: RawEdit[] = [{ start: lastLevel.start, end: lastLevel.end, replacement }];
@@ -1616,47 +1603,43 @@ export function planSetHitPointRollEdits(
   return [{ start: range.start, end: range.end, replacement: values.map((v, i) => (i === classLevel - 1 ? value : v)).join(",") }];
 }
 
-interface FilledWrapper {
-  node: RegisteredElement;
-  path: number[];
-}
-
-/** Filled selection wrappers with requiredLevel above `level`, with tree paths. */
-function wrappersAboveLevel(nodes: RegisteredElement[], level: number, path: number[] = []): FilledWrapper[] {
-  const out: FilledWrapper[] = [];
-  nodes.forEach((node, index) => {
-    const here = [...path, index];
-    if (node.requiredLevel !== undefined && (node.registered ?? "") !== "" && node.requiredLevel > level) {
-      out.push({ node, path: here });
-    }
-    out.push(...wrappersAboveLevel(node.children, level, here));
-  });
-  return out;
-}
-
 /**
- * Filled slot-gated Spell wrappers granted at or below the new level whose
- * spell is above the ceiling their select has once the level is gone. A
- * known-spells choice follows the caster's current class level
- * (spellSlotCeilingFor), so losing that level can leave a pick the select no
- * longer admits; it is taken back like a choice granted above the new level.
+ * A swap can take an option above the level that granted its wrapper.
+ * Compare its requirements on both sides of the level change so an unrelated
+ * unmet requirement in an imported character never costs the player a pick.
+ * A known spell can also be above the caster's new spell slot ceiling.
  */
-function spellPicksAboveCeiling(state: CharacterState, library: ElementLibrary, newLevel: number): FilledWrapper[] {
-  const lowered: CharacterState = { ...state, level: newLevel };
-  return wrappersAboveLevel(state.elements, 0).filter(({ node, path }) => {
-    if (node.type !== "Spell" || (node.requiredLevel ?? 0) > newLevel) return false;
+function invalidatedPicks(
+  state: CharacterState,
+  library: ElementLibrary,
+  walked: PathNode[],
+  levelHistory = state.levelHistory.slice(0, -1),
+): PathNode[] {
+  const lowered = { ...state, level: levelHistory.length, levelHistory };
+  const before = createRegistrationContext(state, library);
+  const after = createRegistrationContext(lowered, library);
+  return walked.filter(({ node, path }) => {
+    if (!node.registered || node.requiredLevel === undefined) return false;
+    if (node.requiredLevel >= state.level) return true;
+    const pick = library.byId.get(node.registered);
+    if (
+      pick?.requirements && /\b(level|character)\s*:/u.test(pick.requirements) &&
+      evaluateRequirements(pick.requirements, { ...before, level: levelAt(state, path) }) &&
+      !evaluateRequirements(pick.requirements, { ...after, level: levelAt(lowered, path) })
+    ) return true;
+    if (node.type !== "Spell") return false;
     const rule: SelectionRule = {
       identifier: "",
       type: node.type,
       name: node.name,
-      requiredLevel: node.requiredLevel ?? 1,
+      requiredLevel: node.requiredLevel,
       hasSelection: true,
-      selectedElementIds: [node.registered!],
+      selectedElementIds: [node.registered],
       path,
     };
     const select = selectRuleFor(lowered, library, rule);
     if (select === undefined || !(effectiveSpellSupports(lowered, library, select) ?? "").includes("$(spellcasting:slots)")) return false;
-    const spellLevel = Number(library.byId.get(node.registered!)?.setters.find((setter) => setter.name === "level")?.value);
+    const spellLevel = Number(pick?.setters.find((setter) => setter.name === "level")?.value);
     const ceiling = spellSlotCeilingFor(lowered, library, rule);
     return ceiling > 0 && Number.isFinite(spellLevel) && spellLevel > ceiling;
   });
@@ -1690,17 +1673,15 @@ export interface DelevelPlan {
 }
 
 /**
- * Removes the last level: pops the Level wrapper, removes that level's
- * features from the class wrapper, drops the level's sum entries, and
- * unregisters selection wrappers whose requiredLevel exceeds the new total
- * (reported as requiredRepicks). The reconciled pre-removal document text and
- * records are kept in the snapshot for undoDelevel.
+ * Removes the last level and its features, retaining grants shared with the
+ * remaining levels. Choices that lose a prerequisite are cleared and reported
+ * as requiredRepicks. The snapshot keeps the reconciled document for undo.
  */
 export function planDelevelEdits(
   state: CharacterState,
   document: Dnd5eDocument,
   library: ElementLibrary,
-  opts: { mode: "last" | "class"; classId?: string },
+  opts: { mode: "last" | "class"; classId?: string; replayHistory?: LevelHistoryEntry[] },
 ): DelevelPlan {
   if (state.level <= 1) throw engineError("invalid-argument", "cannot delevel below level 1");
   const records = state.levelRegistrations;
@@ -1734,16 +1715,11 @@ export function planDelevelEdits(
   const isDescendantPath = (path: number[], prefix: number[]): boolean =>
     path.length >= prefix.length && prefix.every((part, index) => part === path[index]);
   const walked = pathsOf(state.elements);
-  /** Where the level's own nodes were found in its class container. */
-  let containerRemovals: number[] = [];
-  if ((record.isMulticlass && record.isClassStart) || current.isPending) {
-    for (const id of subtreeSumIds(lastLevelNode)) removedSumIds.add(id);
-    edits.push(removeNodeEdit(raw, lastLevelNode, lastLevelNode));
-    const lastLevel = walked
-      .filter(({ node }) => node.type === "Level")
-      .at(-1);
-    if (lastLevel) removedStatePaths.push(lastLevel.path);
-  } else {
+  const goesAwayWithLevel = (path: number[]): boolean =>
+    removedStatePaths.some((prefix) => isDescendantPath(path, prefix));
+  edits.push(removeNodeEdit(raw, lastLevelNode, lastLevelNode));
+  removedStatePaths.push([state.elements.map((node) => node.type).lastIndexOf("Level")]);
+  if (!(record.isMulticlass && record.isClassStart) && !current.isPending) {
     const container = record.isMulticlass
       ? multiclassContainerNode(document, record.classId)
       : mainClassWrapperNode(document);
@@ -1765,36 +1741,28 @@ export function planDelevelEdits(
         `level ${record.totalLevel} of '${record.classId}' is no longer in the document tree`,
       );
     }
-    containerRemovals = located;
     for (const run of indexRuns(located)) {
       const removed = run.map((index) => children[index]!);
-      for (const child of removed) {
-        for (const id of subtreeSumIds(child)) removedSumIds.add(id);
-      }
       edits.push(removeNodeEdit(raw, removed[0]!, removed[removed.length - 1]!));
     }
-    const containerPath = walked.find(
-      ({ node }) =>
-        (record.isMulticlass ? node.type === "Multiclass" : node.type === "Class") &&
-        (node.registered ?? "") === record.classId,
-    )?.path;
-    if (containerPath !== undefined) {
-      for (const index of located) removedStatePaths.push([...containerPath, index]);
-    }
-    edits.push(removeNodeEdit(raw, lastLevelNode, lastLevelNode));
+    const containerPath = walked.find(({ node }) => node === stateContainer)!.path;
+    for (const index of located) removedStatePaths.push([...containerPath, index]);
   }
 
   // Character-level selects live outside the class container — and outside the
   // removed Level node — so they must be taken back on every delevel branch,
   // including the pending-multiclass one that only drops the level wrapper.
-  const nestedRemovals: Array<{ path: number[]; indices: number[] }> = [];
+  const invalidated = invalidatedPicks(state, library, walked, opts.replayHistory);
   for (const nested of record.nestedAddedNodes ?? []) {
     if (nested.nodes.length === 0) continue;
     const resolved = resolveNestedParent(state, nested);
     // A select nested inside the level's own content is deleted along with it.
     // Emitting a second edit for it would overlap the removal already planned
     // and cut the document mid-tag.
-    if (resolved !== null && removedStatePaths.some((prefix) => isDescendantPath(resolved.path, prefix))) continue;
+    if (
+      resolved !== null &&
+      (goesAwayWithLevel(resolved.path) || invalidated.some(({ path }) => isDescendantPath(resolved.path, path)))
+    ) continue;
     const parent = resolved === null ? null : nodeByPath(document, resolved.path);
     const children = parent === null ? [] : childElements(parent, "element");
     if (resolved === null || parent === null || resolved.indices.some((index) => index >= children.length)) {
@@ -1803,15 +1771,31 @@ export function planDelevelEdits(
         `a level-gated choice added by level ${record.totalLevel} is no longer in the document tree`,
       );
     }
-    nestedRemovals.push(resolved);
     for (const run of indexRuns(resolved.indices)) {
       const removed = run.map((index) => children[index]!);
-      for (const child of removed) {
-        for (const id of subtreeSumIds(child)) removedSumIds.add(id);
-      }
       edits.push(removeNodeEdit(raw, removed[0]!, removed[removed.length - 1]!));
     }
     for (const index of resolved.indices) removedStatePaths.push([...resolved.path, index]);
+  }
+
+  // Clear only the outermost invalid picks that have a surviving wrapper.
+  // Their children go with them, so no child needs a second edit or repick.
+  const requiredRepicks: SelectionRule[] = [];
+  for (const { node, path } of invalidated) {
+    if (goesAwayWithLevel(path)) continue;
+    const docNode = nodeByPath(document, path);
+    if (!docNode) continue;
+    requiredRepicks.push(selectionRuleForPath(state, path));
+    removedStatePaths.push(path);
+    const open = renderWrapperOpen({
+      type: node.type,
+      name: node.name,
+      requiredLevel: node.requiredLevel ?? 0,
+      number: node.number,
+      checksum: node.checksum ?? "",
+      registered: "",
+    });
+    edits.push({ start: docNode.start, end: docNode.end, replacement: `${open} />` });
   }
 
   // A partial verified suffix means the imported character used different
@@ -1821,7 +1805,7 @@ export function planDelevelEdits(
     records.every((entry, index) => entry.totalLevel === index + 2);
   const reconcile = hasCompletePostStartHistory
     ? reconcilePendingGrants(state, library, createRegistrationContext(state, library)).filter(
-        (group) => !removedStatePaths.some((prefix) => isDescendantPath(group.parentPath, prefix)),
+        (group) => !goesAwayWithLevel(group.parentPath),
       )
     : [];
   for (const group of reconcile) {
@@ -1850,44 +1834,25 @@ export function planDelevelEdits(
     }
   }
 
-  const invalidated = [
-    ...wrappersAboveLevel(state.elements, newLevel),
-    ...spellPicksAboveCeiling(state, library, newLevel),
-  ];
-  // A wrapper that goes away with the level — whether it IS one of the removed
-  // nodes or sits inside one — needs neither a re-pick nor a clear-the-pick
-  // edit. Emitting one for a node that is also being deleted would overlap the
-  // removal edit and corrupt the document.
-  const goesAwayWithLevel = (path: number[]): boolean =>
-    removedStatePaths.some((prefix) => isDescendantPath(path, prefix));
-  const requiredRepicks = invalidated
-    .filter(({ path }) => !goesAwayWithLevel(path))
-    .map(({ path }) => selectionRuleForPath(state, path));
-  for (const { node, path } of invalidated) {
-    if (node.registered) removedSumIds.add(node.registered);
-    for (const id of subtreeIds(node.children)) removedSumIds.add(id);
-    if (goesAwayWithLevel(path)) continue;
-    const docNode = nodeByPath(document, path);
-    if (!docNode) continue;
-    const open = renderWrapperOpen({
-      type: node.type,
-      name: node.name,
-      requiredLevel: node.requiredLevel ?? 0,
-      number: node.number,
-      // The checksum derives from the parent's select rule, not the picked
-      // element; clearing the pick keeps it.
-      checksum: node.checksum ?? "",
-      registered: "",
-    });
-    edits.push({ start: docNode.start, end: docNode.end, replacement: `${open} />` });
+  // Count lost picks and collect the removed and retained ids before any paths
+  // shift. A proficiency granted by two classes can be in both sets.
+  const held = new Set<string>();
+  let removedFilledWrappers = 0;
+  for (const { node, path } of walked) {
+    const removed = goesAwayWithLevel(path);
+    const ids = removed ? removedSumIds : held;
+    if (node.id) ids.add(node.id);
+    if (node.registered) ids.add(node.registered);
+    if (removed && node.requiredLevel !== undefined && node.registered) removedFilledWrappers++;
   }
+  for (const group of reconcile) removedFilledWrappers -= filledWrapperCount(toStateNodes(group.nodes));
 
   const sumView = document.root.build.sum;
   if (sumView) {
     const originalEntries = sumView
       .elements()
       .map((entry) => ({ type: entry.type ?? "", id: entry.id ?? "" }));
-    const remaining = originalEntries.filter((entry) => !removedSumIds.has(entry.id));
+    const remaining = sumWithout(originalEntries, removedSumIds, held);
     const reconcileAnchors = reconcile.map((group) => ({
       anchor: { mode: "after-subtree", path: group.parentPath } as const,
       entries: group.sumIds.map((id) => ({ type: resolveElementType(library, id), id })),
@@ -1904,33 +1869,6 @@ export function planDelevelEdits(
     }
   }
 
-  const simulated = cloneTree(state.elements);
-  for (const group of reconcile) {
-    const parent = elementAtPath(simulated, group.parentPath);
-    if (parent) parent.children.push(...toStateNodes(group.nodes));
-  }
-  // Before either branch: dropping the Level wrapper renumbers the top-level
-  // nodes that follow it, which is where these parents live.
-  for (const nested of nestedRemovals) {
-    const parent = elementAtPath(simulated, nested.path);
-    if (parent) removeIndices(parent.children, nested.indices);
-  }
-  if ((record.isMulticlass && record.isClassStart) || current.isPending) {
-    const levelIndex = simulated.map((node) => node.type).lastIndexOf("Level");
-    if (levelIndex >= 0) simulated.splice(levelIndex, 1);
-  } else {
-    const container = findContainerNode(simulated, record);
-    if (container) removeIndices(container, containerRemovals);
-  }
-  for (const { path } of invalidated) {
-    const node = elementAtPath(simulated, path);
-    if (node) {
-      node.registered = "";
-      node.children = [];
-    }
-  }
-
-  const removedFilledWrappers = filledWrapperCount(state.elements) - filledWrapperCount(simulated);
   const registeredCount = Math.max(0, state.registeredCount - 1 - removedFilledWrappers);
   edits.push(...planElementsCountEdits(document, state.levelCount - 1, registeredCount));
   edits.push(...planDisplayLevelEdit(document, newLevel));
@@ -2005,23 +1943,6 @@ function pathsOf(nodes: RegisteredElement[], path: number[] = [], out: PathNode[
     pathsOf(node.children, here, out);
   });
   return out;
-}
-
-/** State-level container (class wrapper / Multiclass wrapper) holding level nodes. */
-function findContainerNode(nodes: RegisteredElement[], record: LevelRegistrationRecord): RegisteredElement[] | null {
-  const walk = (list: RegisteredElement[]): RegisteredElement[] | null => {
-    for (const node of list) {
-      if (record.isMulticlass) {
-        if (node.type === "Multiclass" && (node.registered ?? "") === record.classId) return node.children;
-      } else if (node.type === "Class" && (node.registered ?? "") === record.classId) {
-        return node.children;
-      }
-      const nested = walk(node.children);
-      if (nested) return nested;
-    }
-    return null;
-  };
-  return walk(nodes);
 }
 
 /** Enables/registers or disables/unregisters an optional-rule option element. */

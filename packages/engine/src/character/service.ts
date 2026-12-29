@@ -1139,12 +1139,13 @@ export class CharacterService {
     }
     const library = this.library;
     const change = computeRulesetChange(state, library, mode);
+    const first = [...change.repaired, ...change.removed].find((item) => item.ruleType === "Class");
     const moves = secondClasses(state).flatMap((second) => {
       const found = change.repaired.find((item) => item.previousElementId === second.wrapper.registered);
       return found === undefined ? [] : [{ ...second, to: found.newElementId! }];
     });
     this.orPutBack(id, () => {
-      const settle = this.moveClasses(id, moves, mode);
+      const settle = this.moveClasses(id, moves, mode, first?.previousElementId);
       const { state: moved, document: current } = this.require(id);
       this.applyRulesetPlan(id, moved, current, planRulesetModeEdits(moved, current, library, mode), mode);
       for (const { choice, elementId } of settle()) {
@@ -1188,24 +1189,32 @@ export class CharacterService {
   /**
    * Turns second classes into others: hands their levels over at once, and
    * gives back the step that fills them with what the new classes give at each
-   * level and makes the choices in them again. That step returns the choices
-   * that changed (`elementId`) or found no place (null).
+   * level and makes the choices in them again. The first class is replaced
+   * by the ruleset plan, but its choices need the same replay, even shared
+   * ones like skills. The step reports choices that changed (`elementId`)
+   * or found no place (null).
    */
   private moveClasses(
     id: string,
     moves: readonly (SecondClass & { to: string })[],
     mode: string,
+    first?: string,
   ): () => Array<{ choice: WrapperSnapshot; elementId: string | null }> {
     const library = this.library!;
-    const choices = wrapperSnapshots(this.getCharacter(id)).filter(
-      ({ registered, path }) => registered !== "" && path.length > 2 && moves.some((move) => move.path.every((step, depth) => path[depth] === step)),
+    const wrappers = wrapperSnapshots(this.getCharacter(id));
+    const classes = moves.map((move) => move.path);
+    const main = wrappers.find((entry) => entry.type === "Class" && entry.registered === first);
+    if (main) classes.push(main.path);
+    const choices = wrappers.filter(
+      ({ registered, path }) => registered !== "" && classes.some((root) =>
+        path.length > root.length && root.every((step, depth) => path[depth] === step)),
     );
     for (const move of moves) {
       const { state, document } = this.require(id);
       this.applyPlan(id, state, document, planMoveClassEdits(state, document, move, move.to));
     }
     return () => {
-      if (moves.length === 0) return [];
+      if (classes.length === 0) return [];
       for (const level of this.getCharacter(id).levelHistory) {
         if (!level.isMulticlass || !moves.some((move) => move.to === level.classId)) continue;
         const { state, document } = this.require(id);
@@ -1467,18 +1476,7 @@ export class CharacterService {
       if (!selectionOptions(state, this.library, rule).some((option) => option.id === selectionId)) {
         throw engineError("invalid-argument", `element '${selectionId}' is not eligible for rule 'Multiclass'`);
       }
-      const plan = planStartMulticlassEdits(state, document, this.library, selectionId, this.rng);
-      const pendingRecord = state.levelRegistrations[state.levelRegistrations.length - 1];
-      return this.applyWithMagicReconcile(id, state, document, plan.edits, (next) => {
-        const addedElementIds = [
-          ...(pendingRecord?.addedElementIds ?? []),
-          ...plan.record.addedElementIds,
-        ].filter((elementId, index, ids) => ids.indexOf(elementId) === index);
-        next.levelRegistrations = [
-          ...state.levelRegistrations.slice(0, -1),
-          { ...plan.record, addedElementIds },
-        ];
-      });
+      return this.startMulticlass(id, selectionId);
     }
     // Re-picking an already-resolved multiclass: the generic wrapper-edit path
     // (below) only rewrites the Multiclass wrapper's own `registered` id, but
@@ -1488,7 +1486,7 @@ export class CharacterService {
     // never changes. Route through the same delevel+restart
     // primitives a fresh pick uses so both attributes update atomically.
     if (rule.type === "Multiclass" && rule.hasSelection) {
-      return this.changeMulticlassSelection(id, state, document, rule, selectionId);
+      return this.changeMulticlassSelection(id, state, rule, selectionId);
     }
     // The class these levels name is not in the library, so the choice stands
     // empty: the levels go to the one picked now.
@@ -1568,7 +1566,6 @@ export class CharacterService {
   private changeMulticlassSelection(
     id: string,
     state: CharacterState,
-    document: Dnd5eDocument,
     rule: SelectionRule,
     selectionId: string,
   ): CharacterState {
@@ -1582,24 +1579,7 @@ export class CharacterService {
       throw engineError("invalid-argument", `element '${selectionId}' is not eligible for rule 'Multiclass'`);
     }
     this.requireRemovableMulticlassStart(state, fromClassId);
-    // planStartMulticlassEdits converts whichever level wrapper is currently
-    // last into a multiclass start, so it's only safe to call on a freshly
-    // appended pending wrapper (planNewMulticlassEdits's job) — never
-    // directly on the state straight out of delevel, or it would clobber
-    // whatever real level content is now last instead.
-    const delevelPlan = planDelevelEdits(state, document, this.library, { mode: "last" });
-    const afterRemove = parseDnd5e(applyRawEdits(document.raw, delevelPlan.edits));
-    const stateAfterRemove = this.remap(afterRemove, state, id);
-    stateAfterRemove.levelRegistrations = state.levelRegistrations.slice(0, -1);
-    const newPlan = planNewMulticlassEdits(stateAfterRemove, afterRemove, this.library);
-    const afterNew = parseDnd5e(applyRawEdits(afterRemove.raw, newPlan.edits));
-    const stateAfterNew = this.remap(afterNew, stateAfterRemove, id);
-    stateAfterNew.levelRegistrations = [...stateAfterRemove.levelRegistrations, newPlan.record];
-    const startPlan = planStartMulticlassEdits(stateAfterNew, afterNew, this.library, selectionId, this.rng);
-    const updated = parseDnd5e(applyRawEdits(afterNew.raw, startPlan.edits));
-    const next = this.remap(updated, stateAfterNew, id);
-    next.levelRegistrations = [...stateAfterRemove.levelRegistrations, startPlan.record];
-    return this.reconcileMagicRegion(id, updated, next);
+    return this.startMulticlass(id, selectionId);
   }
 
   /** Removes an already-resolved multiclass start (the delevel equivalent of "unpick"). */
@@ -1843,7 +1823,10 @@ export class CharacterService {
     const experience = state.experience;
     // A half-unwound character must never be stored.
     return this.orPutBack(id, () => {
-      while (this.require(id).state.level >= target.totalLevel) this.popLastLevel(id);
+      // A swap still legal after replay must survive the temporary drop: its
+      // original, lower-level slot would no longer offer it as a fresh pick.
+      const replayHistory = state.levelHistory.filter((entry) => entry !== target);
+      while (this.require(id).state.level >= target.totalLevel) this.popLastLevel(id, replayHistory);
       for (const level of laterLevels) this.replayLevel(id, level);
       const unrestored = restoreSelections(
         choices,
@@ -1866,9 +1849,9 @@ export class CharacterService {
   }
 
   /** Takes back the newest level, dropping its registration record with it. */
-  private popLastLevel(id: string): void {
+  private popLastLevel(id: string, replayHistory: LevelHistoryEntry[]): void {
     const { state, document } = this.require(id);
-    const plan = planDelevelEdits(state, document, this.library!, { mode: "last" });
+    const plan = planDelevelEdits(state, document, this.library!, { mode: "last", replayHistory });
     this.applyWithMagicReconcile(id, state, document, plan.edits, (mapped) => {
       mapped.levelRegistrations = plan.snapshot.levelRegistrations.slice(0, -1);
       mapped.delevelSnapshot = null;
@@ -1974,7 +1957,7 @@ export class CharacterService {
 
   /** Starts multiclassing into the variant at the current total level. */
   startMulticlass(id: string, multiclassId: string): CharacterState {
-    const { state, document } = this.require(id);
+    let { state, document } = this.require(id);
     if (this.library === undefined) {
       throw engineError("invalid-argument", "character service requires a content library for multiclassing");
     }
@@ -1987,15 +1970,12 @@ export class CharacterService {
       const lowered = this.remap(removed, state, id);
       lowered.levelRegistrations = state.levelRegistrations.slice(0, -1);
       const pending = planNewMulticlassEdits(lowered, removed, this.library);
-      const pendingDocument = parseDnd5e(applyRawEdits(removed.raw, pending.edits));
-      const pendingState = this.remap(pendingDocument, lowered, id);
-      pendingState.levelRegistrations = [...lowered.levelRegistrations, pending.record];
-      const start = planStartMulticlassEdits(pendingState, pendingDocument, this.library, multiclassId, this.rng);
-      const updated = parseDnd5e(applyRawEdits(pendingDocument.raw, start.edits));
-      const next = this.remap(updated, pendingState, id);
-      next.levelRegistrations = [...lowered.levelRegistrations, start.record];
-      return this.reconcileMagicRegion(id, updated, next);
+      document = parseDnd5e(applyRawEdits(removed.raw, pending.edits));
+      state = this.remap(document, lowered, id);
+      state.levelRegistrations = [...lowered.levelRegistrations, pending.record];
     }
+    // All three paths (choosing, converting and replacing) must settle grants
+    // that depend on the new multiclass marker before the character is saved.
     const plan = planStartMulticlassEdits(state, document, this.library, multiclassId, this.rng);
     // The plan rewrites whichever level wrapper is currently last, so that
     // level's registration record is replaced rather than added to — the level

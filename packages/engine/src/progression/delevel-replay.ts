@@ -170,7 +170,7 @@ export function restoreSelections(
 }
 
 /**
- * Makes the choices of a second class again after it moved to its version in
+ * Makes the choices of a class again after it moved to its version in
  * the other rules, where the same choice often has another name (Arcane
  * Tradition, Wizard Subclass) and other slots. Each goes to the first open
  * choice of its type in that class that offers it, one of the same name before

@@ -1021,7 +1021,7 @@ export function computeStatistics(
   const averageHp = state.options.has(OPTION_AVERAGE_HP);
   const hpValuesFor = (cls: ClassLevel): number[] => {
     if (!averageHp) return cls.rolls;
-    const element = library.byId.get(cls.id) ?? classElementForMulticlass(library, cls.id);
+    const element = cls.isMulticlass ? classElementForMulticlass(library, cls.id) : library.byId.get(cls.id);
     const die = element ? extractHitDie(element) : 0;
     if (die === 0) return [];
     const average = Math.floor(die / 2) + 1;

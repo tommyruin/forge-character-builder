@@ -27,6 +27,7 @@ const tinkerPack = (twin = ""): string => `<?xml version="1.0" encoding="utf-8"?
     <rules>
       ${["Gears", "Springs", "Levers", "Pulleys"].map((name, index) => `<grant type="Class Feature" id="${tinker(name)}" level="${index + 1}" />`).join("\n      ")}
       <grant type="Proficiency" id="ID_PROFICIENCY_ARMOR_PROFICIENCY_LIGHT_ARMOR" />
+      <select type="Proficiency" name="Study" supports="Skill" />
     </rules>
     <multiclass id="${MULTICLASS_TINKER}">
       <setters><set name="multiclass proficiencies">none</set></setters>
@@ -130,6 +131,81 @@ const reopened = (service: CharacterService, from: ElementLibrary = library): Ch
   next.importCharacterXml(id, service.exportCharacterXml(id));
   return next;
 };
+
+function cleric(edition: Edition, levels: number): CharacterService {
+  const service = freshService(library);
+  service.createCharacter(id);
+  service.setRulesetMode(id, edition);
+  select(service, id, "Class", named("Class", edition, "Cleric"));
+  for (let level = 1; level < levels; level++) service.levelUp(id);
+  select(service, id, "Proficiency", "ID_PROFICIENCY_SKILL_MEDICINE");
+  select(service, id, "Archetype", named("Archetype", edition, "Life Domain"));
+  select(service, id, "Spell", named("Spell", edition, "Guidance"));
+  return service;
+}
+
+describe("choices in the first class", () => {
+  it.each(DIRECTIONS)("keeps the skill, subclass and cantrip from %s to %s", (from, to) => {
+    const service = cleric(from, 3);
+    const change = service.setRulesetMode(id, to);
+    expect(change.repaired.map((item) => item.newElementId).sort()).toEqual([
+      named("Class", to, "Cleric"), named("Archetype", to, "Life Domain"), named("Spell", to, "Guidance"),
+    ].sort());
+    expect(change.unresolved).toEqual([]);
+    const native = cleric(to, 3);
+    for (const switched of [service, reopened(service)]) {
+      expect(sumIds(switched)).toEqual(sumIds(native));
+      expect(loadIssues(switched)).toEqual([]);
+    }
+  });
+
+  it.each(DIRECTIONS)("keeps each subclass with its own class from %s to %s", (from, to) => {
+    const dual = (edition: Edition) => {
+      const service = build(edition, [null, null, "Cleric", "Cleric", "Cleric"]);
+      select(service, id, "Archetype", named("Archetype", edition, "Champion"));
+      choose(service, "Archetype", named("Archetype", edition, "Life Domain"));
+      return service;
+    };
+    const service = dual(from);
+    const change = service.setRulesetMode(id, to);
+    expect(change.repaired.filter((item) => item.ruleType === "Archetype")).toHaveLength(2);
+    expect(change.unresolved).toEqual([]);
+    const native = dual(to);
+    const opened = reopened(service);
+    expect(secondClassIds(opened)).toEqual(secondClassIds(native));
+    expect(sumIds(opened)).toEqual(sumIds(native));
+    expect(loadIssues(opened)).toEqual([]);
+  });
+
+  it("reports an equivalent the new class cannot choose at this level", () => {
+    const service = cleric("2014", 1);
+    const change = service.setRulesetMode(id, "2024");
+    expect(change.repaired.map((item) => item.ruleType)).toEqual(["Class", "Spell"]);
+    expect(change.removed).toEqual([expect.objectContaining({
+      ruleType: "Archetype", previousElementName: "Life Domain", newElementId: null,
+    })]);
+    expect(change.unresolved).toEqual(change.removed);
+    expect(sumIds(service)).not.toContain(named("Archetype", "2024", "Life Domain"));
+    expect(sumIds(service)).not.toContain(named("Archetype", "2014", "Life Domain"));
+  });
+
+  it("lists even a shared skill when its slot or the entire class disappears", () => {
+    for (const source of [withTwins, withTinker]) {
+      const service = freshService(source);
+      service.createCharacter(id);
+      service.setRulesetMode(id, "2014");
+      select(service, id, "Class", TINKER);
+      const skill = "ID_PROFICIENCY_SKILL_MEDICINE";
+      select(service, id, "Proficiency", skill);
+      const change = service.setRulesetMode(id, "2024");
+      expect(change.removed.filter((item) => item.ruleName === "Study")).toEqual([
+        expect.objectContaining({ previousElementId: skill, newElementId: null }),
+      ]);
+      expect(change.unresolved).toEqual(change.removed);
+      expect(sumIds(service)).not.toContain(skill);
+    }
+  });
+});
 
 const BUILDS: Array<[string, Step[]]> = [
   ["a second class at level 1", ["Rogue"]],

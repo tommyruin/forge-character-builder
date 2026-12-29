@@ -401,12 +401,17 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
   replacement counts (such as the Sorcerer's one replacement per class level).
 - A delevel that lowers that ceiling below a filled pick's spell level clears
   the pick and reports its select in `requiredRepicks`, as it does for a choice
-  granted above the new level.
+  granted above the new level. A replacement pick also clears when the new
+  level no longer meets its own prerequisite. Proficiencies granted by a
+  remaining class stay with the character.
 - `levelUp(id, {mode: "new-multiclass"})` creates an unresolved multiclass level
   and its `Multiclass` selection. The progression history exposes that entry with
   `classId`/`classLevel` as `null`, `className: "Unresolved multiclass"`, and
   `isPending: true`; `canLevelUp` and `canMulticlass` remain derived normally.
 - Filling that selection starts the chosen multiclass at class level 1.
+  A class with no starting features can still gain them at later levels.
+  Average hit points use the class hit die. Spell slot grants apply before
+  the first save, including when converting a level or replacing a class.
   `levelUp(id, {mode: "multiclass", classId})` only advances an already-started
   multiclass; it never silently starts one.
 - Multiclass choices evaluate the candidate requirements against the current
@@ -424,11 +429,11 @@ absent are distinguished; timings/boot metadata follow the boot result shape.
 - `getCharacterControls` → `[{key, elementId, name, type, enabled}]`; `setCharacterControl({key, enabled})` accepts `option:`/`item:` prefixes
 - `getRulesetMode` → `{mode, availableModes, rules2014Count, rules2024Count, sharedCount, incompatibleWith2014, incompatibleWith2024}`
 - `setRulesetMode(mode)` → `{mode, repaired, removed, unresolved}` with `RulesetChangeItemDto {ruleName, ruleType, previousElementId, previousElementName, previousSource, newElementId, newElementName, newSource}`.
-  A class after the first moves to its version in the other rules with its
-  levels, hit points and choices; the class and each choice that changed or was
-  lost are listed on their own. One the other rules do not have, or that the
-  character already has in both versions, is kept as it is: it is in
-  `unresolved` and not in `removed`
+  Each class that moves to its version in the other rules keeps its levels,
+  hit points and eligible choices. The result lists each class and each
+  choice that changed or was lost separately. A second class missing from the
+  other rules, or already held in both versions, stays in place and appears
+  only in `unresolved`.
 - `LoadIssueDto` (in `getCharacter` detail): `{kind, ruleType, ruleName, requiredLevel, previousElementId, previousElementName, message}` (kinds: `elementMissing`, `equipmentMissing`, `selectionInvalidated`). A missing pick, item or feature stays in the character's file and is reported on every load until its content is back or it is replaced. `previousElementName` is null when the library does not have the element, and for an item or a `List` pick; a name means the element is there but no longer allowed
 - `getInventory` → `InventoryDto {items: InventoryItemDto[], coins: Coinage, equipmentWeight: number, attunedItemCount: number, maxAttunedItemCount: number}`
 - `InventoryItemDto`: `{identifier, itemId, displayElementId, name, type, amount, isEquippable, isEquipped, equippedLocation, isAttunable, isAttuned, displayPrice, source, equipLocations, weight, category, isPhysicalEquipment, description, rarity, attunement: {required, addition}, isExtractable, extractableContents: {itemId, name, amount}[], hasAttackRow: boolean, card: boolean, sidebar: boolean}`

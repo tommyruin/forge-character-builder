@@ -34,7 +34,7 @@ import type { Dnd5eDocument } from "../dnd5e/document.js";
 import type { GrantRule, ParsedElement, Rule, SelectRule } from "../content/parser.js";
 import { registrationCount } from "../character/registration-count.js";
 import { engineError } from "../errors.js";
-import { nestedInsertEdits, planElementsCountEdits, planSumReplaceEdits } from "../progression/leveling.js";
+import { GRANT_MULTICLASS, nestedInsertEdits, planElementsCountEdits, planSumReplaceEdits } from "../progression/leveling.js";
 import { grantSwitchOpen } from "../custom/switch-gate.js";
 import { evaluateRequirements, type RequirementContext } from "./expr.js";
 import {
@@ -107,7 +107,11 @@ function tooEarly(rule: Rule, owner: ParsedElement, level: number): rule is Sele
 function owedOnImport(rule: Rule, owner: ParsedElement): rule is SelectRule | GrantRule {
   if (LEVEL_PLANNED.includes(owner.identity.type)) return false;
   if (rule.kind === "select") return rule.level !== undefined && (rule.requirements ?? "").trim() !== "";
-  return rule.kind === "grant" && (rule.requirements ?? "").trim() === "" && (rule.condition ?? "").trim() === "";
+  if (rule.kind !== "grant" || (rule.condition ?? "").trim() !== "") return false;
+  // A save made immediately after adding a caster could lack the slot grant
+  // that replay expects. Eligibility still requires the multiclass marker.
+  return (rule.requirements ?? "").trim() === "" ||
+    (rule.requirements === GRANT_MULTICLASS && rule.id?.startsWith("ID_INTERNAL_GRANT_MULTICLASS_SPELLCASTING_SLOTS_") === true);
 }
 
 /** Whether a rule currently applies: its level is reached, its switch is on (grants) and its requirements hold. */

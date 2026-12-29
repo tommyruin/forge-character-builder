@@ -168,6 +168,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Switching rules keeps eligible skills, subclasses and spells from the
+  first class and lists choices you need to make again.
+- Taking a level back clears choices that now require a higher level and
+  keeps proficiencies another class still grants.
+- You can take back a spellcaster's first multiclass level after reopening
+  the character, including older saves missing the shared spell slots.
+- Homebrew classes can start without first-level features and use their
+  class hit die for average hit points when multiclassing.
 - A multiclass character keeps every class when it switches between the 2014
   and 2024 rules: each one moves with its levels, hit points, features and the
   choices the other rules also have. A class the other rules do not have stays

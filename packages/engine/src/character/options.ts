@@ -16,6 +16,7 @@ import {
   ENGINE_INTERNAL_ELEMENTS,
   attrValueRange,
   createRegistrationContext,
+  elementAtPath,
   escapeXml,
   levelAt,
   linePrefix,
@@ -508,20 +509,33 @@ export interface RulesetChangeResult {
 
 /** The repair/remove plan for switching `mode` (pure; document edits elsewhere).
  *
- * A second class is listed without its choices, which the service makes again
- * in the class it moves to. One the other rules do not have is kept: it is
- * unresolved, but not removed.
+ * A changed class is listed without its choices, which the service makes again
+ * in the class it moves to. A second class the other rules do not have is kept:
+ * it is unresolved, but not removed.
  */
 export function computeRulesetChange(
   state: CharacterState,
   library: ElementLibrary,
   mode: "2014" | "2024",
 ): RulesetChangeResult {
+  return rulesetPlan(state, library, mode).change;
+}
+
+type RulesetEdit = { node: RegisteredElement; path: number[]; replacement: ParsedElement | undefined };
+
+function rulesetPlan(
+  state: CharacterState,
+  library: ElementLibrary,
+  mode: "2014" | "2024",
+): { change: RulesetChangeResult; matches: RulesetEdit[] } {
+  const matches: RulesetEdit[] = [];
   const repaired: RulesetChangeItemDto[] = [];
   const removed: RulesetChangeItemDto[] = [];
   const unresolved: RulesetChangeItemDto[] = [];
-  const walk = (nodes: RegisteredElement[]): void => {
-    for (const node of nodes) {
+  const walk = (nodes: RegisteredElement[], parent: number[], covered: boolean): void => {
+    for (const [index, node] of nodes.entries()) {
+      const path = [...parent, index];
+      let replaced = false;
       if (node.requiredLevel !== undefined && (node.registered ?? "") !== "") {
         const previous = library.byId.get(node.registered!);
         if (previous && rulesetOf(library, previous.identity.id) !== "shared" && rulesetOf(library, previous.identity.id) !== mode) {
@@ -548,13 +562,19 @@ export function computeRulesetChange(
             if (!second) removed.push(item);
             unresolved.push(item);
           }
+          // Keep the precise slot. A different class can have a choice with
+          // the same name and id. A parent edit already rewrites its children.
+          replaced = !second || alternative !== undefined;
+          if (replaced && !covered) matches.push({ node, path, replacement: alternative });
+          // Only replay can tell which choices the replacement class offers.
+          if (node.type === "Class") continue;
         }
       }
-      if (node.type !== "Multiclass") walk(node.children);
+      if (node.type !== "Multiclass") walk(node.children, path, covered || replaced);
     }
   };
-  walk(state.elements);
-  return { mode, repaired, removed, unresolved };
+  walk(state.elements, [], false);
+  return { change: { mode, repaired, removed, unresolved }, matches };
 }
 
 /** Whether the character has levels in both versions of a class, which cannot become one. */
@@ -562,33 +582,6 @@ function isClassTwice(state: CharacterState, library: ElementLibrary, { identity
   return state.levelHistory.some(
     ({ classId }) => classId !== identity.id && library.byId.get(classId)?.identity.name === identity.name,
   );
-}
-
-function wrapperAtPath(state: CharacterState, path: number[]): RegisteredElement | null {
-  let nodes = state.elements;
-  let node: RegisteredElement | undefined;
-  for (const index of path) {
-    node = nodes[index];
-    if (!node) return null;
-    nodes = node.children;
-  }
-  return node ?? null;
-}
-
-/** Wrapper nodes with paths for every filled selection rule, in tree order. */
-function filledWrapperPaths(state: CharacterState): Array<{ node: RegisteredElement; path: number[] }> {
-  const out: Array<{ node: RegisteredElement; path: number[] }> = [];
-  const walk = (nodes: RegisteredElement[], path: number[]): void => {
-    nodes.forEach((node, index) => {
-      const here = [...path, index];
-      if (node.requiredLevel !== undefined && (node.registered ?? "") !== "") {
-        out.push({ node, path: here });
-      }
-      walk(node.children, here);
-    });
-  };
-  walk(state.elements, []);
-  return out;
 }
 
 /** Byte edits for the <ruleset mode="..."> tag only (e.g. switching back to "all"). */
@@ -616,58 +609,22 @@ export function planRulesetModeEdits(
   mode: "2014" | "2024",
 ): RawEdit[] {
   const raw = document.raw;
-  const edits: RawEdit[] = [];
+  const edits = planRulesetTagEdit(document, mode);
 
-  const rulesetNode = document.root.node ? child(document.root.node, "ruleset") : null;
-  if (rulesetNode) {
-    const range = attrValueRange(raw, rulesetNode, "mode");
-    if (range) edits.push({ start: range.start, end: range.end, replacement: mode });
-  } else {
-    const buildNode = document.root.build.node;
-    const insertAt = buildNode ? buildNode.start : raw.length;
-    edits.push({ start: insertAt, end: insertAt, replacement: `\t<ruleset mode="${mode}" />\r\n` });
-  }
-
-  const change = computeRulesetChange(state, library, mode);
+  const { matches } = rulesetPlan(state, library, mode);
   const sumView = document.root.build.sum;
   let nextSum = (sumView?.elements() ?? []).map((e) => ({ type: e.type ?? "", id: e.id ?? "" }));
-
-  // Each change item consumes a distinct wrapper. Items nested inside another
-  // affected wrapper are dropped before any edit is emitted: the ancestor's
-  // replacement rewrites (or clears) that whole byte range, and a second edit
-  // inside it would corrupt the document.
-  const wrappers = filledWrapperPaths(state);
-  const matchedPaths = new Set<string>();
-  const matches: Array<{ item: RulesetChangeItemDto; node: RegisteredElement; path: number[] }> = [];
-  for (const item of [...change.repaired, ...change.removed]) {
-    const found = wrappers.find(
-      ({ node, path }) =>
-        node.type === item.ruleType &&
-        node.name === item.ruleName &&
-        node.registered === item.previousElementId &&
-        !matchedPaths.has(path.join("/")),
-    );
-    if (!found) continue;
-    matchedPaths.add(found.path.join("/"));
-    matches.push({ item, node: found.node, path: found.path });
-  }
-  const isNestedInMatch = (path: number[]): boolean =>
-    matches.some(
-      (other) => other.path.length < path.length && other.path.every((step, i) => path[i] === step),
-    );
 
   // A second class that stays keeps what it gives, though the first gave it too.
   const held = subtreeIds(secondClasses(state).map((second) => second.wrapper));
 
-  for (const { item, node: wrapper, path } of matches) {
-    if (isNestedInMatch(path)) continue;
+  for (const { replacement: alternative, node: wrapper, path } of matches) {
     const docWrapper = nodeByPath(document, path);
     if (!docWrapper) continue;
     const pad = linePrefix(raw, docWrapper);
     const oldIds = subtreeIds([wrapper]);
 
-    if (item.newElementId !== null) {
-      const alternative = library.byId.get(item.newElementId)!;
+    if (alternative) {
       const ctx = createRegistrationContext(state, library, [], levelAt(state, path));
       const nodes = registerElement(alternative, library, state, ctx, new Set());
       const children = renderNodes(nodes ?? [], pad.length + 1);
@@ -779,7 +736,7 @@ function invalidatedCandidates(
   validRegistered: Set<string>,
 ): string[] {
   for (let depth = path.length - 1; depth >= 0; depth--) {
-    const ancestor = wrapperAtPath(state, path.slice(0, depth));
+    const ancestor = elementAtPath(state.elements, path.slice(0, depth));
     if (!ancestor) return [];
     if (ancestor.requiredLevel !== undefined) {
       if ((ancestor.registered ?? "") !== "" && !resolvesInLibrary(library, ancestor.registered!)) return [];
